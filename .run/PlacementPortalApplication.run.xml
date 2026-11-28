@@ -1,0 +1,13 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="PlacementPortalApplication" type="Application" factoryName="Application">
+    <option name="MAIN_CLASS_NAME" value="com.placementportal.PlacementPortalApplication" />
+    <module name="placement-path-backend" />
+    <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$" />
+    <envs>
+      <env name="SPRING_PROFILES_ACTIVE" value="demo" />
+    </envs>
+    <method v="2">
+      <option name="Make" enabled="true" />
+    </method>
+  </configuration>
+</component>
