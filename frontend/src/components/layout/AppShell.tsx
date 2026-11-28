@@ -1,0 +1,213 @@
+import React, { useState } from 'react'
+import { Link, NavLink, useNavigate } from 'react-router-dom'
+import {
+  Briefcase,
+  Building2,
+  CalendarDays,
+  Compass,
+  FileCheck2,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  PlusCircle,
+  UserCircle2,
+  X,
+  type LucideIcon,
+} from 'lucide-react'
+import { useAuth } from '@/context/AuthContext'
+import { cn } from '@/lib/utils'
+
+interface NavItem {
+  to: string
+  label: string
+  icon: LucideIcon
+}
+
+export function AppShell({
+  title,
+  subtitle,
+  actions,
+  children,
+}: {
+  title: string
+  subtitle?: string
+  actions?: React.ReactNode
+  children: React.ReactNode
+}) {
+  const { user, logout } = useAuth()
+  const navigate = useNavigate()
+  const [mobileOpen, setMobileOpen] = useState(false)
+
+  const navItems: NavItem[] = (() => {
+    if (!user) {
+      return [
+        { to: '/opportunities', label: 'Opportunities', icon: Briefcase },
+        { to: '/companies', label: 'Companies', icon: Building2 },
+      ]
+    }
+    if (user.role === 'STUDENT') {
+      return [
+        { to: '/student/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+        { to: '/opportunities', label: 'Opportunities', icon: Briefcase },
+        { to: '/student/applications', label: 'Applications', icon: FileCheck2 },
+        { to: '/companies', label: 'Companies', icon: Building2 },
+        { to: '/drives', label: 'Drive calendar', icon: CalendarDays },
+        { to: '/student/profile', label: 'Profile & skills', icon: UserCircle2 },
+      ]
+    }
+    if (user.role === 'RECRUITER') {
+      return [
+        { to: '/recruiter/dashboard', label: 'Overview', icon: LayoutDashboard },
+        { to: '/recruiter/postings', label: 'Job postings', icon: Briefcase },
+        { to: '/recruiter/postings/new', label: 'New posting', icon: PlusCircle },
+        { to: '/recruiter/company', label: 'Company profile', icon: Building2 },
+        { to: '/recruiter/drives', label: 'Drive calendar', icon: CalendarDays },
+      ]
+    }
+    return [
+      { to: '/admin/dashboard', label: 'Placement overview', icon: LayoutDashboard },
+      { to: '/companies', label: 'Company directory', icon: Building2 },
+      { to: '/drives', label: 'Drive calendar', icon: CalendarDays },
+      { to: '/opportunities', label: 'Published openings', icon: Briefcase },
+    ]
+  })()
+
+  const handleLogout = async () => {
+    await logout()
+    navigate('/login')
+  }
+
+  const sidebarContent = (
+    <div className="flex h-full flex-col justify-between p-4">
+      <div>
+        <Link
+          to="/"
+          className="focus-ring flex items-center gap-2.5 rounded-lg px-2 py-2 text-base font-medium text-navy"
+          onClick={() => setMobileOpen(false)}
+        >
+          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-navy text-white">
+            <Compass className="h-4 w-4" strokeWidth={1.75} />
+          </span>
+          <span>PlacementPath</span>
+        </Link>
+
+        <nav aria-label="Workspace navigation" className="mt-6 space-y-1">
+          {navItems.map((item) => {
+            const Icon = item.icon
+            return (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                onClick={() => setMobileOpen(false)}
+                className={({ isActive }) =>
+                  cn(
+                    'focus-ring flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-sm transition-colors',
+                    isActive
+                      ? 'bg-surface-card font-medium text-navy shadow-sm ring-1 ring-inset ring-navy/10'
+                      : 'text-navy-secondary hover:bg-surface-subtle/60 hover:text-navy'
+                  )
+                }
+              >
+                <span className="flex w-5 shrink-0 items-center justify-center">
+                  <Icon className="h-4 w-4" strokeWidth={1.5} />
+                </span>
+                <span className="truncate">{item.label}</span>
+              </NavLink>
+            )
+          })}
+        </nav>
+      </div>
+
+      {user ? (
+        <div className="border-t hairline pt-4">
+          <div className="px-2">
+            <p className="truncate text-sm font-medium text-navy">{user.fullName}</p>
+            <p className="truncate text-xs text-navy-muted">{user.email}</p>
+            <p className="mt-1 inline-block rounded bg-surface-subtle px-1.5 py-0.5 text-xs text-navy-secondary">
+              {user.role === 'ADMIN'
+                ? 'Placement officer'
+                : user.role === 'RECRUITER'
+                ? 'Recruiter'
+                : 'Student'}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="focus-ring mt-3 flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-sm text-navy-secondary transition-colors hover:bg-surface-subtle/70 hover:text-navy"
+          >
+            <LogOut className="h-4 w-4" strokeWidth={1.5} />
+            <span>Sign out</span>
+          </button>
+        </div>
+      ) : (
+        <div className="border-t hairline pt-4 space-y-2">
+          <Link
+            to="/login"
+            className="focus-ring flex h-9 w-full items-center justify-center rounded-lg bg-teal px-3 text-sm font-medium text-white transition-colors hover:bg-teal-hover"
+          >
+            Sign in
+          </Link>
+          <Link
+            to="/register"
+            className="focus-ring flex h-9 w-full items-center justify-center rounded-lg border hairline bg-surface-card px-3 text-sm font-medium text-navy transition-colors hover:bg-surface-muted"
+          >
+            Create account
+          </Link>
+        </div>
+      )}
+    </div>
+  )
+
+  return (
+    <div className="min-h-screen bg-surface-canvas text-navy lg:flex">
+      <aside className="hidden w-64 shrink-0 border-r hairline bg-surface-muted/55 lg:block">
+        <div className="sticky top-0 h-screen">{sidebarContent}</div>
+      </aside>
+
+      <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b hairline bg-surface-canvas/95 px-4 backdrop-blur-sm lg:hidden">
+        <Link to="/" className="focus-ring flex items-center gap-2 text-base font-medium text-navy">
+          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-navy text-white">
+            <Compass className="h-4 w-4" strokeWidth={1.75} />
+          </span>
+          <span>PlacementPath</span>
+        </Link>
+        <button
+          type="button"
+          onClick={() => setMobileOpen((prev) => !prev)}
+          aria-expanded={mobileOpen}
+          aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
+          className="focus-ring rounded-lg border hairline bg-surface-card p-2 text-navy"
+        >
+          {mobileOpen ? <X className="h-4 w-4" strokeWidth={1.5} /> : <Menu className="h-4 w-4" strokeWidth={1.5} />}
+        </button>
+      </header>
+
+      {mobileOpen && (
+        <div className="fixed inset-0 z-40 lg:hidden">
+          <div
+            className="fixed inset-0 bg-navy/30"
+            onClick={() => setMobileOpen(false)}
+            aria-hidden="true"
+          />
+          <aside className="relative z-10 h-full w-72 max-w-[85vw] border-r hairline bg-surface-canvas">
+            {sidebarContent}
+          </aside>
+        </div>
+      )}
+
+      <div className="min-w-0 flex-1">
+        <div className="mx-auto max-w-[1440px] px-4 py-6 sm:px-8 sm:py-8">
+          <div className="mb-6 flex flex-wrap items-start justify-between gap-4 border-b hairline pb-5">
+            <div>
+              <h1 className="text-2xl font-medium tracking-tight text-navy sm:text-3xl">{title}</h1>
+              {subtitle && <p className="mt-1 text-sm text-navy-secondary">{subtitle}</p>}
+            </div>
+            {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+          </div>
+          <main>{children}</main>
+        </div>
+      </div>
+    </div>
+  )
+}

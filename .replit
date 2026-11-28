@@ -1,0 +1,14 @@
+run = "bash scripts/start-replit.sh"
+entrypoint = "backend/src/main/java/com/placementportal/PlacementPortalApplication.java"
+
+[nix]
+channel = "stable-24_05"
+
+[deployment]
+build = ["bash", "scripts/build-replit.sh"]
+run = ["bash", "scripts/start-replit.sh"]
+deploymentTarget = "cloudrun"
+
+[[ports]]
+localPort = 8080
+externalPort = 80

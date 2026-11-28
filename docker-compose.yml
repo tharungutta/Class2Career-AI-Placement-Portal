@@ -1,0 +1,22 @@
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: placementpath-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: placement_path
+      MYSQL_USER: placement_user
+      MYSQL_PASSWORD: ${DB_PASSWORD:-PlacementPath!2026}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-RootPass!2026}
+    ports:
+      - "3306:3306"
+    volumes:
+      - placementpath_mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${MYSQL_ROOT_PASSWORD:-RootPass!2026}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  placementpath_mysql_data:

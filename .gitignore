@@ -1,0 +1,18 @@
+# Compiled artifacts & build outputs
+backend/target/
+frontend/dist/
+frontend/node_modules/
+backend/src/main/resources/static/
+
+# Environment & secrets
+.env
+.env.local
+*.env
+
+# IDE & OS files
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db
+*.log

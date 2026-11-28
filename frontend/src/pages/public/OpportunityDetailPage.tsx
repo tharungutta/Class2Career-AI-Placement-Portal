@@ -1,0 +1,391 @@
+import React, { useCallback, useEffect, useState } from 'react'
+import { Link, useParams } from 'react-router-dom'
+import {
+  ArrowLeft,
+  Building2,
+  CheckCircle2,
+  MapPin,
+  ShieldCheck,
+  XCircle,
+} from 'lucide-react'
+import { postingApi, studentApi } from '@/api/endpoints'
+import { ApiError } from '@/api/client'
+import { useAuth } from '@/context/AuthContext'
+import { AppShell } from '@/components/layout/AppShell'
+import { AnimatedCircularProgressBar } from '@/components/ui/AnimatedCircularProgressBar'
+import { AnimatedRoadmapList } from '@/components/ui/AnimatedRoadmapList'
+import { ApplicationStatusBadge, PostingStatusBadge, PostingTypeLabel } from '@/components/ui/StatusBadge'
+import { ErrorBanner, LoadingState, SuccessBanner } from '@/components/ui/States'
+import { formatDateTime } from '@/lib/utils'
+import type { PostingDetailDto } from '@/types/api'
+
+export function OpportunityDetailPage() {
+  const { id } = useParams()
+  const postingId = Number(id)
+  const { user } = useAuth()
+  const [detail, setDetail] = useState<PostingDetailDto | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [actionMessage, setActionMessage] = useState<string | null>(null)
+  const [actionError, setActionError] = useState<string | null>(null)
+  const [coverNote, setCoverNote] = useState('')
+  const [applying, setApplying] = useState(false)
+  const [updatingResourceId, setUpdatingResourceId] = useState<number | null>(null)
+
+  const loadDetail = useCallback(async () => {
+    if (!Number.isFinite(postingId)) {
+      setError('Invalid opportunity ID')
+      setLoading(false)
+      return
+    }
+    setLoading(true)
+    setError(null)
+    try {
+      const data = await postingApi.detail(postingId)
+      setDetail(data)
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Unable to load opportunity details')
+    } finally {
+      setLoading(false)
+    }
+  }, [postingId])
+
+  useEffect(() => {
+    loadDetail()
+  }, [loadDetail])
+
+  const handleToggleRoadmap = async (skillId: number, resourceId: number, completed: boolean) => {
+    if (!detail) return
+    setUpdatingResourceId(resourceId)
+    setActionError(null)
+    try {
+      const updatedRoadmap = await studentApi.updateRoadmapProgress({
+        postingId: detail.id,
+        skillId,
+        learningResourceId: resourceId,
+        completed,
+      })
+      setDetail((prev) => (prev ? { ...prev, roadmap: updatedRoadmap } : prev))
+    } catch (err) {
+      setActionError(err instanceof ApiError ? err.message : 'Could not save roadmap task')
+    } finally {
+      setUpdatingResourceId(null)
+    }
+  }
+
+  const handleApply = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!detail) return
+    setApplying(true)
+    setActionError(null)
+    setActionMessage(null)
+    try {
+      const app = await postingApi.apply(detail.id, coverNote)
+      setDetail((prev) => (prev ? { ...prev, alreadyApplied: true, myApplication: app } : prev))
+      setActionMessage('Application submitted and recorded in your timeline.')
+      setCoverNote('')
+    } catch (err) {
+      setActionError(err instanceof ApiError ? err.message : 'Could not submit application')
+    } finally {
+      setApplying(false)
+    }
+  }
+
+  return (
+    <AppShell
+      title={detail ? detail.title : 'Opportunity details'}
+      subtitle={detail ? `${detail.companyName} · ${detail.location}` : undefined}
+      actions={
+        <Link
+          to="/opportunities"
+          className="focus-ring inline-flex h-9 items-center gap-1.5 rounded-lg border hairline bg-surface-card px-3 text-sm font-medium text-navy hover:bg-surface-muted"
+        >
+          <ArrowLeft className="h-4 w-4" strokeWidth={1.5} />
+          All opportunities
+        </Link>
+      }
+    >
+      {loading ? (
+        <LoadingState label="Loading skill match and roadmap" />
+      ) : error || !detail ? (
+        <ErrorBanner message={error || 'Opening not found'} onRetry={loadDetail} />
+      ) : (
+        <div className="space-y-6">
+          {actionMessage && <SuccessBanner message={actionMessage} />}
+          {actionError && <ErrorBanner message={actionError} />}
+
+          <div className="grid gap-6 lg:grid-cols-12">
+            <div className="space-y-6 lg:col-span-5">
+              <section className="rounded-2xl border hairline bg-surface-card p-6">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b hairline pb-4">
+                  <h2 className="text-base font-medium text-navy">Skill-match breakdown</h2>
+                  {user?.role === 'STUDENT' && (
+                    <Link
+                      to="/student/profile"
+                      className="focus-ring rounded px-2 py-1 text-xs font-medium text-teal hover:bg-teal-soft/60"
+                    >
+                      Update profile skills
+                    </Link>
+                  )}
+                </div>
+
+                {detail.skillMatch ? (
+                  <div className="mt-5 flex flex-col items-center text-center">
+                    <AnimatedCircularProgressBar
+                      value={detail.skillMatch.matchPercentage}
+                      matchedCount={detail.skillMatch.matchedCount}
+                      requiredCount={detail.skillMatch.requiredCount}
+                    />
+                    <p className="mt-3 text-sm text-navy-secondary">
+                      {detail.skillMatch.explanation}
+                    </p>
+
+                    {!detail.skillMatch.noRequiredSkills && (
+                      <div className="mt-5 w-full space-y-3 text-left">
+                        <div>
+                          <p className="text-xs font-medium text-navy-secondary">
+                            Matched from your profile
+                          </p>
+                          <div className="mt-1.5 flex flex-wrap gap-1.5">
+                            {detail.skillMatch.matchedSkills.length === 0 ? (
+                              <span className="text-xs text-navy-muted">None yet</span>
+                            ) : (
+                              detail.skillMatch.matchedSkills.map((s) => (
+                                <span
+                                  key={s.id}
+                                  className="inline-flex items-center gap-1 rounded-md border border-teal-border bg-teal-soft px-2 py-0.5 text-xs font-medium text-teal"
+                                >
+                                  <CheckCircle2 className="h-3 w-3" strokeWidth={1.75} />
+                                  {s.name}
+                                </span>
+                              ))
+                            )}
+                          </div>
+                        </div>
+
+                        <div>
+                          <p className="text-xs font-medium text-navy-secondary">
+                            Missing skills
+                          </p>
+                          <div className="mt-1.5 flex flex-wrap gap-1.5">
+                            {detail.skillMatch.missingSkills.length === 0 ? (
+                              <span className="text-xs text-teal">None</span>
+                            ) : (
+                              detail.skillMatch.missingSkills.map((s) => (
+                                <span
+                                  key={s.id}
+                                  className="inline-flex items-center gap-1 rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800"
+                                >
+                                  {s.name}
+                                </span>
+                              ))
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <div className="mt-4 space-y-3">
+                    <p className="text-sm text-navy-secondary">
+                      Required skills for this opening:
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {detail.requiredSkills.length === 0 ? (
+                        <span className="text-xs text-navy-muted">No required skills specified.</span>
+                      ) : (
+                        detail.requiredSkills.map((s) => (
+                          <span
+                            key={s.id}
+                            className="rounded-md border hairline bg-surface-canvas px-2.5 py-1 text-xs font-medium text-navy"
+                          >
+                            {s.name}
+                          </span>
+                        ))
+                      )}
+                    </div>
+                    {!user && (
+                      <Link
+                        to="/login"
+                        className="focus-ring inline-flex h-9 items-center rounded-lg bg-teal px-4 text-xs font-medium text-white hover:bg-teal-hover"
+                      >
+                        Sign in as a student to compute your match
+                      </Link>
+                    )}
+                  </div>
+                )}
+              </section>
+
+              <section className="rounded-2xl border hairline bg-surface-card p-6">
+                <div className="flex items-center justify-between gap-2 border-b hairline pb-3">
+                  <div className="flex items-center gap-2">
+                    <ShieldCheck className="h-4 w-4 text-teal" strokeWidth={1.5} />
+                    <h2 className="text-base font-medium text-navy">
+                      Academic eligibility criteria
+                    </h2>
+                  </div>
+                  {detail.eligibility && (
+                    <span
+                      className={`rounded-md border px-2 py-0.5 text-xs font-medium ${
+                        detail.eligibility.eligible
+                          ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                          : 'border-amber-200 bg-amber-50 text-amber-800'
+                      }`}
+                    >
+                      {detail.eligibility.eligible ? 'Eligible' : 'Criteria unmet'}
+                    </span>
+                  )}
+                </div>
+
+                {detail.eligibility ? (
+                  <div className="mt-4 space-y-2.5">
+                    <p className="text-xs text-navy-secondary">{detail.eligibility.summary}</p>
+                    {detail.eligibility.checks.map((check) => (
+                      <div
+                        key={check.criterion}
+                        className="flex items-center justify-between gap-3 rounded-lg border hairline bg-surface-canvas px-3 py-2.5 text-xs"
+                      >
+                        <div>
+                          <p className="font-medium text-navy">{check.label}</p>
+                          <p className="text-navy-muted">
+                            Required: {check.requiredValue} · Yours: {check.studentValue}
+                          </p>
+                        </div>
+                        {check.met ? (
+                          <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-700" strokeWidth={1.75} />
+                        ) : (
+                          <XCircle className="h-4 w-4 shrink-0 text-amber-700" strokeWidth={1.75} />
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="mt-4 space-y-1.5 text-xs text-navy-secondary">
+                    <p>Minimum CGPA: {detail.minCgpa ?? 'Not specified'}</p>
+                    <p>
+                      Departments:{' '}
+                      {detail.eligibleDepartments.length > 0
+                        ? detail.eligibleDepartments.join(', ')
+                        : 'All departments'}
+                    </p>
+                    <p>Graduation year: {detail.eligibleGraduationYear ?? 'Any'}</p>
+                  </div>
+                )}
+              </section>
+            </div>
+
+            <div className="space-y-6 lg:col-span-7">
+              <section className="rounded-2xl border hairline bg-surface-card p-6">
+                <div className="flex flex-wrap items-center gap-2">
+                  <PostingTypeLabel type={detail.postingType} />
+                  <PostingStatusBadge status={detail.status} />
+                  <span className="inline-flex items-center gap-1 text-xs text-navy-secondary">
+                    <MapPin className="h-3.5 w-3.5 text-navy-muted" strokeWidth={1.5} />
+                    {detail.location}
+                  </span>
+                  {detail.compensation && (
+                    <span className="font-mono text-xs text-navy-muted tabular-nums">
+                      · {detail.compensation}
+                    </span>
+                  )}
+                </div>
+
+                <h2 className="mt-4 text-base font-medium text-navy">Role overview</h2>
+                <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-navy-secondary">
+                  {detail.description}
+                </p>
+
+                <div className="mt-5 rounded-xl border hairline bg-surface-canvas p-4">
+                  <div className="flex items-center gap-2 text-sm font-medium text-navy">
+                    <Building2 className="h-4 w-4 text-navy-muted" strokeWidth={1.5} />
+                    <span>{detail.companyName}</span>
+                    {detail.companyIndustry && (
+                      <span className="text-xs font-normal text-navy-muted">
+                        · {detail.companyIndustry}
+                      </span>
+                    )}
+                  </div>
+                  {detail.companyDescription && (
+                    <p className="mt-1.5 text-xs leading-relaxed text-navy-secondary">
+                      {detail.companyDescription}
+                    </p>
+                  )}
+                </div>
+
+                {user?.role === 'STUDENT' && (
+                  <div className="mt-6 border-t hairline pt-5">
+                    {detail.alreadyApplied && detail.myApplication ? (
+                      <div className="rounded-xl border hairline bg-surface-canvas p-4">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <p className="text-sm font-medium text-navy">Your application</p>
+                          <ApplicationStatusBadge status={detail.myApplication.status} />
+                        </div>
+                        <p className="mt-1 text-xs text-navy-muted">
+                          Applied {formatDateTime(detail.myApplication.appliedAt)} · Updated{' '}
+                          {formatDateTime(detail.myApplication.updatedAt)}
+                        </p>
+                        <div className="mt-3 space-y-1.5 border-t hairline pt-3">
+                          {detail.myApplication.history.map((item) => (
+                            <div key={item.id} className="flex items-center justify-between text-xs">
+                              <span className="text-navy-secondary">
+                                {item.fromStatus ? `${item.fromStatus} -> ${item.toStatus}` : item.toStatus}
+                                {item.note ? ` · ${item.note}` : ''}
+                              </span>
+                              <span className="font-mono text-navy-muted tabular-nums">
+                                {formatDateTime(item.changedAt)}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    ) : detail.status === 'PUBLISHED' ? (
+                      <form onSubmit={handleApply} className="space-y-3">
+                        <label htmlFor="cover-note" className="block text-sm font-medium text-navy">
+                          Application note (optional)
+                        </label>
+                        <textarea
+                          id="cover-note"
+                          rows={3}
+                          maxLength={1000}
+                          value={coverNote}
+                          onChange={(e) => setCoverNote(e.target.value)}
+                          placeholder="Highlight relevant coursework, projects, or GitHub work"
+                          className="focus-ring w-full rounded-lg border hairline bg-surface-canvas p-3 text-sm text-navy"
+                        />
+                        <button
+                          type="submit"
+                          disabled={applying}
+                          className="focus-ring inline-flex h-10 items-center rounded-lg bg-teal px-5 text-sm font-medium text-white transition-colors hover:bg-teal-hover disabled:opacity-60"
+                        >
+                          {applying ? 'Submitting...' : 'Apply to this opening'}
+                        </button>
+                      </form>
+                    ) : null}
+                  </div>
+                )}
+              </section>
+
+              {detail.roadmap && (
+                <section className="rounded-2xl border hairline bg-surface-card p-6">
+                  <div className="mb-4">
+                    <h2 className="text-base font-medium text-navy">
+                      Learning roadmap for missing skills
+                    </h2>
+                    <p className="mt-1 text-xs text-navy-secondary">
+                      Saved separately for your account and this posting.
+                    </p>
+                  </div>
+                  <AnimatedRoadmapList
+                    roadmap={detail.roadmap}
+                    updatingResourceId={updatingResourceId}
+                    onToggleTask={handleToggleRoadmap}
+                  />
+                </section>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+    </AppShell>
+  )
+}

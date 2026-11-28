@@ -1,0 +1,11 @@
+app:
+  demo:
+    enabled: true
+    student-email: ${DEMO_STUDENT_EMAIL:aarav.student@placementpath.demo}
+    student-password: ${DEMO_STUDENT_PASSWORD:DemoStudent!2026}
+    recruiter-email: ${DEMO_RECRUITER_EMAIL:priya.recruiter@placementpath.demo}
+    recruiter-password: ${DEMO_RECRUITER_PASSWORD:DemoRecruiter!2026}
+    second-recruiter-email: ${DEMO_SECOND_RECRUITER_EMAIL:vikram.recruiter@placementpath.demo}
+    second-recruiter-password: ${DEMO_SECOND_RECRUITER_PASSWORD:DemoRecruiter2!2026}
+    admin-email: ${DEMO_ADMIN_EMAIL:officer.admin@placementpath.demo}
+    admin-password: ${DEMO_ADMIN_PASSWORD:DemoAdmin!2026}

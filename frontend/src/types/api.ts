@@ -1,0 +1,222 @@
+export type Role = 'STUDENT' | 'RECRUITER' | 'ADMIN'
+export type PostingType = 'JOB' | 'INTERNSHIP'
+export type PostingStatus = 'DRAFT' | 'PUBLISHED' | 'CLOSED'
+export type ApplicationStatus = 'APPLIED' | 'SHORTLISTED' | 'SELECTED' | 'REJECTED'
+export type ResourceType = 'DOCUMENTATION' | 'GUIDE' | 'COURSE' | 'ARTICLE' | 'VIDEO' | 'EXERCISE'
+
+export interface UserDto {
+  id: number
+  email: string
+  fullName: string
+  role: Role
+}
+
+export interface SkillDto {
+  id: number
+  name: string
+  category: string
+  description: string | null
+}
+
+export interface StudentProfileDto {
+  userId: number
+  fullName: string
+  email: string
+  department: string | null
+  graduationYear: number | null
+  cgpa: number | null
+  bio: string | null
+  skills: SkillDto[]
+}
+
+export interface SkillMatchDto {
+  matchPercentage: number | null
+  matchedCount: number
+  requiredCount: number
+  noRequiredSkills: boolean
+  matchedSkills: SkillDto[]
+  missingSkills: SkillDto[]
+  explanation: string
+}
+
+export interface EligibilityCheckItemDto {
+  criterion: string
+  label: string
+  requiredValue: string
+  studentValue: string
+  met: boolean
+}
+
+export interface EligibilityResultDto {
+  hasCriteria: boolean
+  eligible: boolean
+  summary: string
+  checks: EligibilityCheckItemDto[]
+}
+
+export interface LearningResourceProgressDto {
+  id: number
+  skillId: number
+  title: string
+  provider: string
+  resourceUrl: string
+  resourceType: ResourceType
+  practiceTask: string
+  estimatedMinutes: number
+  displayOrder: number
+  completed: boolean
+  completedAt: string | null
+}
+
+export interface MissingSkillRoadmapDto {
+  skillId: number
+  skillName: string
+  category: string
+  practiceTask: string
+  resources: LearningResourceProgressDto[]
+}
+
+export interface LearningRoadmapDto {
+  completedTasks: number
+  totalTasks: number
+  progressPercentage: number
+  items: MissingSkillRoadmapDto[]
+}
+
+export interface ApplicationStatusHistoryDto {
+  id: number
+  fromStatus: ApplicationStatus | null
+  toStatus: ApplicationStatus
+  changedByName: string
+  changedByRole: Role
+  note: string | null
+  changedAt: string
+}
+
+export interface StudentApplicationDto {
+  id: number
+  postingId: number
+  postingTitle: string
+  companyName: string
+  postingType: PostingType
+  location: string
+  status: ApplicationStatus
+  coverNote: string | null
+  appliedAt: string
+  updatedAt: string
+  history: ApplicationStatusHistoryDto[]
+}
+
+export interface PostingSummaryDto {
+  id: number
+  title: string
+  companyName: string
+  companyId: number | null
+  postingType: PostingType
+  location: string
+  compensation: string | null
+  status: PostingStatus
+  minCgpa: number | null
+  eligibleDepartments: string[]
+  eligibleGraduationYear: number | null
+  requiredSkills: SkillDto[]
+  applicantCount: number
+  publishedAt: string | null
+  createdAt: string
+  skillMatch: SkillMatchDto | null
+  eligibility: EligibilityResultDto | null
+}
+
+export interface PostingDetailDto {
+  id: number
+  recruiterId: number
+  title: string
+  companyName: string
+  companyIndustry: string | null
+  companyWebsite: string | null
+  companyLocation: string | null
+  companyDescription: string | null
+  postingType: PostingType
+  location: string
+  compensation: string | null
+  description: string
+  status: PostingStatus
+  minCgpa: number | null
+  eligibleDepartments: string[]
+  eligibleGraduationYear: number | null
+  requiredSkills: SkillDto[]
+  publishedAt: string | null
+  closedAt: string | null
+  createdAt: string
+  skillMatch: SkillMatchDto | null
+  eligibility: EligibilityResultDto | null
+  roadmap: LearningRoadmapDto | null
+  alreadyApplied: boolean
+  myApplication: StudentApplicationDto | null
+}
+
+export interface RecruiterApplicantDto {
+  applicationId: number
+  studentId: number
+  studentName: string
+  studentEmail: string
+  department: string | null
+  graduationYear: number | null
+  cgpa: number | null
+  studentSkills: SkillDto[]
+  status: ApplicationStatus
+  coverNote: string | null
+  appliedAt: string
+  updatedAt: string
+  skillMatch: SkillMatchDto
+  eligibility: EligibilityResultDto
+  history: ApplicationStatusHistoryDto[]
+}
+
+export interface CompanyProfileDto {
+  id: number | null
+  recruiterId: number
+  recruiterName: string
+  companyName: string
+  industry: string | null
+  website: string | null
+  location: string | null
+  description: string | null
+  contactEmail: string | null
+  publishedOpeningsCount: number
+  activeRoles: string[]
+}
+
+export interface CommonMissingSkillDto {
+  skillId: number
+  skillName: string
+  category: string
+  missingApplicationCount: number
+}
+
+export interface AdminDashboardDto {
+  publishedOpenings: number
+  totalPostings: number
+  totalApplications: number
+  appliedCount: number
+  shortlistedCount: number
+  selectedCount: number
+  rejectedCount: number
+  upcomingDrivesCount: number
+  jobCount: number
+  internshipCount: number
+  commonMissingSkills: CommonMissingSkillDto[]
+}
+
+export interface PlacementDriveDto {
+  id: number
+  postingId: number
+  postingTitle: string
+  companyName: string
+  postingType: PostingType
+  recruiterId: number
+  title: string
+  driveDate: string
+  locationOrMode: string
+  instructions: string | null
+}
