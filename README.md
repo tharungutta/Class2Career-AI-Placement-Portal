@@ -103,7 +103,3 @@
 
 ---
 
-## Credits & License Notices
-
-- **Unslop** (`https://github.com/heydamir/unslop`) — CC BY 4.0
-- **Magic UI**, **Motion Primitives**, **21st.dev**, **Aceternity UI**, **React Bits** — MIT License patterns adapted locally
