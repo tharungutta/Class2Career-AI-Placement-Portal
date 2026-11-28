@@ -63,15 +63,15 @@ export function AnimatedRoadmapList({
               delay: reducedMotion ? 0 : Math.min(idx, 5) * 0.05,
               ease: [0.22, 1, 0.36, 1],
             }}
-            className="rounded-xl border hairline bg-surface-card p-5"
+            className="rounded-2xl border hairline bg-surface-card p-5"
           >
             <div className="flex flex-wrap items-center justify-between gap-2 border-b hairline pb-3">
               <div className="flex items-center gap-2.5">
-                <span className="inline-flex h-6 w-6 items-center justify-center rounded-md bg-teal-soft font-mono text-xs font-medium text-teal tabular-nums">
+                <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-teal-soft font-mono text-xs font-medium text-teal tabular-nums">
                   {idx + 1}
                 </span>
                 <h4 className="text-base font-medium text-navy">{item.skillName}</h4>
-                <span className="rounded-md bg-surface-muted px-2 py-0.5 text-xs text-navy-secondary">
+                <span className="rounded-full bg-surface-muted px-2.5 py-0.5 text-xs text-navy-secondary">
                   {item.category}
                 </span>
               </div>

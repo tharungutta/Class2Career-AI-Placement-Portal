@@ -17,7 +17,7 @@ export function ApplicationStatusBadge({ status }: { status: ApplicationStatus }
   return (
     <span
       className={cn(
-        'inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-medium',
+        'inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium',
         styles[status]
       )}
     >
@@ -40,7 +40,7 @@ export function PostingStatusBadge({ status }: { status: PostingStatus }) {
   return (
     <span
       className={cn(
-        'inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-medium',
+        'inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium',
         styles[status]
       )}
     >
@@ -51,7 +51,7 @@ export function PostingStatusBadge({ status }: { status: PostingStatus }) {
 
 export function PostingTypeLabel({ type }: { type: PostingType }) {
   return (
-    <span className="inline-flex items-center rounded-md border hairline bg-surface-muted px-2 py-0.5 text-xs font-medium text-navy-secondary">
+    <span className="inline-flex items-center rounded-full border hairline bg-surface-muted px-2.5 py-0.5 text-xs font-medium text-navy-secondary">
       {type === 'INTERNSHIP' ? 'Internship' : 'Full-time'}
     </span>
   )

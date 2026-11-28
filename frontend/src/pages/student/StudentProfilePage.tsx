@@ -258,7 +258,7 @@ export function StudentProfilePage() {
                         type="button"
                         disabled={uploadingPhoto}
                         onClick={() => photoInputRef.current?.click()}
-                        className="focus-ring inline-flex h-9 items-center gap-1.5 rounded-xl border border-teal-border bg-teal-soft px-3.5 text-xs font-medium text-teal transition-colors hover:bg-teal hover:text-white disabled:opacity-50"
+                        className="focus-ring inline-flex h-9 items-center gap-1.5 rounded-full border border-teal-border bg-teal-soft px-4 text-xs font-medium text-teal transition-colors hover:bg-teal hover:text-white disabled:opacity-50"
                       >
                         <Camera className="h-3.5 w-3.5" strokeWidth={1.6} />
                         {uploadingPhoto
@@ -272,7 +272,7 @@ export function StudentProfilePage() {
                           type="button"
                           disabled={uploadingPhoto}
                           onClick={handleDeletePhoto}
-                          className="focus-ring inline-flex h-9 items-center gap-1 rounded-xl border hairline bg-surface-canvas px-3 text-xs font-medium text-navy-secondary hover:bg-red-50 hover:text-red-700 disabled:opacity-50"
+                          className="focus-ring inline-flex h-9 items-center gap-1 rounded-full border hairline bg-surface-canvas px-3.5 text-xs font-medium text-navy-secondary hover:bg-red-50 hover:text-red-700 disabled:opacity-50"
                         >
                           <Trash2 className="h-3.5 w-3.5" strokeWidth={1.5} />
                           Remove
@@ -282,10 +282,10 @@ export function StudentProfilePage() {
                   </div>
                 </div>
 
-                <div className="rounded-xl border hairline bg-surface-canvas/85 p-4 lg:col-span-6">
+                <div className="rounded-3xl border hairline bg-surface-canvas/85 p-5 lg:col-span-6">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="flex items-start gap-3">
-                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-saffron-border bg-saffron-soft text-saffron-deep">
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-saffron-border bg-saffron-soft text-saffron-deep">
                         <FileText className="h-4 w-4" strokeWidth={1.6} />
                       </span>
                       <div>
@@ -334,12 +334,12 @@ export function StudentProfilePage() {
                     />
                   </div>
 
-                  <div className="mt-3.5 flex flex-wrap items-center gap-2">
+                  <div className="mt-4 flex flex-wrap items-center gap-2">
                     <button
                       type="button"
                       disabled={uploadingResume}
                       onClick={() => resumeInputRef.current?.click()}
-                      className="focus-ring inline-flex h-9 items-center gap-1.5 rounded-xl bg-navy px-3.5 text-xs font-medium text-white transition-colors hover:bg-navy/90 disabled:opacity-50"
+                      className="focus-ring inline-flex h-9 items-center gap-1.5 rounded-full bg-navy px-4 text-xs font-medium text-white transition-colors hover:bg-navy/90 disabled:opacity-50"
                     >
                       <Upload className="h-3.5 w-3.5" strokeWidth={1.6} />
                       {uploadingResume
@@ -351,7 +351,7 @@ export function StudentProfilePage() {
 
                     <Link
                       to="/student/ats-checker"
-                      className="focus-ring inline-flex h-9 items-center gap-1.5 rounded-xl border border-saffron-border bg-saffron-soft px-3.5 text-xs font-medium text-saffron-deep transition-colors hover:bg-saffron/20"
+                      className="focus-ring inline-flex h-9 items-center gap-1.5 rounded-full border border-saffron-border bg-saffron-soft px-4 text-xs font-medium text-saffron-deep transition-colors hover:bg-saffron/20"
                     >
                       <FileSearch className="h-3.5 w-3.5" strokeWidth={1.6} />
                       ATS Checker
@@ -363,7 +363,7 @@ export function StudentProfilePage() {
                           href={profile.resumeUrl}
                           target="_blank"
                           rel="noreferrer"
-                          className="focus-ring inline-flex h-9 items-center gap-1.5 rounded-xl border hairline bg-surface-card px-3 text-xs font-medium text-teal hover:bg-teal-soft/50"
+                          className="focus-ring inline-flex h-9 items-center gap-1.5 rounded-full border hairline bg-surface-card px-3.5 text-xs font-medium text-teal hover:bg-teal-soft/50"
                         >
                           View resume
                           <ExternalLink className="h-3.5 w-3.5" strokeWidth={1.5} />
@@ -372,7 +372,7 @@ export function StudentProfilePage() {
                           type="button"
                           disabled={uploadingResume}
                           onClick={handleDeleteResume}
-                          className="focus-ring inline-flex h-9 items-center gap-1 rounded-xl border hairline bg-surface-card px-3 text-xs font-medium text-navy-secondary hover:bg-red-50 hover:text-red-700 disabled:opacity-50"
+                          className="focus-ring inline-flex h-9 items-center gap-1 rounded-full border hairline bg-surface-card px-3.5 text-xs font-medium text-navy-secondary hover:bg-red-50 hover:text-red-700 disabled:opacity-50"
                         >
                           <Trash2 className="h-3.5 w-3.5" strokeWidth={1.5} />
                           Remove
@@ -400,7 +400,7 @@ export function StudentProfilePage() {
                       required
                       value={fullName}
                       onChange={(e) => setFullName(e.target.value)}
-                      className="focus-ring mt-1.5 h-10 w-full rounded-xl border hairline bg-surface-canvas px-3 text-sm text-navy"
+                      className="focus-ring mt-1.5 h-10 w-full rounded-2xl border hairline bg-surface-canvas px-3.5 text-sm text-navy"
                     />
                   </div>
 
@@ -414,7 +414,7 @@ export function StudentProfilePage() {
                       value={department}
                       onChange={(e) => setDepartment(e.target.value)}
                       placeholder="Computer Science"
-                      className="focus-ring mt-1.5 h-10 w-full rounded-xl border hairline bg-surface-canvas px-3 text-sm text-navy"
+                      className="focus-ring mt-1.5 h-10 w-full rounded-2xl border hairline bg-surface-canvas px-3.5 text-sm text-navy"
                     />
                   </div>
 
@@ -429,7 +429,7 @@ export function StudentProfilePage() {
                       max={2035}
                       value={graduationYear}
                       onChange={(e) => setGraduationYear(e.target.value)}
-                      className="focus-ring mt-1.5 h-10 w-full rounded-xl border hairline bg-surface-canvas px-3 text-sm text-navy tabular-nums"
+                      className="focus-ring mt-1.5 h-10 w-full rounded-2xl border hairline bg-surface-canvas px-3.5 text-sm text-navy tabular-nums"
                     />
                   </div>
 
@@ -445,7 +445,7 @@ export function StudentProfilePage() {
                       max={10}
                       value={cgpa}
                       onChange={(e) => setCgpa(e.target.value)}
-                      className="focus-ring mt-1.5 h-10 w-full rounded-xl border hairline bg-surface-canvas px-3 text-sm text-navy tabular-nums"
+                      className="focus-ring mt-1.5 h-10 w-full rounded-2xl border hairline bg-surface-canvas px-3.5 text-sm text-navy tabular-nums"
                     />
                   </div>
 
@@ -459,7 +459,7 @@ export function StudentProfilePage() {
                       maxLength={1000}
                       value={bio}
                       onChange={(e) => setBio(e.target.value)}
-                      className="focus-ring mt-1.5 w-full rounded-xl border hairline bg-surface-canvas p-3 text-sm text-navy"
+                      className="focus-ring mt-1.5 w-full rounded-2xl border hairline bg-surface-canvas p-3.5 text-sm text-navy"
                     />
                   </div>
                 </div>
@@ -475,7 +475,7 @@ export function StudentProfilePage() {
                       Click any unverified skill to complete a 10-question assessment (score 7/10 or higher to unlock it on your profile).
                     </p>
                   </div>
-                  <span className="rounded-lg border border-saffron-border bg-saffron-soft px-2.5 py-1 font-mono text-xs font-medium text-saffron-deep tabular-nums">
+                  <span className="rounded-full border border-saffron-border bg-saffron-soft px-3 py-1 font-mono text-xs font-medium text-saffron-deep tabular-nums">
                     {selectedSkillIds.length} verified
                   </span>
                 </div>
@@ -494,7 +494,7 @@ export function StudentProfilePage() {
                               onClick={() => handleSkillClick(skill)}
                               aria-pressed={active}
                               className={cn(
-                                'focus-ring inline-flex h-9 items-center gap-1.5 rounded-xl border px-3 text-xs font-medium transition-colors',
+                                'focus-ring inline-flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-xs font-medium transition-colors',
                                 active
                                   ? 'border-teal bg-teal-soft text-teal shadow-sm'
                                   : 'hairline bg-surface-canvas text-navy-secondary hover:border-saffron/50 hover:bg-surface-muted hover:text-navy'
@@ -507,7 +507,7 @@ export function StudentProfilePage() {
                               )}
                               {skill.name}
                               {!active && (
-                                <span className="ml-0.5 rounded bg-surface-muted px-1.5 py-0.5 font-mono text-[10px] text-navy-muted">
+                                <span className="ml-0.5 rounded-full bg-surface-muted px-2 py-0.5 font-mono text-[10px] text-navy-muted">
                                   10 MCQ
                                 </span>
                               )}

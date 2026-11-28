@@ -3,7 +3,7 @@ import { cn } from '@/lib/utils'
 
 /**
  * Adapted from Aceternity UI Card Spotlight (MIT License, https://ui.aceternity.com).
- * Customized with the warm saffron-gold and teal PlacementPath palette.
+ * Uses smooth rounded-3xl corners and a soft dual-layer perimeter highlight.
  */
 interface SpotlightCardProps extends React.HTMLAttributes<HTMLDivElement> {
   children: React.ReactNode
@@ -13,7 +13,7 @@ interface SpotlightCardProps extends React.HTMLAttributes<HTMLDivElement> {
 export function SpotlightCard({
   children,
   className,
-  spotlightColor = 'rgba(217, 119, 6, 0.08)',
+  spotlightColor = 'rgba(15, 118, 110, 0.07)',
   ...props
 }: SpotlightCardProps) {
   const divRef = useRef<HTMLDivElement>(null)
@@ -33,20 +33,20 @@ export function SpotlightCard({
       onMouseEnter={() => setOpacity(1)}
       onMouseLeave={() => setOpacity(0)}
       className={cn(
-        'card-elevated relative overflow-hidden rounded-2xl border hairline bg-surface-card transition-colors duration-200 hover:border-saffron/35',
+        'card-elevated relative overflow-hidden rounded-3xl border border-navy/10 bg-surface-card shadow-[0_8px_28px_-14px_rgba(15,27,45,0.12)] ring-1 ring-inset ring-white/80 transition-colors duration-200 hover:border-teal/30',
         className
       )}
       {...props}
     >
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -inset-px transition-opacity duration-300"
+        className="pointer-events-none absolute -inset-px rounded-[inherit] transition-opacity duration-300"
         style={{
           opacity,
           background: `radial-gradient(420px circle at ${position.x}px ${position.y}px, ${spotlightColor}, transparent 45%)`,
         }}
       />
-      <div className="relative z-10">{children}</div>
+      <div className="relative z-10 h-full rounded-[inherit]">{children}</div>
     </div>
   )
 }

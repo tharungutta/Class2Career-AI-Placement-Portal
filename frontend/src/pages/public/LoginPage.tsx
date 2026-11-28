@@ -1,25 +1,54 @@
 import React, { useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { Compass } from 'lucide-react'
+import { ArrowLeft, Compass, Eye, EyeOff } from 'lucide-react'
 import { useAuth, dashboardPathForRole } from '@/context/AuthContext'
 import { ApiError } from '@/api/client'
+import { AnimatedTabs } from '@/components/ui/AnimatedTabs'
 import { BlurText } from '@/components/ui/BlurText'
-import { BorderBeam } from '@/components/ui/BorderBeam'
 import { ShimmerButton } from '@/components/ui/ShimmerButton'
 import { SpotlightCard } from '@/components/ui/SpotlightCard'
 import { SubtleHeroGrid } from '@/components/ui/SubtleHeroGrid'
 import { ErrorBanner } from '@/components/ui/States'
 
+type PortalRole = 'STUDENT' | 'RECRUITER' | 'ADMIN'
+
+const PORTAL_TABS: { label: string; value: PortalRole }[] = [
+  { label: 'Student Login', value: 'STUDENT' },
+  { label: 'Recruiter Login', value: 'RECRUITER' },
+  { label: 'Admin Login', value: 'ADMIN' },
+]
+
+const PORTAL_COPY: Record<PortalRole, { heading: string; description: string; placeholder: string }> = {
+  STUDENT: {
+    heading: 'Student Sign in',
+    description: 'Access your skill roadmap, ATS resume checker, 10-MCQ verifications, and job applications.',
+    placeholder: 'student@university.edu',
+  },
+  RECRUITER: {
+    heading: 'Recruiter Sign in',
+    description: 'Manage company openings, inspect matched student resumes, and update shortlisting timelines.',
+    placeholder: 'recruiter@company.com',
+  },
+  ADMIN: {
+    heading: 'Admin Sign in',
+    description: 'Monitor campus placement metrics, hiring funnels, and skill-gap analytics.',
+    placeholder: 'officer@university.edu',
+  },
+}
+
 export function LoginPage() {
   const { login, sessionExpiredMessage, clearSessionExpiredMessage } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
+  const [selectedPortal, setSelectedPortal] = useState<PortalRole>('STUDENT')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
 
   const redirectTo = (location.state as { from?: string } | null)?.from
+  const copy = PORTAL_COPY[selectedPortal]
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -40,19 +69,45 @@ export function LoginPage() {
     <SubtleHeroGrid>
       <div className="flex min-h-screen flex-col justify-center px-4 py-12">
         <div className="mx-auto w-full max-w-md">
-          <Link to="/" className="focus-ring inline-flex items-center gap-2.5 rounded-lg text-base font-medium text-navy">
-            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-navy via-navy to-teal text-white shadow-sm ring-1 ring-saffron/30">
-              <Compass className="h-4 w-4" strokeWidth={1.75} />
-            </span>
-            <span>PlacementPath</span>
-          </Link>
+          <div className="flex items-center justify-between gap-3">
+            <Link
+              to="/"
+              className="focus-ring inline-flex items-center gap-2.5 rounded-full text-base font-medium text-navy"
+            >
+              <span className="flex h-9 w-9 items-center justify-center rounded-2xl bg-gradient-to-br from-navy via-navy to-teal text-white shadow-sm ring-1 ring-saffron/30">
+                <Compass className="h-4 w-4" strokeWidth={1.75} />
+              </span>
+              <span>PlacementPath</span>
+            </Link>
 
-          <SpotlightCard className="relative mt-6 p-7">
-            <BorderBeam duration={11} />
-            <BlurText text="Sign in" className="text-2xl font-medium tracking-tight text-navy" />
-            <p className="mt-1 text-sm text-navy-secondary">
-              Access your student, recruiter, or placement officer workspace.
-            </p>
+            <Link
+              to="/"
+              className="focus-ring inline-flex h-9 items-center gap-1.5 rounded-full border hairline bg-surface-card px-3.5 text-xs font-medium text-navy shadow-sm transition-colors hover:border-teal/40 hover:bg-surface-muted"
+            >
+              <ArrowLeft className="h-3.5 w-3.5 text-teal" strokeWidth={1.75} />
+              Back to home
+            </Link>
+          </div>
+
+          <SpotlightCard className="mt-6 rounded-3xl p-7">
+            <AnimatedTabs
+              tabs={PORTAL_TABS}
+              value={selectedPortal}
+              onChange={setSelectedPortal}
+              layoutGroupId="login-portal-tabs"
+              className="w-full"
+            />
+
+            <div className="mt-5">
+              <BlurText
+                key={selectedPortal}
+                text={copy.heading}
+                className="text-2xl font-medium tracking-tight text-navy"
+              />
+              <p className="mt-1.5 text-sm leading-relaxed text-navy-secondary">
+                {copy.description}
+              </p>
+            </div>
 
             {sessionExpiredMessage && (
               <div className="mt-4">
@@ -78,8 +133,8 @@ export function LoginPage() {
                   autoComplete="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="name@university.edu"
-                  className="focus-ring mt-1.5 h-10 w-full rounded-xl border hairline bg-surface-canvas px-3 text-sm text-navy"
+                  placeholder={copy.placeholder}
+                  className="focus-ring mt-1.5 h-11 w-full rounded-2xl border hairline bg-surface-canvas px-4 text-sm text-navy"
                 />
               </div>
 
@@ -87,19 +142,35 @@ export function LoginPage() {
                 <label htmlFor="login-password" className="block text-sm font-medium text-navy">
                   Password
                 </label>
-                <input
-                  id="login-password"
-                  type="password"
-                  required
-                  autoComplete="current-password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="focus-ring mt-1.5 h-10 w-full rounded-xl border hairline bg-surface-canvas px-3 text-sm text-navy"
-                />
+                <div className="relative mt-1.5">
+                  <input
+                    id="login-password"
+                    type={showPassword ? 'text' : 'password'}
+                    required
+                    autoComplete="current-password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Enter your password"
+                    className="focus-ring h-11 w-full rounded-2xl border hairline bg-surface-canvas pl-4 pr-11 text-sm text-navy"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    title={showPassword ? 'Hide password' : 'Show password'}
+                    className="focus-ring absolute right-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full text-navy-muted transition-colors hover:bg-surface-muted hover:text-navy"
+                  >
+                    {showPassword ? (
+                      <EyeOff className="h-4 w-4" strokeWidth={1.7} />
+                    ) : (
+                      <Eye className="h-4 w-4" strokeWidth={1.7} />
+                    )}
+                  </button>
+                </div>
               </div>
 
-              <ShimmerButton type="submit" disabled={submitting} className="w-full">
-                {submitting ? 'Signing in...' : 'Sign in'}
+              <ShimmerButton type="submit" disabled={submitting} className="h-11 w-full rounded-2xl">
+                {submitting ? 'Signing in...' : `Sign in`}
               </ShimmerButton>
             </form>
 

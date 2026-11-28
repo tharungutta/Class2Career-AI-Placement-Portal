@@ -111,7 +111,7 @@ export function StudentDashboardPage() {
                         text={profile.fullName}
                         className="text-xl font-medium text-navy"
                       />
-                      <span className="inline-flex items-center gap-1 rounded-md border border-saffron-border bg-saffron-soft px-2 py-0.5 text-xs font-medium text-saffron-deep">
+                      <span className="inline-flex items-center gap-1 rounded-full border border-saffron-border bg-saffron-soft px-2.5 py-0.5 text-xs font-medium text-saffron-deep">
                         <GraduationCap className="h-3.5 w-3.5" strokeWidth={1.6} />
                         {profile.department || 'Department unset'}
                         {profile.graduationYear ? ` · Class of ${profile.graduationYear}` : ''}
@@ -125,7 +125,7 @@ export function StudentDashboardPage() {
                           href={profile.resumeUrl}
                           target="_blank"
                           rel="noreferrer"
-                          className="focus-ring inline-flex h-7 items-center gap-1.5 rounded-lg border border-teal-border bg-teal-soft px-2.5 text-xs font-medium text-teal hover:bg-teal hover:text-white"
+                          className="focus-ring inline-flex h-7 items-center gap-1.5 rounded-full border border-teal-border bg-teal-soft px-3 text-xs font-medium text-teal hover:bg-teal hover:text-white"
                         >
                           <FileText className="h-3.5 w-3.5" strokeWidth={1.5} />
                           <span className="max-w-[180px] truncate">{profile.resumeFilename}</span>
@@ -133,7 +133,7 @@ export function StudentDashboardPage() {
                       ) : (
                         <Link
                           to="/student/profile"
-                          className="focus-ring inline-flex h-7 items-center gap-1.5 rounded-lg border border-saffron-border bg-saffron-soft px-2.5 text-xs font-medium text-saffron-deep hover:bg-saffron/20"
+                          className="focus-ring inline-flex h-7 items-center gap-1.5 rounded-full border border-saffron-border bg-saffron-soft px-3 text-xs font-medium text-saffron-deep hover:bg-saffron/20"
                         >
                           <FileText className="h-3.5 w-3.5" strokeWidth={1.5} />
                           Add resume in profile
@@ -143,7 +143,7 @@ export function StudentDashboardPage() {
                       <Link
                         to="/student/ats-checker"
                         className={cn(
-                          'focus-ring inline-flex h-7 items-center gap-1.5 rounded-lg border px-2.5 font-mono text-xs font-medium tabular-nums transition-colors',
+                          'focus-ring inline-flex h-7 items-center gap-1.5 rounded-full border px-3 font-mono text-xs font-medium tabular-nums transition-colors',
                           profile.atsEligibleToApply
                             ? 'border-teal-border bg-teal-soft text-teal hover:bg-teal hover:text-white'
                             : 'border-saffron-border bg-saffron-soft text-saffron-deep hover:bg-saffron/20'
@@ -162,7 +162,7 @@ export function StudentDashboardPage() {
                       {!profile.hasPhoto && (
                         <Link
                           to="/student/profile"
-                          className="focus-ring inline-flex h-7 items-center rounded-lg border hairline bg-surface-canvas px-2.5 text-xs text-navy-secondary hover:text-navy"
+                          className="focus-ring inline-flex h-7 items-center rounded-full border hairline bg-surface-canvas px-3 text-xs text-navy-secondary hover:text-navy"
                         >
                           Add photo
                         </Link>
@@ -277,7 +277,7 @@ export function StudentDashboardPage() {
                             {item.eligibility && item.eligibility.hasCriteria && (
                               <span
                                 className={cn(
-                                  'rounded-md border px-2 py-0.5 text-xs font-medium',
+                                  'rounded-full border px-2.5 py-0.5 text-xs font-medium',
                                   item.eligibility.eligible
                                     ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
                                     : 'border-amber-200 bg-amber-50 text-amber-800'
@@ -304,7 +304,7 @@ export function StudentDashboardPage() {
                               {item.skillMatch.matchedSkills.map((s) => (
                                 <span
                                   key={s.id}
-                                  className="inline-flex items-center gap-1 rounded-md border border-teal-border bg-teal-soft px-2 py-0.5 text-xs font-medium text-teal"
+                                  className="inline-flex items-center gap-1 rounded-full border border-teal-border bg-teal-soft px-2.5 py-0.5 text-xs font-medium text-teal"
                                 >
                                   <CheckCircle2 className="h-3 w-3" strokeWidth={1.75} />
                                   {s.name}

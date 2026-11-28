@@ -209,7 +209,7 @@ export function RecruiterDrivesPage() {
                       <p className="mt-1 text-xs text-navy-secondary">{drive.postingTitle}</p>
                     </div>
                     <div className="flex items-center gap-2">
-                      <span className="inline-flex items-center gap-1.5 rounded-md border border-teal-border bg-teal-soft px-2.5 py-1 font-mono text-xs font-medium text-teal tabular-nums">
+                      <span className="inline-flex items-center gap-1.5 rounded-full border border-teal-border bg-teal-soft px-3 py-1 font-mono text-xs font-medium text-teal tabular-nums">
                         <CalendarDays className="h-3.5 w-3.5" strokeWidth={1.5} />
                         {formatDateTime(drive.driveDate)}
                       </span>

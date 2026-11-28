@@ -137,13 +137,13 @@ export function RecruiterPostingsPage() {
                         <div className="flex flex-wrap items-center justify-end gap-2">
                           <Link
                             to={`/recruiter/postings/${posting.id}/applicants`}
-                            className="focus-ring rounded-md border hairline bg-surface-canvas px-2.5 py-1 text-xs font-medium text-navy hover:bg-surface-muted"
+                            className="focus-ring rounded-full border hairline bg-surface-canvas px-3 py-1 text-xs font-medium text-navy hover:bg-surface-muted"
                           >
                             Applicants
                           </Link>
                           <Link
                             to={`/recruiter/postings/${posting.id}/edit`}
-                            className="focus-ring rounded-md border hairline bg-surface-canvas px-2.5 py-1 text-xs font-medium text-navy hover:bg-surface-muted"
+                            className="focus-ring rounded-full border hairline bg-surface-canvas px-3 py-1 text-xs font-medium text-navy hover:bg-surface-muted"
                           >
                             Edit
                           </Link>
@@ -151,7 +151,7 @@ export function RecruiterPostingsPage() {
                             <button
                               type="button"
                               onClick={() => handlePublish(posting)}
-                              className="focus-ring rounded-md bg-teal px-2.5 py-1 text-xs font-medium text-white hover:bg-teal-hover"
+                              className="focus-ring rounded-full bg-teal px-3 py-1 text-xs font-medium text-white hover:bg-teal-hover"
                             >
                               Publish
                             </button>
@@ -160,7 +160,7 @@ export function RecruiterPostingsPage() {
                             <button
                               type="button"
                               onClick={() => setCloseTarget(posting)}
-                              className="focus-ring rounded-md border border-red-200 bg-red-50 px-2.5 py-1 text-xs font-medium text-red-700 hover:bg-red-100"
+                              className="focus-ring rounded-full border border-red-200 bg-red-50 px-3 py-1 text-xs font-medium text-red-700 hover:bg-red-100"
                             >
                               Close
                             </button>

@@ -314,7 +314,7 @@ export function SkillQuizModal({ skill, onClose, onProfileUpdated }: SkillQuizMo
                   transition={{ duration: 0.16 }}
                   className="rounded-2xl border hairline bg-surface-canvas p-5"
                 >
-                  <span className="inline-block rounded-md border border-teal-border bg-teal-soft px-2 py-0.5 text-[11px] font-medium text-teal">
+                  <span className="inline-block rounded-full border border-teal-border bg-teal-soft px-2.5 py-0.5 text-[11px] font-medium text-teal">
                     {currentQuestion.topic}
                   </span>
                   <h3 className="mt-2.5 text-base font-medium leading-snug text-navy">
@@ -331,7 +331,7 @@ export function SkillQuizModal({ skill, onClose, onProfileUpdated }: SkillQuizMo
                           onClick={() => selectOption(optIdx)}
                           aria-pressed={selected}
                           className={cn(
-                            'focus-ring flex w-full items-start gap-3 rounded-xl border p-3.5 text-left text-sm transition-all',
+                            'focus-ring flex w-full items-start gap-3 rounded-2xl border p-3.5 text-left text-sm transition-all',
                             selected
                               ? 'border-teal bg-teal-soft/80 text-navy shadow-sm'
                               : 'hairline bg-surface-card text-navy-secondary hover:border-saffron/50 hover:bg-surface-muted hover:text-navy'
@@ -339,7 +339,7 @@ export function SkillQuizModal({ skill, onClose, onProfileUpdated }: SkillQuizMo
                         >
                           <span
                             className={cn(
-                              'flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border font-mono text-xs font-medium',
+                              'flex h-6 w-6 shrink-0 items-center justify-center rounded-full border font-mono text-xs font-medium',
                               selected
                                 ? 'border-teal bg-teal text-white'
                                 : 'hairline bg-surface-canvas text-navy-muted'

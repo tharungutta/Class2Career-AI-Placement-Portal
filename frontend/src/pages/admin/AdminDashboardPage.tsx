@@ -170,7 +170,7 @@ export function AdminDashboardPage() {
                           <p className="font-medium text-navy">{item.skillName}</p>
                           <p className="text-xs text-navy-muted">{item.category}</p>
                         </div>
-                        <span className="rounded-md border border-saffron-border bg-saffron-soft px-2 py-0.5 font-mono text-xs font-medium text-saffron-deep tabular-nums">
+                        <span className="rounded-full border border-saffron-border bg-saffron-soft px-2.5 py-0.5 font-mono text-xs font-medium text-saffron-deep tabular-nums">
                           {item.missingApplicationCount}
                         </span>
                       </li>

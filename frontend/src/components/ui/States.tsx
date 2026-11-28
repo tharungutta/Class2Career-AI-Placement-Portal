@@ -44,7 +44,7 @@ export function ErrorBanner({
   return (
     <div
       role="alert"
-      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
+      className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
     >
       <div className="flex items-center gap-2.5">
         <AlertCircle className="h-4 w-4 shrink-0" strokeWidth={1.5} />
@@ -54,7 +54,7 @@ export function ErrorBanner({
         <button
           type="button"
           onClick={onRetry}
-          className="focus-ring rounded-md border border-red-300 bg-white px-3 py-1 text-xs font-medium text-red-800 hover:bg-red-100"
+          className="focus-ring rounded-full border border-red-300 bg-white px-3 py-1 text-xs font-medium text-red-800 hover:bg-red-100"
         >
           Retry
         </button>

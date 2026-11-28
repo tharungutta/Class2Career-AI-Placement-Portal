@@ -15,25 +15,27 @@ export function ProfileAvatar({
   size = 'md',
   className,
 }: ProfileAvatarProps) {
-  const initials = name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() ?? '')
-    .join('') || 'PP'
+  const initials =
+    name
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((part) => part[0]?.toUpperCase() ?? '')
+      .join('') || 'PP'
 
-  const sizeClasses = {
-    sm: 'h-9 w-9 text-xs',
-    md: 'h-12 w-12 text-sm',
-    lg: 'h-16 w-16 text-lg',
-    xl: 'h-20 w-20 text-xl',
+  const containerClasses = {
+    sm: 'h-10 w-10 rounded-2xl text-xs',
+    md: 'h-12 w-12 rounded-2xl text-sm',
+    lg: 'h-20 w-20 rounded-3xl text-lg',
+    xl: 'h-28 w-28 rounded-3xl text-xl',
   }[size]
 
   return (
     <div
       className={cn(
-        'relative shrink-0 overflow-hidden rounded-full border-2 border-saffron/30 bg-gradient-to-br from-teal-soft via-surface-card to-saffron-soft shadow-sm flex items-center justify-center font-medium text-navy',
-        sizeClasses,
+        'relative flex shrink-0 items-center justify-center overflow-hidden border border-navy/15 bg-white font-medium text-navy shadow-sm ring-2 ring-saffron/20',
+        !hasPhoto && 'bg-gradient-to-br from-teal-soft via-surface-card to-saffron-soft',
+        containerClasses,
         className
       )}
     >
@@ -41,7 +43,7 @@ export function ProfileAvatar({
         <img
           src={photoUrl}
           alt={`${name} profile`}
-          className="h-full w-full object-cover"
+          className="h-full w-full rounded-[inherit] object-contain object-center"
         />
       ) : (
         <span aria-hidden="true">{initials}</span>

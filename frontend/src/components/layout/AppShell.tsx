@@ -178,7 +178,7 @@ export function AppShell({
             <div className="min-w-0 flex-1">
               <p className="truncate text-xs font-medium text-navy">{user.fullName}</p>
               <p className="truncate text-[11px] text-navy-muted">{user.email}</p>
-              <p className="mt-1 inline-block rounded-md border border-saffron-border bg-saffron-soft px-1.5 py-0.5 text-[10px] font-medium text-saffron-deep">
+              <p className="mt-1 inline-block rounded-full border border-saffron-border bg-saffron-soft px-2 py-0.5 text-[10px] font-medium text-saffron-deep">
                 {user.role === 'ADMIN'
                   ? 'Placement officer'
                   : user.role === 'RECRUITER'

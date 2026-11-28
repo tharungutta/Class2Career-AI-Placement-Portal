@@ -49,12 +49,18 @@ class AtsAndSkillQuizTest {
         for (Skill skill : skills) {
             List<SkillQuestionBank.QuestionDef> defs = SkillQuestionBank.getQuestionsForSkill(skill.getName());
             assertThat(defs).as("Quiz for " + skill.getName()).hasSize(10);
+            int[] counts = new int[4];
             for (SkillQuestionBank.QuestionDef q : defs) {
                 assertThat(q.prompt()).isNotBlank();
                 assertThat(q.options()).hasSize(4);
                 assertThat(q.correctIndex()).isBetween(0, 3);
                 assertThat(q.explanation()).isNotBlank();
+                counts[q.correctIndex()]++;
             }
+            assertThat(counts[0]).as(skill.getName() + " A count").isBetween(2, 3);
+            assertThat(counts[1]).as(skill.getName() + " B count").isBetween(2, 3);
+            assertThat(counts[2]).as(skill.getName() + " C count").isBetween(2, 3);
+            assertThat(counts[3]).as(skill.getName() + " D count").isBetween(2, 3);
         }
     }
 

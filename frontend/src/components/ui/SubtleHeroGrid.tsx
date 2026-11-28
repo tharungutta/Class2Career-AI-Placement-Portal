@@ -6,7 +6,7 @@ import React from 'react'
  */
 export function SubtleHeroGrid({ children }: { children: React.ReactNode }) {
   return (
-    <div className="relative overflow-hidden border-b hairline bg-surface-canvas">
+    <div className="relative overflow-hidden rounded-[inherit] bg-surface-canvas">
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0"

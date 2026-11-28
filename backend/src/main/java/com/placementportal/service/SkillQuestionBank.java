@@ -1,8 +1,12 @@
 package com.placementportal.service;
 
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Random;
 
 public final class SkillQuestionBank {
 
@@ -32,11 +36,49 @@ public final class SkillQuestionBank {
     private SkillQuestionBank() {}
 
     public static List<QuestionDef> getQuestionsForSkill(String skillName) {
-        if (skillName == null) {
-            return javaQuestions();
+        String key = skillName == null ? "java" : skillName.trim().toLowerCase(Locale.ROOT);
+        List<QuestionDef> raw = BY_SKILL_NAME.getOrDefault(key, genericEngineeringQuestions(skillName == null ? "Engineering" : skillName));
+        return rebalanceOptions(raw, key);
+    }
+
+    /**
+     * Deterministically distributes correct options across A/B/C/D (indices 0..3)
+     * so repeated options never bias toward a single letter.
+     */
+    private static List<QuestionDef> rebalanceOptions(List<QuestionDef> raw, String seedKey) {
+        long seed = 0x517cc1b727220a95L;
+        for (int i = 0; i < seedKey.length(); i++) {
+            seed = seed * 31 + seedKey.charAt(i);
         }
-        List<QuestionDef> exact = BY_SKILL_NAME.get(skillName.trim().toLowerCase(Locale.ROOT));
-        return exact != null ? exact : genericEngineeringQuestions(skillName);
+        Random rng = new Random(seed);
+
+        List<Integer> targetIndices = new ArrayList<>(Arrays.asList(0, 0, 0, 1, 1, 2, 2, 2, 3, 3));
+        while (targetIndices.size() < raw.size()) {
+            targetIndices.add(targetIndices.size() % 4);
+        }
+        Collections.shuffle(targetIndices, rng);
+
+        List<QuestionDef> balanced = new ArrayList<>(raw.size());
+        for (int i = 0; i < raw.size(); i++) {
+            QuestionDef orig = raw.get(i);
+            String correctOption = orig.options().get(orig.correctIndex());
+            List<String> distractors = new ArrayList<>(3);
+            for (int j = 0; j < orig.options().size(); j++) {
+                if (j != orig.correctIndex()) {
+                    distractors.add(orig.options().get(j));
+                }
+            }
+            Collections.shuffle(distractors, rng);
+
+            int target = targetIndices.get(i);
+            List<String> reordered = new ArrayList<>(4);
+            int dIdx = 0;
+            for (int slot = 0; slot < 4; slot++) {
+                reordered.add(slot == target ? correctOption : distractors.get(dIdx++));
+            }
+            balanced.add(new QuestionDef(orig.prompt(), List.copyOf(reordered), target, orig.topic(), orig.explanation()));
+        }
+        return List.copyOf(balanced);
     }
 
     private static QuestionDef q(String prompt, String a, String b, String c, String d, int correctIndex, String topic, String explanation) {
