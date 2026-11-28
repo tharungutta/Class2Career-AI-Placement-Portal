@@ -1,147 +1,109 @@
-# PlacementPath — Smart Placement & Internship Portal with Skill-Gap Tracker
+# Class to Career — AI Smart Placement & Skill-Gap Portal
 
-PlacementPath is a full-stack campus placement portal built with **Java 17, Spring Boot 3, Spring Security (HttpOnly JWT + CSRF), Flyway, MySQL 8.0, React, TypeScript, Vite, and Tailwind CSS**.
+**Live Website:** https://class2career-ai-placement-portal-production.up.railway.app
 
-Its signature feature is a deterministic, MySQL-backed **Skill-Gap Tracker**: every opening specifies required skills from a shared catalog, computes a live skill-match score against the student's profile, evaluates employer-configured academic eligibility rules separately, and builds an actionable missing-skill learning roadmap with persistent task completion.
+**Class to Career** is a full-stack campus placement and career-readiness platform built with **Java 17, Spring Boot 3, Spring Security (HttpOnly JWT + CSRF), Flyway, MySQL 8.0, React, TypeScript, Vite, and Tailwind CSS**. It connects students, recruiters, and campus placement officers in one workspace with live skill-gap matching, ATS resume gating, proctored skill verifications, AI-generated deadline preparation roadmaps, and campus drive scheduling.
 
 ---
 
-## Monorepo Structure
+## Key Features
+
+### Student Workspace
+- **Skill-Gap Matching & Recommendations**: Compares verified student skills against every published job's requirements, highlights matched vs. missing skills, and evaluates academic eligibility (CGPA, branch, graduation year) separately.
+- **ATS Resume Checker (>80% Gatekeeper) & Preview**: Parses uploaded PDF/Word resumes, scores ATS compatibility with section breakdowns and improvement tips, lets students preview their resume inline before submitting, and enforces the >80% ATS threshold for job applications.
+- **20-MCQ Proctored Skill Verification**:
+  - Randomized, non-repeating 20-question quizzes per catalog skill (`>= 75%` passing score) with 40 unique questions per skill.
+  - Full-screen exam mode with live webcam monitoring, dynamic voice-level microphone meter, 10-minute auto-submit countdown, 1–20 interactive Question Navigator (`Answered`, `Marked for Review`, `Unanswered`), keyboard shortcuts (`1–4`, `←/→`, `R`), and past-attempt history with learning resource links.
+- **Gemini AI Deadline Preparation Roadmap**: Generates role-specific, skill-tailored study timetables scaled to the job's deadline (or custom sprint/deep-mastery horizons) with persistent progress tracking.
+- **Missed Opportunities Archive**: Dedicated sidebar section listing closed-deadline roles separately from active **Opportunities** so students can still inspect skill gaps and prepare for upcoming cohorts.
+- **Interactive Job Tracker & Notification Bell**:
+  - Switchable List (green vertical milestone timeline with recruiter feedback notes) and Table views showing upcoming drive links.
+  - Unread notification bell for status updates and scheduled drives, plus `< 24h` deadline/drive alerts and optional desktop browser reminders.
+- **Drive Calendar & Calendar Export**: Filter drives (`All drives` vs. `My applied roles only`), export directly to **Google Calendar**, or download `.ics` calendar invites.
+
+### Recruiter & Placement Officer Portals
+- **Recruiter Management**: Publish and manage internship/full-time postings, inspect candidate skill match + eligibility + resumes, filter by status, bulk-update candidates (`Shortlisted`, `Selected`, `Rejected`) with feedback notes, and export candidate lists to **CSV**.
+- **Placement Drive Scheduler**: Schedule technical assessments and interview drives directly visible to eligible students.
+- **Admin Analytics Dashboard**: Campus-wide funnel metrics, hiring trends, common missing skills charts, and verified company directory.
+
+### Security, Performance & Accessibility
+- **Authentication & Session Control**: Email/password sign-in, **Google Sign-In**, HttpOnly JWT cookies with CSRF protection, and a **2-minute** sliding inactivity timeout across tab close/reopen.
+- **Fast Startup & UX**: Route-based code splitting, gzip compression, immutable asset caching, custom **404 page**, and a creative bouncing-dots **Class to Career** loader triggered only on loads over 1 second.
+- **Accessibility**: Keyboard skip-to-content link, semantic landmarks with a single `<h1>` per page, color-independent icons/`aria-label` cues, `prefers-reduced-motion` support, and keyboard shortcuts in exams.
+
+---
+
+## Tech Stack
+
+- **Frontend**: React 18, TypeScript, Vite, Tailwind CSS, Motion, Recharts, Lucide Icons
+- **Backend**: Java 17, Spring Boot 3.4, Spring Security, Spring Data JPA, Flyway, Apache PDFBox
+- **Database & Containerization**: MySQL 8.0, Multi-stage Docker, Docker Compose
+
+---
+
+## How to Clone & Run Locally
+
+### Option 1: Run Everything with Docker (Recommended)
+
+1. **Clone the repository**
+   ```bash
+   git clone https://github.com/<your-username>/<your-repo-name>.git
+   cd <your-repo-name>
+   ```
+2. **Create your local environment file**
+   ```bash
+   cp .env.example .env
+   ```
+   Open `.env` and fill in your own local configuration values (database password, JWT secret, optional Gemini key, and optional Google Client ID).
+3. **Start MySQL and the App container**
+   ```bash
+   docker compose up --build -d
+   ```
+4. Open `http://localhost:8080` in your browser.
+
+---
+
+### Option 2: Run Manually (Java 17+ & Node.js 20+)
+
+1. **Clone the repository**
+   ```bash
+   git clone https://github.com/<your-username>/<your-repo-name>.git
+   cd <your-repo-name>
+   ```
+2. **Configure environment variables**
+   - Copy `.env.example` to `.env` and set your own local database credentials, JWT signing secret, and optional AI/OAuth keys.
+   - Ensure a local MySQL 8.0 instance is running with the configured database schema created.
+3. **Build & start the backend**
+   ```bash
+   cd backend
+   ./mvnw spring-boot:run
+   ```
+   *(On Windows PowerShell, use `.\mvnw.cmd spring-boot:run`.)*
+4. **Start the frontend development server** (in a new terminal)
+   ```bash
+   cd frontend
+   npm install
+   npm run dev
+   ```
+5. Open the local Vite URL printed in your terminal (or package frontend assets into the backend for single-port serving).
+
+---
+
+## Project Structure
 
 ```text
-smart-placement-portal/
-├── .agents/skills/unslop/     # Project-local Unslop UI review skill (CC BY 4.0)
-├── backend/                   # Spring Boot 3 + JPA + Flyway + MySQL + JUnit 5
-├── frontend/                  # React + TypeScript + Vite + Tailwind + Motion + Recharts
-├── scripts/                   # Windows PowerShell, SQL setup, and Replit build/start scripts
-├── .env.example               # Required & demo environment variables
-├── docker-compose.yml         # Optional local MySQL 8.0 container
-├── .replit / replit.nix       # Replit workspace & deployment configuration
-└── README.md
+├── backend/         # Spring Boot backend, Flyway migrations, REST controllers & tests
+├── frontend/        # React + TypeScript + Vite SPA
+├── scripts/         # Helper build & startup scripts
+├── Dockerfile       # Multi-stage cross-platform container build
+├── docker-compose.yml
+├── railway.toml     # Railway deployment configuration
+└── .env.example     # Environment variable template (no real secrets included)
 ```
-
----
-
-## Local Setup on Windows 11 (PowerShell, MySQL 8.0+, IntelliJ IDEA)
-
-### 1. Create the MySQL database and application user
-
-Run `scripts/setup-mysql.sql` in MySQL Workbench or PowerShell (enter your MySQL root password when prompted):
-
-```powershell
-mysql -u root -p < .\scripts\setup-mysql.sql
-```
-
-Or execute directly in MySQL:
-
-```sql
-CREATE DATABASE IF NOT EXISTS placement_path CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-CREATE USER IF NOT EXISTS 'placement_user'@'localhost' IDENTIFIED BY 'PlacementPath!2026';
-CREATE USER IF NOT EXISTS 'placement_user'@'127.0.0.1' IDENTIFIED BY 'PlacementPath!2026';
-GRANT ALL PRIVILEGES ON placement_path.* TO 'placement_user'@'localhost';
-GRANT ALL PRIVILEGES ON placement_path.* TO 'placement_user'@'127.0.0.1';
-FLUSH PRIVILEGES;
-```
-
-*(Optional Docker alternative: `docker compose up -d` starts MySQL 8.0 on port `3306` with `placement_path` pre-created.)*
-
-### 2. Set environment variables in PowerShell
-
-```powershell
-$env:DB_URL = "jdbc:mysql://127.0.0.1:3306/placement_path?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC"
-$env:DB_USERNAME = "placement_user"
-$env:DB_PASSWORD = "PlacementPath!2026"
-$env:JWT_SECRET = "replace-with-a-64-char-random-signing-secret-for-local-dev-only"
-$env:SPRING_PROFILES_ACTIVE = "demo"
-$env:DEMO_STUDENT_PASSWORD = "DemoStudent!2026"
-$env:DEMO_RECRUITER_PASSWORD = "DemoRecruiter!2026"
-$env:DEMO_SECOND_RECRUITER_PASSWORD = "DemoRecruiter2!2026"
-$env:DEMO_ADMIN_PASSWORD = "DemoAdmin!2026"
-```
-
-### 3. Run backend tests and start Spring Boot
-
-In PowerShell (or import `backend/pom.xml` in IntelliJ IDEA and set the same environment variables in the Run Configuration for `com.placementportal.PlacementPortalApplication`):
-
-```powershell
-cd backend
-.\mvnw.cmd test
-.\mvnw.cmd spring-boot:run
-```
-
-Flyway automatically runs `V1__init_schema.sql`, `V2__seed_skills_and_resources.sql`, and `V3__placement_drives.sql`. When `SPRING_PROFILES_ACTIVE=demo` is set, `DemoDataInitializer` seeds fictional demo accounts, companies, postings, and an initial drive.
-
-### 4. Start Vite in development (or build single-origin bundle)
-
-Development mode (Vite proxies `/api` to `http://localhost:8080`):
-
-```powershell
-cd frontend
-npm install
-npm run dev
-```
-
-Single-origin production package (serves built React app + API together from Spring Boot on port `8080`):
-
-```powershell
-.\scripts\build.ps1
-.\scripts\start-prod.ps1
-```
-
----
-
-## Replit Deployment Setup
-
-1. Import this repository into Replit (`.replit` and `replit.nix` are preconfigured).
-2. Provision a reachable external MySQL 8.0+ database (for example, Aiven, Railway, PlanetScale-compatible MySQL, or AWS RDS).
-3. Add the following **Replit Secrets**:
-   - `DB_URL` (`jdbc:mysql://<host>:<port>/placement_path?useSSL=true&serverTimezone=UTC`)
-   - `DB_USERNAME`
-   - `DB_PASSWORD`
-   - `JWT_SECRET` (64+ random characters)
-   - `COOKIE_SECURE=true`
-   - `SPRING_PROFILES_ACTIVE=demo` (optional for demo seeding) and demo password secrets if enabled.
-4. Build command: `bash scripts/build-replit.sh`
-5. Start command: `bash scripts/start-replit.sh` (binds `0.0.0.0` on Replit's injected `PORT`).
-
----
-
-## REST API Reference
-
-| Group | Endpoints | Access |
-| --- | --- | --- |
-| Auth | `GET /api/auth/csrf`, `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/me`, `POST /api/auth/logout` | Public / Authenticated |
-| Skills | `GET /api/skills` | Public |
-| Student | `GET /api/students/me`, `PUT /api/students/me`, `PUT /api/students/me/skills`, `GET /api/students/me/recommendations`, `PUT /api/students/me/roadmap-progress` | `STUDENT` |
-| Postings | `GET /api/postings`, `GET /api/postings/{id}`, `POST /api/postings/{id}/apply` | Public read / `STUDENT` apply |
-| Applications | `GET /api/applications/me` | `STUDENT` |
-| Recruiter | `GET/PUT /api/recruiter/company`, `GET/POST /api/recruiter/postings`, `PUT /api/recruiter/postings/{id}`, `POST .../publish`, `POST .../close`, `GET .../applicants`, `PATCH /api/recruiter/applications/{id}/status`, `GET/POST/DELETE /api/recruiter/drives` | `RECRUITER` (owner-enforced) |
-| Admin | `GET /api/admin/dashboard` | `ADMIN` |
-| Directory & Drives | `GET /api/companies`, `GET /api/drives` | Public companies / Authenticated drives |
-
----
-
-## Hackathon Demo Walkthrough
-
-1. **Demo accounts** (active when `SPRING_PROFILES_ACTIVE=demo`; passwords configured via environment variables in `.env.example`):
-   - Recruiter 1: `priya.recruiter@placementpath.demo` (Northstar Systems)
-   - Recruiter 2: `vikram.recruiter@placementpath.demo` (Kestrel FinTech)
-   - Student: `aarav.student@placementpath.demo` (starts with `Java` and `MySQL`, CGPA `8.45`)
-   - Placement Officer: `officer.admin@placementpath.demo`
-2. **Recruiter publishes role**: Sign in as Priya, create & publish **Java Developer Internship** requiring **Java, Spring Boot, MySQL, Git** with optional eligibility (min CGPA `7.50`, Computer Science, 2026).
-3. **50% match & roadmap**: Sign in as Aarav, open **Java Developer Internship**. See `50%` (`2/4 matched`) and the roadmap for **Spring Boot** and **Git**. Complete a practice task and reload the page to verify persistence.
-4. **75% match**: Go to **Profile & skills**, add **Spring Boot**, save, and return to the internship to see the score update to `75%` (`3/4 matched`).
-5. **Apply & duplicate guard**: Submit an application (`APPLIED`); attempting a second submission returns HTTP `409 Conflict`.
-6. **Shortlist & ownership check**: Priya shortlists Aarav (recorded with timestamp in status history). Vikram cannot view or update Priya's posting or applicants (`403 Forbidden`).
-7. **Placement officer view**: Sign in as `officer.admin@placementpath.demo` to verify live counts (`publishedOpenings`, `totalApplications`, `shortlistedCount`), common missing skills (`Git` counted once per application), company directory, and drive calendar.
 
 ---
 
 ## Credits & License Notices
 
-- **Unslop** (`https://github.com/heydamir/unslop`) by Damir Sokolovsky — CC BY 4.0, stored locally in `.agents/skills/unslop/`.
-- **Magic UI** (`https://magicui.design`) — MIT License; `AnimatedCircularProgressBar` adapted for the backend skill-match gauge.
-- **Motion Primitives** (`https://motion-primitives.com`) — MIT License; accessible `ConfirmDialog` pattern with focus management, Escape dismissal, and reduced motion.
-- **21st.dev** (`https://21st.dev`) — MIT License; faceted `OpportunityFilterBar` toolbar adapted for opportunity filtering.
-- **Aceternity UI** (`https://ui.aceternity.com`) — MIT License; subtle architectural grid hero treatment (`SubtleHeroGrid`).
-- **React Bits** (`https://reactbits.dev`) — Substitution recorded: React Bits' `AnimatedList` component is Pro-tier, so `AnimatedRoadmapList` was implemented with accessible local `motion` code respecting `prefers-reduced-motion`.
+- **Unslop** (`https://github.com/heydamir/unslop`) — CC BY 4.0
+- **Magic UI**, **Motion Primitives**, **21st.dev**, **Aceternity UI**, **React Bits** — MIT License patterns adapted locally
