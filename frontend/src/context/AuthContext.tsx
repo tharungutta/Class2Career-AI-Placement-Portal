@@ -10,6 +10,11 @@ interface AuthContextValue {
   clearSessionExpiredMessage: () => void
   refreshUser: () => Promise<UserDto | null>
   login: (email: string, password: string) => Promise<UserDto>
+  loginWithGoogle: (
+    credential: string,
+    role?: 'STUDENT' | 'RECRUITER' | 'ADMIN',
+    companyName?: string
+  ) => Promise<UserDto>
   register: (payload: {
     fullName: string
     email: string
@@ -43,8 +48,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const refreshUser = useCallback(async () => {
     try {
-      await authApi.csrf()
+      const csrfPromise = authApi.csrf().catch(() => '')
       const current = await authApi.me()
+      await csrfPromise
       setUser(current)
       return current
     } catch {
@@ -60,10 +66,57 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [refreshUser])
 
   useEffect(() => {
+    if (!user) return
+
+    let lastPingAt = Date.now()
+    const pingIfDue = (force = false) => {
+      if (document.visibilityState !== 'visible' && !force) return
+      const now = Date.now()
+      if (!force && now - lastPingAt < 30_000) return
+      lastPingAt = now
+      authApi.touch().catch(() => {})
+    }
+
+    const heartbeatId = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        lastPingAt = Date.now()
+        authApi.touch().catch(() => {})
+      }
+    }, 35_000)
+
+    const onActivity = () => pingIfDue(false)
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') {
+        authApi.touchKeepalive()
+      } else {
+        authApi.me().then(setUser).catch(() => setUser(null))
+      }
+    }
+    const onPageHide = () => {
+      authApi.touchKeepalive()
+    }
+
+    window.addEventListener('pointerdown', onActivity, { passive: true })
+    window.addEventListener('keydown', onActivity)
+    window.addEventListener('pagehide', onPageHide)
+    document.addEventListener('visibilitychange', onVisibilityChange)
+
+    return () => {
+      window.clearInterval(heartbeatId)
+      window.removeEventListener('pointerdown', onActivity)
+      window.removeEventListener('keydown', onActivity)
+      window.removeEventListener('pagehide', onPageHide)
+      document.removeEventListener('visibilitychange', onVisibilityChange)
+    }
+  }, [user])
+
+  useEffect(() => {
     registerUnauthorizedHandler(() => {
       setUser((prev) => {
         if (prev !== null) {
-          setSessionExpiredMessage('Your session expired. Sign in again to continue.')
+          setSessionExpiredMessage(
+            'Your session expired after 2 minutes of inactivity. Sign in again to continue.'
+          )
         }
         return null
       })
@@ -76,6 +129,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUser(loggedIn)
     return loggedIn
   }, [])
+
+  const loginWithGoogle = useCallback(
+    async (credential: string, role?: 'STUDENT' | 'RECRUITER' | 'ADMIN', companyName?: string) => {
+      const loggedIn = await authApi.googleLogin(credential, role, companyName)
+      setSessionExpiredMessage(null)
+      setUser(loggedIn)
+      return loggedIn
+    },
+    []
+  )
 
   const register = useCallback(
     async (payload: {
@@ -117,6 +180,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         clearSessionExpiredMessage,
         refreshUser,
         login,
+        loginWithGoogle,
         register,
         logout,
       }}

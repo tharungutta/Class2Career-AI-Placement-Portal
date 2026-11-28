@@ -8,8 +8,13 @@ public record SkillQuizResultDto(
     int score,
     int totalQuestions,
     int passingScore,
+    int percentage,
     boolean passed,
     boolean skillAdded,
+    long cooldownSecondsRemaining,
+    String autoSubmittedReason,
+    List<String> missedTopics,
+    List<SkillLearningLinkDto> recommendedResources,
     StudentProfileDto updatedProfile,
     List<SkillQuizQuestionFeedbackDto> feedback
 ) {}

@@ -8,7 +8,7 @@ import { AiPrepRoadmapModal } from '@/components/ui/AiPrepRoadmapModal'
 import { InViewFade } from '@/components/ui/InViewFade'
 import { OpportunityFilterBar } from '@/components/ui/OpportunityFilterBar'
 import { SpotlightCard } from '@/components/ui/SpotlightCard'
-import { PostingTypeLabel } from '@/components/ui/StatusBadge'
+import { EligibilityBadge, PostingTypeLabel } from '@/components/ui/StatusBadge'
 import { EmptyState, ErrorBanner, LoadingState } from '@/components/ui/States'
 import { cn, formatDate } from '@/lib/utils'
 import type { PostingSummaryDto, PostingType, SkillDto } from '@/types/api'
@@ -100,16 +100,37 @@ export function OpportunitiesPage() {
           <LoadingState label="Fetching published opportunities" />
         ) : postings.length === 0 ? (
           <EmptyState
-            title="No matching openings"
-            description="Adjust your search terms, location filter, or required skill chips to see more opportunities."
+            title="No matching unapplied openings"
+            description={
+              user?.role === 'STUDENT' &&
+              !keyword &&
+              !postingType &&
+              !location &&
+              selectedSkillIds.length === 0
+                ? 'You have already applied to all currently published roles. View your submitted roles in Job Tracker.'
+                : 'Adjust your search terms, location filter, or required skill chips to see more opportunities.'
+            }
             action={
-              <button
-                type="button"
-                onClick={handleReset}
-                className="focus-ring rounded-xl border hairline bg-surface-card px-4 py-2 text-sm font-medium text-navy hover:bg-surface-muted"
-              >
-                Reset filters
-              </button>
+              user?.role === 'STUDENT' &&
+              !keyword &&
+              !postingType &&
+              !location &&
+              selectedSkillIds.length === 0 ? (
+                <Link
+                  to="/student/applications"
+                  className="focus-ring inline-flex items-center rounded-xl bg-teal px-4 py-2 text-sm font-medium text-white hover:bg-teal-hover"
+                >
+                  Open Job Tracker
+                </Link>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleReset}
+                  className="focus-ring rounded-xl border hairline bg-surface-card px-4 py-2 text-sm font-medium text-navy hover:bg-surface-muted"
+                >
+                  Reset filters
+                </button>
+              )
             }
           />
         ) : (
@@ -185,15 +206,7 @@ export function OpportunitiesPage() {
                         </span>
                       )}
                       {posting.eligibility && posting.eligibility.hasCriteria && (
-                        <span
-                          className={`rounded-lg border px-2 py-0.5 font-medium ${
-                            posting.eligibility.eligible
-                              ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-                              : 'border-amber-200 bg-amber-50 text-amber-800'
-                          }`}
-                        >
-                          {posting.eligibility.eligible ? 'Eligible' : 'Eligibility unmet'}
-                        </span>
+                        <EligibilityBadge eligible={posting.eligibility.eligible} />
                       )}
                     </div>
 

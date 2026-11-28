@@ -15,6 +15,9 @@ public interface ApplicationRepository extends JpaRepository<Application, Long> 
     boolean existsByStudentIdAndPostingRecruiterId(Long studentId, Long recruiterId);
     Optional<Application> findByStudentIdAndPostingId(Long studentId, Long postingId);
 
+    @Query("SELECT a.posting.id FROM Application a WHERE a.student.id = :studentId")
+    List<Long> findAppliedPostingIdsByStudentId(@Param("studentId") Long studentId);
+
     @Query("SELECT a FROM Application a JOIN FETCH a.posting p WHERE a.student.id = :studentId ORDER BY a.appliedAt DESC")
     List<Application> findByStudentIdWithPosting(@Param("studentId") Long studentId);
 

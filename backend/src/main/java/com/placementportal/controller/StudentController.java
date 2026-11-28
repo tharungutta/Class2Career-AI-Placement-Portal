@@ -4,6 +4,7 @@ import com.placementportal.dto.*;
 import com.placementportal.security.AuthenticatedUser;
 import com.placementportal.service.AtsAnalysisService;
 import com.placementportal.service.GeminiRoadmapService;
+import com.placementportal.service.PostingService;
 import com.placementportal.service.SkillAssessmentService;
 import com.placementportal.service.StudentService;
 import jakarta.validation.Valid;
@@ -22,17 +23,20 @@ public class StudentController {
     private final AtsAnalysisService atsAnalysisService;
     private final SkillAssessmentService skillAssessmentService;
     private final GeminiRoadmapService geminiRoadmapService;
+    private final PostingService postingService;
 
     public StudentController(
         StudentService studentService,
         AtsAnalysisService atsAnalysisService,
         SkillAssessmentService skillAssessmentService,
-        GeminiRoadmapService geminiRoadmapService
+        GeminiRoadmapService geminiRoadmapService,
+        PostingService postingService
     ) {
         this.studentService = studentService;
         this.atsAnalysisService = atsAnalysisService;
         this.skillAssessmentService = skillAssessmentService;
         this.geminiRoadmapService = geminiRoadmapService;
+        this.postingService = postingService;
     }
 
     @GetMapping
@@ -59,6 +63,11 @@ public class StudentController {
     @GetMapping("/recommendations")
     public List<PostingSummaryDto> recommendations(@AuthenticationPrincipal AuthenticatedUser principal) {
         return studentService.getRecommendations(principal.getId());
+    }
+
+    @GetMapping("/missed-opportunities")
+    public List<PostingSummaryDto> missedOpportunities(@AuthenticationPrincipal AuthenticatedUser principal) {
+        return postingService.listMissedOpportunities(principal);
     }
 
     @PutMapping("/roadmap-progress")
@@ -119,6 +128,11 @@ public class StudentController {
         @PathVariable("skillId") Long skillId
     ) {
         return skillAssessmentService.getQuizForSkill(principal.getId(), skillId);
+    }
+
+    @GetMapping("/skill-history")
+    public List<SkillAttemptHistoryGroupDto> getSkillHistory(@AuthenticationPrincipal AuthenticatedUser principal) {
+        return skillAssessmentService.getSkillHistory(principal.getId());
     }
 
     @PostMapping("/skill-tests/{skillId}/submit")

@@ -4,6 +4,7 @@ import {
   Briefcase,
   Building2,
   CalendarDays,
+  ClockAlert,
   FileCheck2,
   FileSearch,
   LayoutDashboard,
@@ -18,6 +19,7 @@ import { useAuth } from '@/context/AuthContext'
 import { studentApi } from '@/api/endpoints'
 import { BlurText } from '@/components/ui/BlurText'
 import { BrandLogo } from '@/components/ui/BrandLogo'
+import { NotificationBell } from '@/components/ui/NotificationBell'
 import { ProfileAvatar } from '@/components/ui/ProfileAvatar'
 import { cn } from '@/lib/utils'
 
@@ -81,6 +83,7 @@ export function AppShell({
       return [
         { to: '/student/dashboard', label: 'Dashboard', icon: LayoutDashboard },
         { to: '/opportunities', label: 'Opportunities', icon: Briefcase },
+        { to: '/student/missed-opportunities', label: 'Missed opportunities', icon: ClockAlert },
         { to: '/student/ats-checker', label: 'ATS checker', icon: FileSearch },
         { to: '/student/applications', label: 'Applications', icon: FileCheck2 },
         { to: '/companies', label: 'Companies', icon: Building2 },
@@ -215,7 +218,17 @@ export function AppShell({
 
   return (
     <div className="min-h-screen text-navy lg:flex">
-      <aside className="hidden w-64 shrink-0 border-r hairline bg-surface-muted/75 lg:block">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-xl focus:bg-navy focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-white focus:shadow-lg"
+      >
+        Skip to main content
+      </a>
+
+      <aside
+        aria-label="Workspace navigation sidebar"
+        className="hidden w-64 shrink-0 border-r hairline bg-surface-muted/75 lg:block"
+      >
         <div className="sticky top-0 h-screen">{sidebarContent}</div>
       </aside>
 
@@ -223,15 +236,18 @@ export function AppShell({
         <Link to="/" className="focus-ring inline-flex items-center rounded-xl px-1 py-1">
           <BrandLogo size="sm" />
         </Link>
-        <button
-          type="button"
-          onClick={() => setMobileOpen((prev) => !prev)}
-          aria-expanded={mobileOpen}
-          aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
-          className="focus-ring rounded-lg border hairline bg-surface-card p-2 text-navy"
-        >
-          {mobileOpen ? <X className="h-4 w-4" strokeWidth={1.5} /> : <Menu className="h-4 w-4" strokeWidth={1.5} />}
-        </button>
+        <div className="flex items-center gap-2">
+          {user && <NotificationBell />}
+          <button
+            type="button"
+            onClick={() => setMobileOpen((prev) => !prev)}
+            aria-expanded={mobileOpen}
+            aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
+            className="focus-ring rounded-lg border hairline bg-surface-card p-2 text-navy"
+          >
+            {mobileOpen ? <X className="h-4 w-4" strokeWidth={1.5} /> : <Menu className="h-4 w-4" strokeWidth={1.5} />}
+          </button>
+        </div>
       </header>
 
       {mobileOpen && (
@@ -241,7 +257,10 @@ export function AppShell({
             onClick={() => setMobileOpen(false)}
             aria-hidden="true"
           />
-          <aside className="relative z-10 h-full w-72 max-w-[85vw] border-r hairline bg-surface-canvas">
+          <aside
+            aria-label="Mobile navigation sidebar"
+            className="relative z-10 h-full w-72 max-w-[85vw] border-r hairline bg-surface-canvas"
+          >
             {sidebarContent}
           </aside>
         </div>
@@ -249,14 +268,23 @@ export function AppShell({
 
       <div className="min-w-0 flex-1">
         <div className="mx-auto max-w-[1440px] px-4 py-6 sm:px-8 sm:py-8">
-          <div className="mb-6 flex flex-wrap items-start justify-between gap-4 border-b hairline pb-5">
+          <header className="mb-6 flex flex-wrap items-start justify-between gap-4 border-b hairline pb-5">
             <div>
-              <BlurText text={title} className="text-2xl font-medium tracking-tight text-navy sm:text-3xl" />
+              <BlurText
+                as="h1"
+                text={title}
+                className="text-2xl font-medium tracking-tight text-navy sm:text-3xl"
+              />
               {subtitle && <p className="mt-1.5 text-sm text-navy-secondary">{subtitle}</p>}
             </div>
-            {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
-          </div>
-          <main>{children}</main>
+            <div className="flex flex-wrap items-center gap-2">
+              {actions}
+              {user && <div className="hidden lg:block"><NotificationBell /></div>}
+            </div>
+          </header>
+          <main id="main-content" tabIndex={-1} className="focus:outline-none">
+            {children}
+          </main>
         </div>
       </div>
     </div>

@@ -151,6 +151,84 @@ public class DemoDataInitializer implements CommandLineRunner {
             List.of("Python", "MySQL", "SQL Optimization", "Git")
         );
 
+        createPosting(
+            recruiter1,
+            northstar,
+            "Cloud & DevOps Engineer",
+            PostingType.JOB,
+            "Hyderabad (Hybrid)",
+            "14.0 LPA",
+            "Automate Kubernetes container orchestration, multi-stage Docker builds, Linux server hardening, and GitHub Actions CI/CD delivery pipelines for high-availability settlement APIs.",
+            new BigDecimal("7.00"),
+            "Computer Science, Information Technology, Electronics, ECE",
+            2026,
+            skills,
+            List.of("Docker", "Kubernetes", "Linux", "CI/CD", "Git")
+        );
+
+        createPosting(
+            recruiter2,
+            kestrel,
+            "Backend API & Microservices Intern",
+            PostingType.INTERNSHIP,
+            "Bengaluru (Hybrid)",
+            "40,000 / month",
+            "Build low-latency Spring Boot REST APIs, JPA/Hibernate persistence services, JUnit 5 integration test suites, and optimized MySQL reporting queries.",
+            new BigDecimal("7.00"),
+            "Computer Science, Information Technology, Electronics, ECE",
+            2026,
+            skills,
+            List.of("Java", "Spring Boot", "Hibernate & JPA", "REST APIs", "JUnit 5", "MySQL")
+        );
+
+        createPosting(
+            recruiter2,
+            kestrel,
+            "Full-Stack Product Engineer (Early Cohort)",
+            PostingType.JOB,
+            "Pune (Hybrid)",
+            "13.5 LPA",
+            "Build customer-facing fintech workflows with React and TypeScript backed by Spring Boot APIs and MySQL.",
+            new BigDecimal("7.50"),
+            "Computer Science, Information Technology, Electronics, ECE",
+            2026,
+            skills,
+            List.of("React", "TypeScript", "REST APIs", "Spring Boot", "MySQL"),
+            LocalDate.now().minusDays(2)
+        );
+
+        createPosting(
+            recruiter1,
+            northstar,
+            "Site Reliability Engineer Intern",
+            PostingType.INTERNSHIP,
+            "Bengaluru (Hybrid)",
+            "42,000 / month",
+            "Automate production container health checks, Kubernetes rollouts, Linux telemetry, and Python runbooks.",
+            new BigDecimal("7.00"),
+            "Computer Science, Information Technology, Electronics, ECE",
+            2026,
+            skills,
+            List.of("Docker", "Kubernetes", "Linux", "CI/CD", "Python"),
+            LocalDate.now().minusDays(5)
+        );
+
+        createPosting(
+            recruiter1,
+            northstar,
+            "Software Test Automation Engineer",
+            PostingType.JOB,
+            "Hyderabad (Onsite)",
+            "10.8 LPA",
+            "Design resilient API contract suites with JUnit 5, automate regression checks in Git CI, and audit SQL query speed.",
+            new BigDecimal("6.50"),
+            "Computer Science, Information Technology, Electronics, ECE",
+            2026,
+            skills,
+            List.of("Java", "JUnit 5", "Git", "REST APIs", "SQL Optimization"),
+            LocalDate.now().minusDays(9)
+        );
+
         PlacementDrive drive = new PlacementDrive();
         drive.setPosting(backendRole);
         drive.setRecruiter(recruiter1);
@@ -196,6 +274,38 @@ public class DemoDataInitializer implements CommandLineRunner {
         Map<String, Skill> skills,
         List<String> requiredNames
     ) {
+        return createPosting(
+            recruiter,
+            company,
+            title,
+            type,
+            location,
+            compensation,
+            description,
+            minCgpa,
+            eligibleDepartments,
+            eligibleYear,
+            skills,
+            requiredNames,
+            null
+        );
+    }
+
+    private JobPosting createPosting(
+        User recruiter,
+        CompanyProfile company,
+        String title,
+        PostingType type,
+        String location,
+        String compensation,
+        String description,
+        BigDecimal minCgpa,
+        String eligibleDepartments,
+        Integer eligibleYear,
+        Map<String, Skill> skills,
+        List<String> requiredNames,
+        LocalDate explicitDeadline
+    ) {
         JobPosting posting = new JobPosting();
         posting.setRecruiter(recruiter);
         posting.setCompanyProfile(company);
@@ -209,8 +319,14 @@ public class DemoDataInitializer implements CommandLineRunner {
         posting.setMinCgpa(minCgpa);
         posting.setEligibleDepartments(eligibleDepartments);
         posting.setEligibleGraduationYear(eligibleYear);
-        int demoOffsetDays = title.contains("Intern") ? 4 : 21;
-        posting.setApplicationDeadline(LocalDate.now().plusDays(demoOffsetDays));
+        int demoOffsetDays = title.contains("Backend API")
+            ? 5
+            : title.contains("Intern")
+            ? 4
+            : title.contains("Cloud")
+            ? 16
+            : 21;
+        posting.setApplicationDeadline(explicitDeadline != null ? explicitDeadline : LocalDate.now().plusDays(demoOffsetDays));
         posting.setPublishedAt(Instant.now());
         posting = jobPostingRepository.save(posting);
 

@@ -1,11 +1,12 @@
 import React, { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { ArrowLeft, Eye, EyeOff } from 'lucide-react'
 import { useAuth, dashboardPathForRole } from '@/context/AuthContext'
 import { ApiError } from '@/api/client'
 import { AnimatedTabs } from '@/components/ui/AnimatedTabs'
 import { BlurText } from '@/components/ui/BlurText'
 import { BrandLogo } from '@/components/ui/BrandLogo'
+import { GoogleSignInButton } from '@/components/ui/GoogleSignInButton'
 import { ShimmerButton } from '@/components/ui/ShimmerButton'
 import { SpotlightCard } from '@/components/ui/SpotlightCard'
 import { SubtleHeroGrid } from '@/components/ui/SubtleHeroGrid'
@@ -17,7 +18,7 @@ const ROLE_TABS = [
 ] as const
 
 export function RegisterPage() {
-  const { register } = useAuth()
+  const { user, register, loginWithGoogle } = useAuth()
   const navigate = useNavigate()
   const [role, setRole] = useState<'STUDENT' | 'RECRUITER'>('STUDENT')
   const [fullName, setFullName] = useState('')
@@ -30,6 +31,10 @@ export function RegisterPage() {
   const [cgpa, setCgpa] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
+
+  if (user) {
+    return <Navigate to={dashboardPathForRole(user.role)} replace />
+  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -223,6 +228,26 @@ export function RegisterPage() {
                 {submitting ? 'Creating account...' : 'Create account'}
               </ShimmerButton>
             </form>
+
+            <GoogleSignInButton
+              disabled={submitting}
+              onCredential={async (credential) => {
+                setError(null)
+                setSubmitting(true)
+                try {
+                  const created = await loginWithGoogle(
+                    credential,
+                    role,
+                    role === 'RECRUITER' ? companyName : undefined
+                  )
+                  navigate(dashboardPathForRole(created.role), { replace: true })
+                } catch (err) {
+                  setError(err instanceof ApiError ? err.message : 'Google Sign-Up failed')
+                } finally {
+                  setSubmitting(false)
+                }
+              }}
+            />
 
             <p className="mt-5 text-center text-sm text-navy-secondary">
               Already registered?{' '}

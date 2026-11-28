@@ -1,5 +1,6 @@
 package com.placementportal.service;
 
+import com.placementportal.dto.GoogleLoginRequest;
 import com.placementportal.dto.LoginRequest;
 import com.placementportal.dto.RegisterRequest;
 import com.placementportal.dto.UserDto;
@@ -16,6 +17,7 @@ import com.placementportal.repository.StudentProfileRepository;
 import com.placementportal.repository.UserRepository;
 import com.placementportal.security.AppSecurityProperties;
 import com.placementportal.security.AuthenticatedUser;
+import com.placementportal.security.GoogleTokenVerifier;
 import com.placementportal.security.JwtService;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.http.HttpHeaders;
@@ -23,6 +25,8 @@ import org.springframework.http.ResponseCookie;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.util.UUID;
 
 @Service
 public class AuthService {
@@ -33,6 +37,7 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final AppSecurityProperties securityProperties;
+    private final GoogleTokenVerifier googleTokenVerifier;
 
     public AuthService(
         UserRepository userRepository,
@@ -40,7 +45,8 @@ public class AuthService {
         CompanyProfileRepository companyProfileRepository,
         PasswordEncoder passwordEncoder,
         JwtService jwtService,
-        AppSecurityProperties securityProperties
+        AppSecurityProperties securityProperties,
+        GoogleTokenVerifier googleTokenVerifier
     ) {
         this.userRepository = userRepository;
         this.studentProfileRepository = studentProfileRepository;
@@ -48,6 +54,7 @@ public class AuthService {
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
         this.securityProperties = securityProperties;
+        this.googleTokenVerifier = googleTokenVerifier;
     }
 
     @Transactional
@@ -103,6 +110,44 @@ public class AuthService {
         return toDto(user);
     }
 
+    @Transactional
+    public UserDto loginWithGoogle(GoogleLoginRequest request, HttpServletResponse response) {
+        GoogleTokenVerifier.GoogleUserClaims googleUser = googleTokenVerifier.verify(request.credential());
+        String normalizedEmail = googleUser.email().trim().toLowerCase();
+
+        User user = userRepository.findByEmailIgnoreCase(normalizedEmail).orElse(null);
+        if (user == null) {
+            Role targetRole = request.role() != null ? request.role() : Role.STUDENT;
+            if (targetRole == Role.ADMIN) {
+                throw new ForbiddenException("Admin accounts cannot be created via Google Sign-In. Sign in with a provisioned officer email.");
+            }
+            User created = new User();
+            created.setEmail(normalizedEmail);
+            created.setFullName(googleUser.fullName());
+            created.setPasswordHash(passwordEncoder.encode(UUID.randomUUID().toString()));
+            created.setRole(targetRole);
+            user = userRepository.save(created);
+
+            if (targetRole == Role.STUDENT) {
+                StudentProfile profile = new StudentProfile();
+                profile.setUser(user);
+                studentProfileRepository.save(profile);
+            } else if (targetRole == Role.RECRUITER) {
+                CompanyProfile company = new CompanyProfile();
+                company.setRecruiter(user);
+                String safeCompany = (request.companyName() != null && !request.companyName().isBlank())
+                    ? request.companyName().trim()
+                    : googleUser.fullName() + " Hiring";
+                company.setCompanyName(safeCompany);
+                company.setContactEmail(normalizedEmail);
+                companyProfileRepository.save(company);
+            }
+        }
+
+        writeAuthCookie(response, jwtService.generateToken(user), securityProperties.getJwtExpirationSeconds());
+        return toDto(user);
+    }
+
     public void logout(HttpServletResponse response) {
         writeAuthCookie(response, "", 0);
     }
@@ -116,13 +161,7 @@ public class AuthService {
     }
 
     private void writeAuthCookie(HttpServletResponse response, String token, long maxAgeSeconds) {
-        ResponseCookie cookie = ResponseCookie.from(securityProperties.getCookieName(), token)
-            .httpOnly(true)
-            .secure(securityProperties.isCookieSecure())
-            .path("/")
-            .sameSite("Lax")
-            .maxAge(maxAgeSeconds)
-            .build();
+        ResponseCookie cookie = jwtService.buildAuthCookie(token, maxAgeSeconds);
         response.addHeader(HttpHeaders.SET_COOKIE, cookie.toString());
     }
 }

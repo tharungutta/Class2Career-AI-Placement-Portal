@@ -1,16 +1,32 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { CalendarClock, Search, Sparkles } from 'lucide-react'
-import { applicationApi } from '@/api/endpoints'
+import {
+  CalendarClock,
+  CalendarDays,
+  Download,
+  ExternalLink,
+  LayoutList,
+  Search,
+  Sparkles,
+  Table2,
+} from 'lucide-react'
+import { applicationApi, driveApi } from '@/api/endpoints'
 import { AppShell } from '@/components/layout/AppShell'
 import { AiPrepRoadmapModal } from '@/components/ui/AiPrepRoadmapModal'
 import { ApplicationStatusTracker } from '@/components/ui/ApplicationStatusTracker'
 import { InViewFade } from '@/components/ui/InViewFade'
 import { ShimmerButton } from '@/components/ui/ShimmerButton'
 import { SpotlightCard } from '@/components/ui/SpotlightCard'
+import { ApplicationStatusBadge, PostingTypeLabel } from '@/components/ui/StatusBadge'
 import { EmptyState, ErrorBanner, LoadingState } from '@/components/ui/States'
-import { cn, formatDate } from '@/lib/utils'
-import type { ApplicationStatus, PostingType, StudentApplicationDto } from '@/types/api'
+import { downloadDriveIcs } from '@/lib/calendar'
+import { cn, formatDate, formatDateTime } from '@/lib/utils'
+import type {
+  ApplicationStatus,
+  PlacementDriveDto,
+  PostingType,
+  StudentApplicationDto,
+} from '@/types/api'
 
 const STATUS_FILTERS: { label: string; value: ApplicationStatus | 'ALL' }[] = [
   { label: 'All statuses', value: 'ALL' },
@@ -22,6 +38,8 @@ const STATUS_FILTERS: { label: string; value: ApplicationStatus | 'ALL' }[] = [
 
 export function StudentApplicationsPage() {
   const [applications, setApplications] = useState<StudentApplicationDto[]>([])
+  const [drives, setDrives] = useState<PlacementDriveDto[]>([])
+  const [viewMode, setViewMode] = useState<'LIST' | 'TABLE'>('LIST')
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState<ApplicationStatus | 'ALL'>('ALL')
   const [typeFilter, setTypeFilter] = useState<PostingType | 'ALL'>('ALL')
@@ -37,8 +55,12 @@ export function StudentApplicationsPage() {
     setLoading(true)
     setError(null)
     try {
-      const data = await applicationApi.mine()
-      setApplications(data)
+      const [appsData, drivesData] = await Promise.all([
+        applicationApi.mine(),
+        driveApi.listUpcoming().catch(() => []),
+      ])
+      setApplications(appsData)
+      setDrives(drivesData)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to load applications')
     } finally {
@@ -49,6 +71,16 @@ export function StudentApplicationsPage() {
   useEffect(() => {
     load()
   }, [load])
+
+  const drivesByPostingId = useMemo(() => {
+    const map = new Map<number, PlacementDriveDto[]>()
+    for (const d of drives) {
+      const list = map.get(d.postingId) ?? []
+      list.push(d)
+      map.set(d.postingId, list)
+    }
+    return map
+  }, [drives])
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase()
@@ -70,12 +102,48 @@ export function StudentApplicationsPage() {
   return (
     <AppShell
       title="Job Tracker"
-      subtitle="Live vertical application status progression and recruiter decision milestones."
+      subtitle="Live vertical application status progression, scheduled drive rounds, and AI interview roadmaps."
       actions={
         applications.length > 0 ? (
-          <span className="inline-flex h-9 items-center rounded-full border border-teal-border bg-teal-soft px-3.5 font-mono text-xs font-medium text-teal tabular-nums">
-            {filtered.length} of {applications.length} applications
-          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex h-9 items-center rounded-full border border-teal-border bg-teal-soft px-3.5 font-mono text-xs font-medium text-teal tabular-nums">
+              {filtered.length} of {applications.length} applications
+            </span>
+            <div
+              role="group"
+              aria-label="Job tracker layout"
+              className="inline-flex rounded-full border hairline bg-surface-card p-1 shadow-sm"
+            >
+              <button
+                type="button"
+                onClick={() => setViewMode('LIST')}
+                aria-pressed={viewMode === 'LIST'}
+                className={cn(
+                  'focus-ring inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium transition-colors',
+                  viewMode === 'LIST'
+                    ? 'bg-navy text-white'
+                    : 'text-navy-secondary hover:text-navy'
+                )}
+              >
+                <LayoutList className="h-3.5 w-3.5" strokeWidth={1.7} />
+                List
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('TABLE')}
+                aria-pressed={viewMode === 'TABLE'}
+                className={cn(
+                  'focus-ring inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium transition-colors',
+                  viewMode === 'TABLE'
+                    ? 'bg-navy text-white'
+                    : 'text-navy-secondary hover:text-navy'
+                )}
+              >
+                <Table2 className="h-3.5 w-3.5" strokeWidth={1.7} />
+                Table
+              </button>
+            </div>
+          </div>
         ) : undefined
       }
     >
@@ -183,49 +251,190 @@ export function StudentApplicationsPage() {
                 </button>
               }
             />
+          ) : viewMode === 'TABLE' ? (
+            <InViewFade>
+              <SpotlightCard className="overflow-hidden p-0">
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[780px] text-left text-xs">
+                    <thead className="border-b hairline bg-surface-muted/70 text-[11px] font-semibold uppercase tracking-wider text-navy-muted">
+                      <tr>
+                        <th className="px-5 py-3.5">Company &amp; role</th>
+                        <th className="px-4 py-3.5">Type</th>
+                        <th className="px-4 py-3.5">Status</th>
+                        <th className="px-4 py-3.5">Applied</th>
+                        <th className="px-4 py-3.5">Scheduled drive / Deadline</th>
+                        <th className="px-5 py-3.5 text-right">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y hairline">
+                      {filtered.map((app) => {
+                        const matchingDrives = drivesByPostingId.get(app.postingId) ?? []
+                        const primaryDrive = matchingDrives[0]
+                        return (
+                          <tr key={app.id} className="transition-colors hover:bg-surface-canvas/70">
+                            <td className="px-5 py-4">
+                              <p className="font-semibold text-navy">{app.companyName}</p>
+                              <Link
+                                to={`/opportunities/${app.postingId}`}
+                                className="mt-0.5 inline-flex items-center gap-1 font-medium text-teal hover:underline"
+                              >
+                                {app.postingTitle}
+                                <ExternalLink className="h-3 w-3" strokeWidth={1.6} />
+                              </Link>
+                              <p className="text-[11px] text-navy-muted">{app.location}</p>
+                            </td>
+                            <td className="px-4 py-4">
+                              <PostingTypeLabel type={app.postingType} />
+                            </td>
+                            <td className="px-4 py-4">
+                              <ApplicationStatusBadge status={app.status} />
+                            </td>
+                            <td className="px-4 py-4 font-mono text-navy-secondary tabular-nums">
+                              {formatDate(app.appliedAt)}
+                            </td>
+                            <td className="px-4 py-4">
+                              {primaryDrive ? (
+                                <div className="space-y-1">
+                                  <Link
+                                    to="/drives"
+                                    className="inline-flex items-center gap-1 font-medium text-saffron-deep hover:underline"
+                                  >
+                                    <CalendarDays className="h-3.5 w-3.5" strokeWidth={1.6} />
+                                    {primaryDrive.title}
+                                  </Link>
+                                  <p className="font-mono text-[11px] text-navy-muted tabular-nums">
+                                    {formatDateTime(primaryDrive.driveDate)}
+                                  </p>
+                                </div>
+                              ) : app.applicationDeadline ? (
+                                <span className="font-mono text-[11px] text-navy-muted tabular-nums">
+                                  Deadline {formatDate(app.applicationDeadline)}
+                                </span>
+                              ) : (
+                                <span className="text-navy-muted">—</span>
+                              )}
+                            </td>
+                            <td className="px-5 py-4 text-right">
+                              <div className="inline-flex items-center gap-2">
+                                {primaryDrive && (
+                                  <button
+                                    type="button"
+                                    onClick={() => downloadDriveIcs(primaryDrive)}
+                                    title="Download .ics invite"
+                                    className="focus-ring inline-flex h-8 items-center gap-1 rounded-full border hairline bg-surface-canvas px-2.5 text-[11px] font-medium text-navy hover:bg-surface-muted"
+                                  >
+                                    <Download className="h-3 w-3" strokeWidth={1.6} />
+                                    .ics
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setRoadmapTarget({
+                                      postingId: app.postingId,
+                                      postingTitle: app.postingTitle,
+                                      companyName: app.companyName,
+                                    })
+                                  }
+                                  className="focus-ring inline-flex h-8 items-center gap-1 rounded-full border border-saffron-border bg-saffron-soft px-3 text-[11px] font-medium text-saffron-deep hover:bg-saffron/20"
+                                >
+                                  <Sparkles className="h-3 w-3" strokeWidth={1.7} />
+                                  AI Prep
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        )
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </SpotlightCard>
+            </InViewFade>
           ) : (
             <div className="space-y-4">
-              {filtered.map((app, idx) => (
-                <InViewFade key={app.id} delay={Math.min(idx, 5) * 0.04}>
-                  <SpotlightCard className="p-6">
-                    <ApplicationStatusTracker application={app} />
+              {filtered.map((app, idx) => {
+                const matchingDrives = drivesByPostingId.get(app.postingId) ?? []
+                return (
+                  <InViewFade key={app.id} delay={Math.min(idx, 5) * 0.04}>
+                    <SpotlightCard className="p-6">
+                      <ApplicationStatusTracker application={app} />
 
-                    <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t hairline pt-4">
-                      <div className="flex flex-wrap items-center gap-2 text-xs">
-                        {app.applicationDeadline && (
-                          <span
-                            className={cn(
-                              'inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-medium tabular-nums',
-                              (app.daysRemaining ?? 99) <= 7
-                                ? 'border-saffron-border bg-saffron-soft text-saffron-deep'
-                                : 'border-teal-border bg-teal-soft text-teal'
-                            )}
-                          >
-                            <CalendarClock className="h-3 w-3" strokeWidth={1.6} />
-                            Deadline {formatDate(app.applicationDeadline)}
-                            {app.daysRemaining ? ` · ${app.daysRemaining}d left` : ''}
-                          </span>
-                        )}
+                      {matchingDrives.length > 0 && (
+                        <div className="mt-4 space-y-2 rounded-2xl border border-saffron-border bg-saffron-soft/60 p-3.5">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-saffron-deep">
+                              <CalendarDays className="h-3.5 w-3.5" strokeWidth={1.7} />
+                              Scheduled placement drive ({matchingDrives.length})
+                            </span>
+                            <Link
+                              to="/drives"
+                              className="focus-ring text-xs font-medium text-teal hover:underline"
+                            >
+                              Open drive calendar →
+                            </Link>
+                          </div>
+                          {matchingDrives.map((drv) => (
+                            <div
+                              key={drv.id}
+                              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border hairline bg-surface-card px-3 py-2 text-xs"
+                            >
+                              <div>
+                                <p className="font-medium text-navy">{drv.title}</p>
+                                <p className="font-mono text-[11px] text-navy-muted tabular-nums">
+                                  {formatDateTime(drv.driveDate)} · {drv.locationOrMode}
+                                </p>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => downloadDriveIcs(drv)}
+                                className="focus-ring inline-flex h-7 items-center gap-1 rounded-full border hairline bg-surface-canvas px-2.5 text-[11px] font-medium text-navy hover:bg-surface-muted"
+                              >
+                                <Download className="h-3 w-3" strokeWidth={1.6} />
+                                .ics
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
+                      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t hairline pt-4">
+                        <div className="flex flex-wrap items-center gap-2 text-xs">
+                          {app.applicationDeadline && (
+                            <span
+                              className={cn(
+                                'inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-medium tabular-nums',
+                                (app.daysRemaining ?? 99) <= 7
+                                  ? 'border-saffron-border bg-saffron-soft text-saffron-deep'
+                                  : 'border-teal-border bg-teal-soft text-teal'
+                              )}
+                            >
+                              <CalendarClock className="h-3 w-3" strokeWidth={1.6} />
+                              Deadline {formatDate(app.applicationDeadline)}
+                              {app.daysRemaining ? ` · ${app.daysRemaining}d left` : ''}
+                            </span>
+                          )}
+                        </div>
+
+                        <ShimmerButton
+                          type="button"
+                          onClick={() =>
+                            setRoadmapTarget({
+                              postingId: app.postingId,
+                              postingTitle: app.postingTitle,
+                              companyName: app.companyName,
+                            })
+                          }
+                          className="h-9 rounded-full px-4 text-xs"
+                        >
+                          <Sparkles className="h-3.5 w-3.5" strokeWidth={1.7} />
+                          AI Prep Roadmap
+                        </ShimmerButton>
                       </div>
-
-                      <ShimmerButton
-                        type="button"
-                        onClick={() =>
-                          setRoadmapTarget({
-                            postingId: app.postingId,
-                            postingTitle: app.postingTitle,
-                            companyName: app.companyName,
-                          })
-                        }
-                        className="h-9 rounded-full px-4 text-xs"
-                      >
-                        <Sparkles className="h-3.5 w-3.5" strokeWidth={1.7} />
-                        AI Prep Roadmap
-                      </ShimmerButton>
-                    </div>
-                  </SpotlightCard>
-                </InViewFade>
-              ))}
+                    </SpotlightCard>
+                  </InViewFade>
+                )
+              })}
             </div>
           )}
 

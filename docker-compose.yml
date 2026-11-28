@@ -4,19 +4,53 @@ services:
     container_name: placementpath-mysql
     restart: unless-stopped
     environment:
-      MYSQL_DATABASE: placement_path
-      MYSQL_USER: placement_user
+      MYSQL_DATABASE: ${DB_NAME:-placement_path}
+      MYSQL_USER: ${DB_USERNAME:-placement_user}
       MYSQL_PASSWORD: ${DB_PASSWORD:-PlacementPath!2026}
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-RootPass!2026}
     ports:
-      - "3306:3306"
+      - "${MYSQL_PORT:-3306}:3306"
     volumes:
       - placementpath_mysql_data:/var/lib/mysql
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${MYSQL_ROOT_PASSWORD:-RootPass!2026}"]
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p\"$$MYSQL_ROOT_PASSWORD\""]
       interval: 10s
       timeout: 5s
-      retries: 10
+      retries: 15
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: placementpath-app
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    ports:
+      - "${PORT:-8080}:${PORT:-8080}"
+    environment:
+      PORT: ${PORT:-8080}
+      SERVER_ADDRESS: 0.0.0.0
+      DB_URL: jdbc:mysql://mysql:3306/${DB_NAME:-placement_path}?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      DB_USERNAME: ${DB_USERNAME:-placement_user}
+      DB_PASSWORD: ${DB_PASSWORD:-PlacementPath!2026}
+      JWT_SECRET: ${JWT_SECRET:-replace-with-a-64-char-random-signing-secret-for-local-dev-only-2026}
+      JWT_EXPIRATION_SECONDS: ${JWT_EXPIRATION_SECONDS:-120}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-demo}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3-flash-preview}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      APP_CORS_ORIGINS: ${APP_CORS_ORIGINS:-http://localhost:8080,http://127.0.0.1:8080,http://localhost:5173}
+      DEMO_STUDENT_EMAIL: ${DEMO_STUDENT_EMAIL:-aarav.student@placementpath.demo}
+      DEMO_STUDENT_PASSWORD: ${DEMO_STUDENT_PASSWORD:-DemoStudent!2026}
+      DEMO_RECRUITER_EMAIL: ${DEMO_RECRUITER_EMAIL:-priya.recruiter@placementpath.demo}
+      DEMO_RECRUITER_PASSWORD: ${DEMO_RECRUITER_PASSWORD:-DemoRecruiter!2026}
+      DEMO_SECOND_RECRUITER_EMAIL: ${DEMO_SECOND_RECRUITER_EMAIL:-vikram.recruiter@placementpath.demo}
+      DEMO_SECOND_RECRUITER_PASSWORD: ${DEMO_SECOND_RECRUITER_PASSWORD:-DemoRecruiter2!2026}
+      DEMO_ADMIN_EMAIL: ${DEMO_ADMIN_EMAIL:-officer.admin@placementpath.demo}
+      DEMO_ADMIN_PASSWORD: ${DEMO_ADMIN_PASSWORD:-DemoAdmin!2026}
 
 volumes:
   placementpath_mysql_data:

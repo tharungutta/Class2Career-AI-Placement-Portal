@@ -5,6 +5,7 @@ import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
+import org.springframework.http.ResponseCookie;
 import org.springframework.stereotype.Service;
 
 import javax.crypto.SecretKey;
@@ -16,6 +17,8 @@ import java.util.Date;
 
 @Service
 public class JwtService {
+
+    public record ParsedToken(Long userId, Instant expiresAt) {}
 
     private final AppSecurityProperties props;
     private final SecretKey signingKey;
@@ -53,16 +56,33 @@ public class JwtService {
             .compact();
     }
 
-    public Long parseUserId(String token) {
+    public ParsedToken parseToken(String token) {
         try {
             Claims claims = Jwts.parser()
                 .verifyWith(signingKey)
                 .build()
                 .parseSignedClaims(token)
                 .getPayload();
-            return Long.parseLong(claims.getSubject());
+            Date expiration = claims.getExpiration();
+            Instant expiresAt = expiration != null ? expiration.toInstant() : Instant.now();
+            return new ParsedToken(Long.parseLong(claims.getSubject()), expiresAt);
         } catch (JwtException | IllegalArgumentException ex) {
             return null;
         }
+    }
+
+    public Long parseUserId(String token) {
+        ParsedToken parsed = parseToken(token);
+        return parsed != null ? parsed.userId() : null;
+    }
+
+    public ResponseCookie buildAuthCookie(String token, long maxAgeSeconds) {
+        return ResponseCookie.from(props.getCookieName(), token)
+            .httpOnly(true)
+            .secure(props.isCookieSecure())
+            .path("/")
+            .sameSite("Lax")
+            .maxAge(maxAgeSeconds)
+            .build();
     }
 }

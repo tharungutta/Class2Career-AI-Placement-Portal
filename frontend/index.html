@@ -9,10 +9,64 @@
     <link
       href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap"
       rel="stylesheet"
+      media="print"
+      onload="this.media='all'"
     />
+    <noscript>
+      <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap"
+        rel="stylesheet"
+      />
+    </noscript>
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
+    <style>
+      @keyframes ppBootFloat {
+        0%, 100% { transform: translateY(0); }
+        50% { transform: translateY(-5px); }
+      }
+      @keyframes ppBootDot {
+        0%, 75%, 100% { transform: translateY(0) scale(1); opacity: 0.85; }
+        35% { transform: translateY(-12px) scale(1.16); opacity: 1; }
+      }
+      @keyframes ppBootReveal {
+        from { opacity: 0; }
+        to { opacity: 1; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .pp-boot-anim { animation: none !important; }
+      }
+    </style>
   </head>
   <body class="bg-surface-canvas text-navy antialiased selection:bg-teal-soft selection:text-navy">
-    <div id="root"></div>
+    <div id="root">
+      <div
+        role="status"
+        aria-live="polite"
+        style="min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#faf7f2;font-family:Inter,system-ui,-apple-system,sans-serif;color:#0f1b2d;padding:24px;text-align:center;opacity:0;animation:ppBootReveal 0.18s ease 1s forwards;"
+      >
+        <div class="pp-boot-anim" style="display:inline-flex;align-items:center;gap:12px;padding:12px 20px;border-radius:20px;background:#fff;border:1px solid rgba(15,27,45,0.09);box-shadow:0 10px 28px -12px rgba(92,6,69,0.22);animation:ppBootFloat 2.4s ease-in-out infinite;">
+          <svg width="36" height="36" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <path d="M32 6L4 19.5L32 33L60 19.5L32 6Z" fill="#5C0645" />
+            <path d="M16 26.5V34.5C16 37.5 23.2 41 32 41C40.8 41 48 37.5 48 34.5V26.5L32 34L16 26.5Z" fill="#5C0645" />
+            <path d="M11 23V37" stroke="#F15B4C" stroke-width="3" stroke-linecap="round" />
+            <circle cx="11" cy="39" r="2.8" fill="#F15B4C" />
+            <path d="M11 41L7.5 52H14.5L11 41Z" fill="#F15B4C" />
+            <path d="M25 32.5V29.5C25 27.6 26.6 26 28.5 26H35.5C37.4 26 39 27.6 39 29.5V32.5" stroke="#F15B4C" stroke-width="4" stroke-linecap="round" />
+            <rect x="16" y="33" width="32" height="24" rx="6" fill="#5C0645" />
+            <path d="M16 40C21.5 44.2 42.5 44.2 48 40" stroke="#FAF7F2" stroke-width="2.5" stroke-linecap="round" />
+            <rect x="29" y="38.5" width="6" height="7" rx="1.8" fill="#F15B4C" />
+          </svg>
+          <span style="font-size:18px;font-weight:600;letter-spacing:-0.02em;color:#230624;">Class to Career</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:9px;height:24px;">
+          <span class="pp-boot-anim" style="width:9px;height:9px;border-radius:9999px;background:#5C0645;display:inline-block;animation:ppBootDot 1.2s ease-in-out 0s infinite;"></span>
+          <span class="pp-boot-anim" style="width:9px;height:9px;border-radius:9999px;background:#F15B4C;display:inline-block;animation:ppBootDot 1.2s ease-in-out 0.14s infinite;"></span>
+          <span class="pp-boot-anim" style="width:9px;height:9px;border-radius:9999px;background:#0f766e;display:inline-block;animation:ppBootDot 1.2s ease-in-out 0.28s infinite;"></span>
+          <span class="pp-boot-anim" style="width:9px;height:9px;border-radius:9999px;background:#d97706;display:inline-block;animation:ppBootDot 1.2s ease-in-out 0.42s infinite;"></span>
+        </div>
+        <p style="margin:0;font-size:13px;color:#415067;">Preparing your placement workspace...</p>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

@@ -1,0 +1,23 @@
+# Git & IDE metadata
+.git
+.gitignore
+.idea
+.vscode
+.run
+.agents
+*.iml
+*.log
+*.tsbuildinfo
+.DS_Store
+Thumbs.db
+
+# Local secrets (never bake into image)
+.env
+.env.*
+!.env.example
+
+# Build outputs & dependencies (rebuilt inside multi-stage Dockerfile)
+frontend/node_modules
+frontend/dist
+backend/target
+backend/src/main/resources/static

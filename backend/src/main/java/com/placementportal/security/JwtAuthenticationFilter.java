@@ -6,6 +6,7 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.http.HttpHeaders;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
@@ -13,6 +14,8 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
+import java.time.Duration;
+import java.time.Instant;
 
 @Component
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
@@ -40,9 +43,9 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         if (SecurityContextHolder.getContext().getAuthentication() == null) {
             String token = extractCookieToken(request);
             if (token != null) {
-                Long userId = jwtService.parseUserId(token);
-                if (userId != null) {
-                    userRepository.findById(userId).ifPresent(user -> {
+                JwtService.ParsedToken parsed = jwtService.parseToken(token);
+                if (parsed != null) {
+                    userRepository.findById(parsed.userId()).ifPresent(user -> {
                         AuthenticatedUser principal = new AuthenticatedUser(user);
                         UsernamePasswordAuthenticationToken auth = new UsernamePasswordAuthenticationToken(
                             principal,
@@ -51,6 +54,20 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                         );
                         auth.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
                         SecurityContextHolder.getContext().setAuthentication(auth);
+
+                        String uri = request.getRequestURI();
+                        if (!"/api/auth/logout".equals(uri) && props.getJwtExpirationSeconds() > 0) {
+                            long remainingSeconds = Duration.between(Instant.now(), parsed.expiresAt()).getSeconds();
+                            boolean explicitTouch = "/api/auth/touch".equals(uri) || "/api/auth/me".equals(uri);
+                            long renewThreshold = Math.max(1L, props.getJwtExpirationSeconds() - 10L);
+                            if (explicitTouch || remainingSeconds <= renewThreshold) {
+                                String refreshedToken = jwtService.generateToken(user);
+                                response.addHeader(
+                                    HttpHeaders.SET_COOKIE,
+                                    jwtService.buildAuthCookie(refreshedToken, props.getJwtExpirationSeconds()).toString()
+                                );
+                            }
+                        }
                     });
                 }
             }

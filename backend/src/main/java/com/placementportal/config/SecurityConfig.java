@@ -72,8 +72,8 @@ public class SecurityConfig {
                 )
             )
             .authorizeHttpRequests(auth -> auth
-                .requestMatchers(HttpMethod.GET, "/api/auth/csrf", "/api/skills", "/api/companies").permitAll()
-                .requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/auth/register", "/api/auth/logout").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/health", "/api/auth/csrf", "/api/auth/google-config", "/api/skills", "/api/companies").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/auth/register", "/api/auth/google", "/api/auth/logout").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/postings", "/api/postings/*").permitAll()
                 .requestMatchers("/api/auth/me").authenticated()
                 .requestMatchers(HttpMethod.GET, "/api/students/*/photo", "/api/students/*/resume").authenticated()

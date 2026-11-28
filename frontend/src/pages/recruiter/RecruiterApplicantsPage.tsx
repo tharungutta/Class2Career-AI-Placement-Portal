@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { ArrowLeft, CheckCircle2, ExternalLink, FileText, XCircle } from 'lucide-react'
+import { ArrowLeft, CheckCircle2, Download, ExternalLink, FileText, XCircle } from 'lucide-react'
 import { recruiterApi } from '@/api/endpoints'
 import { ApiError } from '@/api/client'
 import { AppShell } from '@/components/layout/AppShell'
@@ -20,6 +20,10 @@ export function RecruiterApplicantsPage() {
   const [message, setMessage] = useState<string | null>(null)
   const [notes, setNotes] = useState<Record<number, string>>({})
   const [updatingId, setUpdatingId] = useState<number | null>(null)
+  const [selectedIds, setSelectedIds] = useState<number[]>([])
+  const [bulkNote, setBulkNote] = useState('')
+  const [bulkBusy, setBulkBusy] = useState(false)
+  const [statusFilter, setStatusFilter] = useState<ApplicationStatus | 'ALL'>('ALL')
 
   const load = useCallback(async () => {
     if (!Number.isFinite(postingId)) return
@@ -28,6 +32,7 @@ export function RecruiterApplicantsPage() {
     try {
       const data = await recruiterApi.listApplicants(postingId)
       setApplicants(data)
+      setSelectedIds([])
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Unable to load applicants')
     } finally {
@@ -38,6 +43,99 @@ export function RecruiterApplicantsPage() {
   useEffect(() => {
     load()
   }, [load])
+
+  const filteredApplicants =
+    statusFilter === 'ALL' ? applicants : applicants.filter((a) => a.status === statusFilter)
+
+  const toggleSelect = (id: number) => {
+    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]))
+  }
+
+  const toggleSelectAllVisible = () => {
+    const visibleIds = filteredApplicants.map((a) => a.applicationId)
+    const allSelected = visibleIds.length > 0 && visibleIds.every((vid) => selectedIds.includes(vid))
+    setSelectedIds(allSelected ? [] : visibleIds)
+  }
+
+  const handleBulkTransition = async (target: ApplicationStatus) => {
+    const eligible = applicants.filter((a) => {
+      if (!selectedIds.includes(a.applicationId)) return false
+      if (target === 'SHORTLISTED') return a.status === 'APPLIED'
+      if (target === 'SELECTED') return a.status === 'SHORTLISTED'
+      if (target === 'REJECTED') return a.status === 'APPLIED' || a.status === 'SHORTLISTED'
+      return false
+    })
+    if (eligible.length === 0) {
+      setError(`No selected candidates can move directly to ${target.toLowerCase()}.`)
+      return
+    }
+    setBulkBusy(true)
+    setError(null)
+    setMessage(null)
+    try {
+      const results = await Promise.allSettled(
+        eligible.map((item) =>
+          recruiterApi.updateApplicationStatus(item.applicationId, target, bulkNote.trim())
+        )
+      )
+      const updatedMap = new Map<number, RecruiterApplicantDto>()
+      results.forEach((res) => {
+        if (res.status === 'fulfilled') {
+          updatedMap.set(res.value.applicationId, res.value)
+        }
+      })
+      if (updatedMap.size > 0) {
+        setApplicants((prev) => prev.map((a) => updatedMap.get(a.applicationId) ?? a))
+        setSelectedIds([])
+        setBulkNote('')
+        setMessage(`Updated ${updatedMap.size} candidate(s) to ${target.toLowerCase()}`)
+      }
+    } finally {
+      setBulkBusy(false)
+    }
+  }
+
+  const handleExportCsv = () => {
+    const source =
+      selectedIds.length > 0
+        ? applicants.filter((a) => selectedIds.includes(a.applicationId))
+        : filteredApplicants
+    if (source.length === 0) return
+
+    const csvCell = (val: unknown) => `"${String(val ?? '').replace(/"/g, '""')}"`
+    const headers = [
+      'Student Name',
+      'Email',
+      'Department',
+      'Graduation Year',
+      'CGPA',
+      'Status',
+      'Skill Match %',
+      'Eligible',
+      'Applied At',
+    ]
+    const rows = source.map((a) => [
+      a.studentName,
+      a.studentEmail,
+      a.department ?? '',
+      a.graduationYear ?? '',
+      a.cgpa !== null ? a.cgpa.toFixed(2) : '',
+      a.status,
+      a.skillMatch.matchPercentage ?? '',
+      a.eligibility.eligible ? 'Yes' : 'No',
+      a.appliedAt,
+    ])
+    const csv = [headers, ...rows].map((row) => row.map(csvCell).join(',')).join('\r\n')
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `posting-${postingId}-applicants.csv`
+    document.body.appendChild(a)
+    a.click()
+    a.remove()
+    URL.revokeObjectURL(url)
+  }
 
   const handleTransition = async (applicationId: number, status: ApplicationStatus) => {
     setUpdatingId(applicationId)
@@ -66,13 +164,25 @@ export function RecruiterApplicantsPage() {
       title="Applicants"
       subtitle="Review candidate skill match separately from academic eligibility and record status decisions."
       actions={
-        <Link
-          to="/recruiter/postings"
-          className="focus-ring inline-flex h-9 items-center gap-1.5 rounded-xl border hairline bg-surface-card px-3 text-sm font-medium text-navy hover:bg-surface-muted"
-        >
-          <ArrowLeft className="h-4 w-4" strokeWidth={1.5} />
-          All postings
-        </Link>
+        <div className="flex flex-wrap items-center gap-2">
+          {applicants.length > 0 && (
+            <button
+              type="button"
+              onClick={handleExportCsv}
+              className="focus-ring inline-flex h-9 items-center gap-1.5 rounded-xl border border-teal-border bg-teal-soft px-3 text-xs font-medium text-teal hover:bg-teal hover:text-white"
+            >
+              <Download className="h-3.5 w-3.5" strokeWidth={1.6} />
+              Export CSV {selectedIds.length > 0 ? `(${selectedIds.length})` : ''}
+            </button>
+          )}
+          <Link
+            to="/recruiter/postings"
+            className="focus-ring inline-flex h-9 items-center gap-1.5 rounded-xl border hairline bg-surface-card px-3 text-sm font-medium text-navy hover:bg-surface-muted"
+          >
+            <ArrowLeft className="h-4 w-4" strokeWidth={1.5} />
+            All postings
+          </Link>
+        </div>
       }
     >
       <div className="space-y-4">
@@ -88,7 +198,76 @@ export function RecruiterApplicantsPage() {
           />
         ) : (
           <div className="space-y-4">
-            {applicants.map((applicant) => {
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border hairline bg-surface-card p-3.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border hairline bg-surface-canvas px-2.5 py-1.5 text-xs font-medium text-navy">
+                  <input
+                    type="checkbox"
+                    checked={
+                      filteredApplicants.length > 0 &&
+                      filteredApplicants.every((a) => selectedIds.includes(a.applicationId))
+                    }
+                    onChange={toggleSelectAllVisible}
+                    className="h-3.5 w-3.5 accent-teal"
+                  />
+                  Select all ({filteredApplicants.length})
+                </label>
+
+                {(['ALL', 'APPLIED', 'SHORTLISTED', 'SELECTED', 'REJECTED'] as const).map((tab) => (
+                  <button
+                    key={tab}
+                    type="button"
+                    onClick={() => setStatusFilter(tab)}
+                    className={
+                      statusFilter === tab
+                        ? 'focus-ring rounded-lg bg-navy px-2.5 py-1 text-xs font-medium text-white'
+                        : 'focus-ring rounded-lg border hairline bg-surface-canvas px-2.5 py-1 text-xs font-medium text-navy-secondary hover:bg-surface-muted'
+                    }
+                  >
+                    {tab === 'ALL' ? 'All' : tab.charAt(0) + tab.slice(1).toLowerCase()}
+                  </button>
+                ))}
+              </div>
+
+              {selectedIds.length > 0 && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <input
+                    type="text"
+                    value={bulkNote}
+                    onChange={(e) => setBulkNote(e.target.value)}
+                    placeholder="Optional note for selected"
+                    aria-label="Bulk status update note"
+                    className="focus-ring h-8 rounded-lg border hairline bg-surface-canvas px-2.5 text-xs text-navy"
+                  />
+                  <button
+                    type="button"
+                    disabled={bulkBusy}
+                    onClick={() => handleBulkTransition('SHORTLISTED')}
+                    className="focus-ring h-8 rounded-lg bg-teal px-3 text-xs font-medium text-white hover:bg-teal-hover disabled:opacity-50"
+                  >
+                    Shortlist ({selectedIds.length})
+                  </button>
+                  <button
+                    type="button"
+                    disabled={bulkBusy}
+                    onClick={() => handleBulkTransition('SELECTED')}
+                    className="focus-ring h-8 rounded-lg border border-emerald-300 bg-emerald-50 px-3 text-xs font-medium text-emerald-800 hover:bg-emerald-100 disabled:opacity-50"
+                  >
+                    Select
+                  </button>
+                  <button
+                    type="button"
+                    disabled={bulkBusy}
+                    onClick={() => handleBulkTransition('REJECTED')}
+                    className="focus-ring h-8 rounded-lg border border-red-200 bg-red-50 px-3 text-xs font-medium text-red-700 hover:bg-red-100 disabled:opacity-50"
+                  >
+                    Reject
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {filteredApplicants.map((applicant) => {
               const allowedNext: ApplicationStatus[] =
                 applicant.status === 'APPLIED'
                   ? ['SHORTLISTED', 'REJECTED']
@@ -100,6 +279,13 @@ export function RecruiterApplicantsPage() {
                 <SpotlightCard key={applicant.applicationId} className="p-6">
                   <div className="flex flex-wrap items-start justify-between gap-3 border-b hairline pb-4">
                     <div className="flex items-center gap-3.5">
+                      <input
+                        type="checkbox"
+                        checked={selectedIds.includes(applicant.applicationId)}
+                        onChange={() => toggleSelect(applicant.applicationId)}
+                        aria-label={`Select ${applicant.studentName}`}
+                        className="h-4 w-4 shrink-0 accent-teal"
+                      />
                       <ProfileAvatar
                         name={applicant.studentName}
                         hasPhoto={applicant.hasPhoto}

@@ -12,6 +12,12 @@ spring:
     locations: classpath:db/migration
 
 app:
+  google:
+    client-id: "test-google-client-id"
+  quiz:
+    cooldown-seconds: 0
+  gemini:
+    api-key: ""
   security:
     jwt-secret: test-only-secret-key-with-more-than-sixty-four-characters-for-hs256-signing
     jwt-expiration-seconds: 3600

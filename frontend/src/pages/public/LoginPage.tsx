@@ -1,11 +1,12 @@
 import React, { useState } from 'react'
-import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { ArrowLeft, Eye, EyeOff } from 'lucide-react'
 import { useAuth, dashboardPathForRole } from '@/context/AuthContext'
 import { ApiError } from '@/api/client'
 import { AnimatedTabs } from '@/components/ui/AnimatedTabs'
 import { BlurText } from '@/components/ui/BlurText'
 import { BrandLogo } from '@/components/ui/BrandLogo'
+import { GoogleSignInButton } from '@/components/ui/GoogleSignInButton'
 import { ShimmerButton } from '@/components/ui/ShimmerButton'
 import { SpotlightCard } from '@/components/ui/SpotlightCard'
 import { SubtleHeroGrid } from '@/components/ui/SubtleHeroGrid'
@@ -22,7 +23,7 @@ const PORTAL_TABS: { label: string; value: PortalRole }[] = [
 const PORTAL_COPY: Record<PortalRole, { heading: string; description: string; placeholder: string }> = {
   STUDENT: {
     heading: 'Student Sign in',
-    description: 'Access your skill roadmap, ATS resume checker, 10-MCQ verifications, and job applications.',
+    description: 'Access your skill roadmap, ATS resume checker, 20-MCQ proctored verifications, and job applications.',
     placeholder: 'student@university.edu',
   },
   RECRUITER: {
@@ -38,7 +39,7 @@ const PORTAL_COPY: Record<PortalRole, { heading: string; description: string; pl
 }
 
 export function LoginPage() {
-  const { login, sessionExpiredMessage, clearSessionExpiredMessage } = useAuth()
+  const { user, login, loginWithGoogle, sessionExpiredMessage, clearSessionExpiredMessage } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
   const [selectedPortal, setSelectedPortal] = useState<PortalRole>('STUDENT')
@@ -51,6 +52,10 @@ export function LoginPage() {
   const redirectTo = (location.state as { from?: string } | null)?.from
   const copy = PORTAL_COPY[selectedPortal]
 
+  if (user) {
+    return <Navigate to={redirectTo || dashboardPathForRole(user.role)} replace />
+  }
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setError(null)
@@ -61,6 +66,20 @@ export function LoginPage() {
       navigate(redirectTo || dashboardPathForRole(loggedIn.role), { replace: true })
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Unable to sign in right now')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const handleGoogleCredential = async (credential: string) => {
+    setError(null)
+    clearSessionExpiredMessage()
+    setSubmitting(true)
+    try {
+      const loggedIn = await loginWithGoogle(credential, selectedPortal)
+      navigate(redirectTo || dashboardPathForRole(loggedIn.role), { replace: true })
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Google Sign-In failed')
     } finally {
       setSubmitting(false)
     }
@@ -171,6 +190,11 @@ export function LoginPage() {
                 {submitting ? 'Signing in...' : `Sign in`}
               </ShimmerButton>
             </form>
+
+            <GoogleSignInButton
+              onCredential={handleGoogleCredential}
+              disabled={submitting}
+            />
 
             <p className="mt-5 text-center text-sm text-navy-secondary">
               New to PlacementPath?{' '}

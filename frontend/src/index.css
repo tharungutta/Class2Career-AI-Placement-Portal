@@ -50,3 +50,80 @@
 .card-elevated {
   box-shadow: 0 1px 2px rgba(15, 27, 45, 0.04), 0 8px 24px -8px rgba(15, 27, 45, 0.06);
 }
+
+@media (prefers-contrast: more) {
+  :root {
+    --ink-primary: #060b14;
+    --ink-secondary: #1e293b;
+    --ink-muted: #334155;
+    --border-hairline: rgba(15, 27, 45, 0.24);
+  }
+
+  .hairline {
+    border-color: rgba(15, 27, 45, 0.24);
+  }
+
+  .focus-ring:focus-visible {
+    outline: 3px solid #0f766e;
+    outline-offset: 2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@keyframes pp-logo-float {
+  0%,
+  100% {
+    transform: translateY(0px) scale(1);
+  }
+  50% {
+    transform: translateY(-5px) scale(1.03);
+  }
+}
+
+@keyframes pp-dot-bounce {
+  0%,
+  75%,
+  100% {
+    transform: translateY(0px) scale(1);
+    opacity: 0.85;
+  }
+  35% {
+    transform: translateY(-13px) scale(1.18);
+    opacity: 1;
+  }
+}
+
+@keyframes pp-shadow-pulse {
+  0%,
+  75%,
+  100% {
+    transform: scaleX(1);
+    opacity: 0.22;
+  }
+  35% {
+    transform: scaleX(0.6);
+    opacity: 0.08;
+  }
+}
+
+.pp-logo-float {
+  animation: pp-logo-float 2.4s ease-in-out infinite;
+}
+
+.pp-dot-bounce {
+  animation: pp-dot-bounce 1.2s cubic-bezier(0.28, 0.84, 0.42, 1) infinite;
+}
+
+.pp-shadow-pulse {
+  animation: pp-shadow-pulse 1.2s cubic-bezier(0.28, 0.84, 0.42, 1) infinite;
+}

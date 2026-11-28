@@ -1,4 +1,4 @@
-import { apiRequest, refreshCsrfToken } from './client'
+import { apiRequest, getCookie, refreshCsrfToken } from './client'
 import type {
   AdminDashboardDto,
   AiPrepRoadmapDto,
@@ -6,11 +6,13 @@ import type {
   AtsReportDto,
   CompanyProfileDto,
   LearningRoadmapDto,
+  NotificationSummaryDto,
   PlacementDriveDto,
   PostingDetailDto,
   PostingSummaryDto,
   PostingType,
   RecruiterApplicantDto,
+  SkillAttemptHistoryGroupDto,
   SkillDto,
   SkillQuizDto,
   SkillQuizResultDto,
@@ -22,6 +24,45 @@ import type {
 export const authApi = {
   csrf: () => refreshCsrfToken(),
   me: () => apiRequest<UserDto>('/api/auth/me', { skipAuthRedirect: true }),
+  touch: () =>
+    apiRequest<void>('/api/auth/touch', {
+      method: 'POST',
+      skipAuthRedirect: true,
+    }),
+  touchKeepalive: () => {
+    const xsrf = getCookie('XSRF-TOKEN')
+    const headers: Record<string, string> = {}
+    if (xsrf) {
+      headers['X-XSRF-TOKEN'] = xsrf
+    }
+    return fetch('/api/auth/touch', {
+      method: 'POST',
+      credentials: 'include',
+      keepalive: true,
+      headers,
+    }).catch(() => {})
+  },
+  googleConfig: () =>
+    apiRequest<{ enabled: boolean; clientId: string }>('/api/auth/google-config', {
+      skipAuthRedirect: true,
+    }),
+  googleLogin: async (
+    credential: string,
+    role?: 'STUDENT' | 'RECRUITER' | 'ADMIN',
+    companyName?: string
+  ) => {
+    const user = await apiRequest<UserDto>('/api/auth/google', {
+      method: 'POST',
+      body: JSON.stringify({
+        credential,
+        role: role ?? null,
+        companyName: companyName?.trim() || null,
+      }),
+      skipAuthRedirect: true,
+    })
+    await refreshCsrfToken()
+    return user
+  },
   login: async (email: string, password: string) => {
     const user = await apiRequest<UserDto>('/api/auth/login', {
       method: 'POST',
@@ -82,6 +123,7 @@ export const studentApi = {
       body: JSON.stringify({ skillIds }),
     }),
   recommendations: () => apiRequest<PostingSummaryDto[]>('/api/students/me/recommendations'),
+  missedOpportunities: () => apiRequest<PostingSummaryDto[]>('/api/students/me/missed-opportunities'),
   updateRoadmapProgress: (payload: {
     postingId: number
     skillId: number
@@ -131,10 +173,21 @@ export const studentApi = {
   },
   getSkillQuiz: (skillId: number) =>
     apiRequest<SkillQuizDto>(`/api/students/me/skill-tests/${skillId}`),
-  submitSkillQuiz: (skillId: number, answers: number[]) =>
+  getSkillHistory: () =>
+    apiRequest<SkillAttemptHistoryGroupDto[]>('/api/students/me/skill-history'),
+  submitSkillQuiz: (
+    skillId: number,
+    answers: number[],
+    quizSessionToken?: string,
+    autoSubmittedReason?: string | null
+  ) =>
     apiRequest<SkillQuizResultDto>(`/api/students/me/skill-tests/${skillId}/submit`, {
       method: 'POST',
-      body: JSON.stringify({ answers }),
+      body: JSON.stringify({
+        quizSessionToken: quizSessionToken ?? null,
+        answers,
+        autoSubmittedReason: autoSubmittedReason ?? null,
+      }),
     }),
   getAiRoadmap: (postingId: number, customDays?: number) => {
     const qs = customDays ? `?customDays=${customDays}` : ''
@@ -272,4 +325,16 @@ export const companyApi = {
 
 export const driveApi = {
   listUpcoming: () => apiRequest<PlacementDriveDto[]>('/api/drives'),
+}
+
+export const notificationApi = {
+  list: () => apiRequest<NotificationSummaryDto>('/api/notifications'),
+  markRead: (id: number) =>
+    apiRequest<NotificationSummaryDto>(`/api/notifications/${id}/read`, {
+      method: 'POST',
+    }),
+  markAllRead: () =>
+    apiRequest<NotificationSummaryDto>('/api/notifications/read-all', {
+      method: 'POST',
+    }),
 }

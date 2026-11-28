@@ -77,6 +77,9 @@ public class PostingService {
         Map<Long, Long> applicantCounts = loadApplicantCounts(postingIds);
 
         StudentContext studentCtx = loadStudentContext(principal);
+        Set<Long> appliedPostingIds = (principal != null && principal.getRole() == Role.STUDENT)
+            ? new HashSet<>(applicationRepository.findAppliedPostingIdsByStudentId(principal.getId()))
+            : Set.of();
 
         String normalizedKeyword = keyword != null ? keyword.trim().toLowerCase() : "";
         String normalizedLocation = location != null ? location.trim().toLowerCase() : "";
@@ -85,6 +88,8 @@ public class PostingService {
             : new HashSet<>(skillIds);
 
         return postings.stream()
+            .filter(p -> !isExpired(p))
+            .filter(p -> !appliedPostingIds.contains(p.getId()))
             .filter(p -> type == null || p.getPostingType() == type)
             .filter(p -> normalizedLocation.isEmpty() || p.getLocation().toLowerCase().contains(normalizedLocation))
             .filter(p -> normalizedKeyword.isEmpty()
@@ -216,6 +221,10 @@ public class PostingService {
             throw new BadRequestException("Applications are only accepted for published openings");
         }
 
+        if (isExpired(posting)) {
+            throw new BadRequestException("The application deadline for this opening has already passed.");
+        }
+
         if (applicationRepository.existsByStudentIdAndPostingId(studentId, postingId)) {
             throw new ConflictException("You have already applied to this opening");
         }
@@ -281,6 +290,76 @@ public class PostingService {
         return counts;
     }
 
+    @Transactional(readOnly = true)
+    public List<PostingSummaryDto> listMissedOpportunities(AuthenticatedUser principal) {
+        List<JobPosting> postings = jobPostingRepository
+            .findByStatusOrderByPublishedAtDescCreatedAtDesc(PostingStatus.PUBLISHED);
+        if (postings.isEmpty()) {
+            return List.of();
+        }
+
+        Set<Long> appliedPostingIds = (principal != null && principal.getRole() == Role.STUDENT)
+            ? new HashSet<>(applicationRepository.findAppliedPostingIdsByStudentId(principal.getId()))
+            : Set.of();
+
+        List<JobPosting> missed = postings.stream()
+            .filter(PostingService::isExpired)
+            .filter(p -> !appliedPostingIds.contains(p.getId()))
+            .toList();
+        if (missed.isEmpty()) {
+            return List.of();
+        }
+
+        List<Long> postingIds = missed.stream().map(JobPosting::getId).toList();
+        Map<Long, List<Skill>> skillsByPosting = postingSkillRepository.findByPostingIdInWithSkill(postingIds)
+            .stream()
+            .collect(Collectors.groupingBy(
+                ps -> ps.getPosting().getId(),
+                Collectors.mapping(PostingSkill::getSkill, Collectors.toList())
+            ));
+        Map<Long, Long> applicantCounts = loadApplicantCounts(postingIds);
+        StudentContext studentCtx = loadStudentContext(principal);
+
+        return missed.stream()
+            .map(p -> {
+                List<Skill> required = skillsByPosting.getOrDefault(p.getId(), List.of());
+                SkillMatchDto skillMatch = studentCtx != null
+                    ? skillGapService.computeSkillMatch(required, studentCtx.skillIds())
+                    : null;
+                EligibilityResultDto eligibility = studentCtx != null
+                    ? skillGapService.evaluateEligibility(p, studentCtx.profile())
+                    : null;
+                LocalDate deadline = effectiveDeadline(p);
+                return new PostingSummaryDto(
+                    p.getId(),
+                    p.getTitle(),
+                    p.getCompanyName(),
+                    p.getCompanyProfile() != null ? p.getCompanyProfile().getId() : null,
+                    p.getPostingType(),
+                    p.getLocation(),
+                    p.getCompensation(),
+                    p.getStatus(),
+                    p.getMinCgpa(),
+                    SkillGapService.parseDepartments(p.getEligibleDepartments()),
+                    p.getEligibleGraduationYear(),
+                    deadline,
+                    computeDaysRemaining(deadline),
+                    required.stream().map(SkillService::toDto).toList(),
+                    applicantCounts.getOrDefault(p.getId(), 0L),
+                    p.getPublishedAt(),
+                    p.getCreatedAt(),
+                    skillMatch,
+                    eligibility
+                );
+            })
+            .sorted((a, b) -> b.applicationDeadline().compareTo(a.applicationDeadline()))
+            .toList();
+    }
+
+    public static boolean isExpired(JobPosting posting) {
+        return effectiveDeadline(posting).isBefore(LocalDate.now());
+    }
+
     public static LocalDate effectiveDeadline(JobPosting posting) {
         if (posting.getApplicationDeadline() != null) {
             return posting.getApplicationDeadline();
@@ -297,6 +376,9 @@ public class PostingService {
 
     public static int computeDaysRemaining(LocalDate deadline) {
         long days = ChronoUnit.DAYS.between(LocalDate.now(), deadline);
+        if (days < 0) {
+            return (int) days;
+        }
         return (int) Math.max(1, days);
     }
 

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useNavigate } from 'react-router-dom'
 import {
   ArrowRight,
   Award,
@@ -52,6 +52,10 @@ export function LandingPage() {
   const [previewMode, setPreviewMode] = useState<PreviewMode>('SKILL_MATCH')
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
 
+  if (user) {
+    return <Navigate to={dashboardPathForRole(user.role)} replace />
+  }
+
   const toggleDemoSkill = (id: string) => {
     setSelectedDemoSkills((prev) =>
       prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
@@ -84,37 +88,26 @@ export function LandingPage() {
             >
               Companies
             </Link>
-            {user ? (
-              <Link
-                to={dashboardPathForRole(user.role)}
-                className="focus-ring inline-flex h-9 items-center whitespace-nowrap rounded-full bg-teal px-5 text-sm font-medium text-white shadow-sm transition-colors hover:bg-teal-hover"
-              >
-                Open workspace
-              </Link>
-            ) : (
-              <>
-                <Link
-                  to="/login"
-                  className="focus-ring whitespace-nowrap rounded-full px-3.5 py-1.5 text-sm font-medium text-navy transition-colors hover:bg-surface-muted hover:text-teal"
-                >
-                  Sign in
-                </Link>
-                <Link
-                  to="/register"
-                  className="focus-ring inline-flex h-9 items-center whitespace-nowrap rounded-full bg-navy px-5 text-sm font-medium text-white shadow-sm transition-colors hover:bg-navy/90"
-                >
-                  Register
-                </Link>
-              </>
-            )}
+            <Link
+              to="/login"
+              className="focus-ring whitespace-nowrap rounded-full px-3.5 py-1.5 text-sm font-medium text-navy transition-colors hover:bg-surface-muted hover:text-teal"
+            >
+              Sign in
+            </Link>
+            <Link
+              to="/register"
+              className="focus-ring inline-flex h-9 items-center whitespace-nowrap rounded-full bg-navy px-5 text-sm font-medium text-white shadow-sm transition-colors hover:bg-navy/90"
+            >
+              Register
+            </Link>
           </nav>
 
           <div className="flex items-center gap-2 sm:hidden">
             <Link
-              to={user ? dashboardPathForRole(user.role) : '/login'}
+              to="/login"
               className="focus-ring inline-flex h-9 items-center whitespace-nowrap rounded-full bg-teal px-4 text-sm font-medium text-white"
             >
-              {user ? 'Workspace' : 'Sign in'}
+              Sign in
             </Link>
             <button
               type="button"
@@ -145,15 +138,13 @@ export function LandingPage() {
               >
                 Companies
               </Link>
-              {!user && (
-                <Link
-                  to="/register"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="rounded-2xl px-3 py-2 text-sm font-medium text-teal hover:bg-teal-soft/50"
-                >
-                  Create account
-                </Link>
-              )}
+              <Link
+                to="/register"
+                onClick={() => setMobileMenuOpen(false)}
+                className="rounded-2xl px-3 py-2 text-sm font-medium text-teal hover:bg-teal-soft/50"
+              >
+                Create account
+              </Link>
             </div>
           </div>
         )}
@@ -184,7 +175,7 @@ export function LandingPage() {
 
               <p className="mt-5 max-w-xl text-base leading-relaxed text-navy-secondary sm:text-lg">
                 <strong className="font-semibold text-navy">Class to Career</strong> unites verified
-                10-MCQ skill credentials, an automated &gt;80% ATS resume audit, live campus
+                20-MCQ proctored skill credentials, an automated &gt;80% ATS resume audit, live campus
                 eligibility checks, and Gemini AI deadline-aware preparation timetables in one workspace.
               </p>
 
@@ -198,10 +189,10 @@ export function LandingPage() {
                   <ArrowRight className="h-4 w-4" strokeWidth={1.7} />
                 </ShimmerButton>
                 <Link
-                  to={user ? dashboardPathForRole(user.role) : '/register'}
+                  to="/register"
                   className="focus-ring inline-flex h-11 items-center rounded-full border hairline bg-surface-card px-6 text-sm font-medium text-navy shadow-sm transition-colors hover:border-teal/40 hover:bg-surface-muted"
                 >
-                  {user ? 'Open dashboard' : 'Get started free'}
+                  Get started free
                 </Link>
                 <Link
                   to="/login"
@@ -444,8 +435,8 @@ export function LandingPage() {
               {
                 icon: Award,
                 accent: 'bg-teal-soft text-teal border-teal-border',
-                title: '10-MCQ Verified Skills',
-                desc: 'Earn verified catalog badges by passing balanced 10-question technical assessments across 18 core skills.',
+                title: '20-MCQ Proctored Skills',
+                desc: 'Earn verified catalog badges by scoring >= 75% (15/20) on fullscreen camera-proctored assessments across 18 core skills.',
               },
               {
                 icon: CalendarClock,
@@ -489,7 +480,7 @@ export function LandingPage() {
                 tone: 'bg-teal-soft text-teal border-teal-border',
                 role: 'Students',
                 points:
-                  'Verify catalog skills via 10-MCQ quizzes, audit your resume above 80% ATS readiness, apply with confidence, and follow JD deadline timetables.',
+                  'Verify catalog skills via 20-MCQ proctored quizzes, audit your resume above 80% ATS readiness, apply with confidence, and follow JD deadline timetables.',
                 cta: 'Student workspace',
                 to: '/register',
               },

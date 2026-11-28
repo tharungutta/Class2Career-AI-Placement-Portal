@@ -79,6 +79,7 @@ export interface AtsReportDto {
 
 export interface SkillQuizQuestionDto {
   id: number
+  questionKey: string
   prompt: string
   options: string[]
   topic: string
@@ -88,15 +89,30 @@ export interface SkillQuizDto {
   skillId: number
   skillName: string
   category: string
+  quizSessionToken: string
   totalQuestions: number
   passingScore: number
+  passingPercentage: number
+  cooldownSecondsRemaining: number
   alreadyVerified: boolean
   bestScore: number | null
   questions: SkillQuizQuestionDto[]
 }
 
+export interface SkillLearningLinkDto {
+  id: number
+  title: string
+  provider: string
+  resourceUrl: string
+  resourceType: string
+  practiceTask: string
+  estimatedMinutes: number
+}
+
 export interface SkillQuizQuestionFeedbackDto {
   questionId: number
+  questionKey: string
+  topic: string
   prompt: string
   options: string[]
   selectedIndex: number
@@ -111,10 +127,39 @@ export interface SkillQuizResultDto {
   score: number
   totalQuestions: number
   passingScore: number
+  percentage: number
   passed: boolean
   skillAdded: boolean
+  cooldownSecondsRemaining: number
+  autoSubmittedReason: string | null
+  missedTopics: string[]
+  recommendedResources: SkillLearningLinkDto[]
   updatedProfile: StudentProfileDto
   feedback: SkillQuizQuestionFeedbackDto[]
+}
+
+export interface SkillAttemptRecordDto {
+  id: number
+  score: number
+  totalQuestions: number
+  percentage: number
+  passed: boolean
+  missedTopics: string[]
+  attemptedAt: string
+}
+
+export interface SkillAttemptHistoryGroupDto {
+  skillId: number
+  skillName: string
+  category: string
+  verified: boolean
+  bestScore: number
+  bestPercentage: number
+  cooldownSecondsRemaining: number
+  cooldownUntil: string | null
+  latestMissedTopics: string[]
+  recommendedResources: SkillLearningLinkDto[]
+  attempts: SkillAttemptRecordDto[]
 }
 
 export interface SkillMatchDto {
@@ -351,4 +396,19 @@ export interface AiPrepRoadmapDto {
   engineUsed: string
   jdSkills: AiPrepSkillDto[]
   dailySchedule: AiPrepDayPlanDto[]
+}
+
+export interface NotificationDto {
+  id: number
+  type: string
+  title: string
+  message: string
+  linkUrl: string | null
+  read: boolean
+  createdAt: string
+}
+
+export interface NotificationSummaryDto {
+  unreadCount: number
+  items: NotificationDto[]
 }

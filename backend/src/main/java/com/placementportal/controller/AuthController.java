@@ -1,10 +1,13 @@
 package com.placementportal.controller;
 
 import com.placementportal.dto.CsrfTokenResponse;
+import com.placementportal.dto.GoogleAuthConfigResponse;
+import com.placementportal.dto.GoogleLoginRequest;
 import com.placementportal.dto.LoginRequest;
 import com.placementportal.dto.RegisterRequest;
 import com.placementportal.dto.UserDto;
 import com.placementportal.security.AuthenticatedUser;
+import com.placementportal.security.GoogleTokenVerifier;
 import com.placementportal.service.AuthService;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
@@ -19,9 +22,19 @@ import org.springframework.web.bind.annotation.*;
 public class AuthController {
 
     private final AuthService authService;
+    private final GoogleTokenVerifier googleTokenVerifier;
 
-    public AuthController(AuthService authService) {
+    public AuthController(AuthService authService, GoogleTokenVerifier googleTokenVerifier) {
         this.authService = authService;
+        this.googleTokenVerifier = googleTokenVerifier;
+    }
+
+    @GetMapping("/google-config")
+    public GoogleAuthConfigResponse googleConfig() {
+        return new GoogleAuthConfigResponse(
+            googleTokenVerifier.isConfigured(),
+            googleTokenVerifier.getClientId()
+        );
     }
 
     @GetMapping("/csrf")
@@ -49,9 +62,22 @@ public class AuthController {
         return authService.login(request, response);
     }
 
+    @PostMapping("/google")
+    public UserDto loginWithGoogle(
+        @Valid @RequestBody GoogleLoginRequest request,
+        HttpServletResponse response
+    ) {
+        return authService.loginWithGoogle(request, response);
+    }
+
     @GetMapping("/me")
     public UserDto me(@AuthenticationPrincipal AuthenticatedUser principal) {
         return authService.toDto(principal);
+    }
+
+    @PostMapping("/touch")
+    public ResponseEntity<Void> touch() {
+        return ResponseEntity.noContent().build();
     }
 
     @PostMapping("/logout")

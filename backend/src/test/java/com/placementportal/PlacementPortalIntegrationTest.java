@@ -2,8 +2,10 @@ package com.placementportal;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.placementportal.entity.JobPosting;
 import com.placementportal.entity.User;
 import com.placementportal.enums.Role;
+import com.placementportal.repository.JobPostingRepository;
 import com.placementportal.repository.UserRepository;
 import jakarta.servlet.http.Cookie;
 import org.apache.pdfbox.pdmodel.PDDocument;
@@ -43,6 +45,9 @@ class PlacementPortalIntegrationTest {
 
     @Autowired
     private UserRepository userRepository;
+
+    @Autowired
+    private JobPostingRepository jobPostingRepository;
 
     @Autowired
     private PasswordEncoder passwordEncoder;
@@ -102,7 +107,16 @@ class PlacementPortalIntegrationTest {
 
     @Test
     void fullWorkflowEndToEndWithOwnershipAndDuplicateProtection() throws Exception {
-        // Admin self-registration is blocked
+        // Health probe & Google config are publicly readable; admin self-registration is blocked
+        mockMvc.perform(get("/api/health"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.status").value("UP"));
+
+        mockMvc.perform(get("/api/auth/google-config"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.enabled").value(true))
+            .andExpect(jsonPath("$.clientId").value("test-google-client-id"));
+
         Session anonCsrf = fetchCsrf(null);
         mockMvc.perform(post("/api/auth/register")
                 .cookie(anonCsrf.xsrfCookie())
@@ -270,6 +284,19 @@ class PlacementPortalIntegrationTest {
             .andExpect(jsonPath("$.resumeFilename").value("tharun-resume.pdf"))
             .andExpect(jsonPath("$.atsEligibleToApply").value(true));
 
+        // Before applying, the student sees the posting in both opportunities and recommendations
+        mockMvc.perform(get("/api/postings")
+                .cookie(student.authCookie()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.length()").value(1))
+            .andExpect(jsonPath("$[0].id").value(postingId));
+
+        mockMvc.perform(get("/api/students/me/recommendations")
+                .cookie(student.authCookie()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.length()").value(1))
+            .andExpect(jsonPath("$[0].id").value(postingId));
+
         // Apply once -> 201, duplicate -> 409
         MvcResult applyRes = mockMvc.perform(post("/api/postings/" + postingId + "/apply")
                 .cookie(student.authCookie(), student.xsrfCookie())
@@ -279,6 +306,22 @@ class PlacementPortalIntegrationTest {
             .andExpect(status().isCreated())
             .andExpect(jsonPath("$.status").value("APPLIED"))
             .andReturn();
+
+        // After applying, the posting is hidden from the student's opportunities and recommendations
+        mockMvc.perform(get("/api/postings")
+                .cookie(student.authCookie()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.length()").value(0));
+
+        mockMvc.perform(get("/api/students/me/recommendations")
+                .cookie(student.authCookie()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.length()").value(0));
+
+        // Public/anonymous visitors still see the published opportunity
+        mockMvc.perform(get("/api/postings"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.length()").value(1));
 
         long applicationId = objectMapper.readTree(applyRes.getResponse().getContentAsString()).get("id").asLong();
 
@@ -344,6 +387,106 @@ class PlacementPortalIntegrationTest {
         mockMvc.perform(get("/api/students/" + studentUserId + "/resume")
                 .cookie(recruiter2.authCookie()))
             .andExpect(status().isForbidden());
+
+        // Recruiter schedules a drive earlier the same day -> student drive calendar still lists it
+        String sameDayEarlier = java.time.Instant.now().minusSeconds(7200).toString();
+        mockMvc.perform(post("/api/recruiter/drives")
+                .cookie(recruiter1.authCookie(), recruiter1.xsrfCookie())
+                .header("X-XSRF-TOKEN", recruiter1.xsrfToken())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {
+                      "postingId": %d,
+                      "title": "Technical Assessment",
+                      "driveDate": "%s",
+                      "locationOrMode": "Branch - 5",
+                      "instructions": "Please be on time for assessment"
+                    }
+                    """.formatted(postingId, sameDayEarlier)))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.title").value("Technical Assessment"));
+
+        mockMvc.perform(get("/api/drives")
+                .cookie(student.authCookie()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.length()").value(1))
+            .andExpect(jsonPath("$[0].title").value("Technical Assessment"));
+
+        // Student received unread notifications for both status change and newly scheduled drive
+        mockMvc.perform(get("/api/notifications")
+                .cookie(student.authCookie()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.unreadCount").value(2))
+            .andExpect(jsonPath("$.items.length()").value(2));
+
+        mockMvc.perform(post("/api/notifications/read-all")
+                .cookie(student.authCookie(), student.xsrfCookie())
+                .header("X-XSRF-TOKEN", student.xsrfToken()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.unreadCount").value(0));
+    }
+
+    @Test
+    void missedOpportunitiesAndSessionTouchFlow() throws Exception {
+        Session recruiter = register("missed.rec@test.edu", "Missed Rec", Role.RECRUITER, "MissedCorp");
+        Session student = register("missed.stu@test.edu", "Missed Stu", Role.STUDENT, null);
+
+        MvcResult createRes = mockMvc.perform(post("/api/recruiter/postings")
+                .cookie(recruiter.authCookie(), recruiter.xsrfCookie())
+                .header("X-XSRF-TOKEN", recruiter.xsrfToken())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {
+                      "title": "Expired Campus Analyst",
+                      "postingType": "JOB",
+                      "location": "Pune",
+                      "compensation": "11 LPA",
+                      "description": "Closed role used to verify missed opportunities separation.",
+                      "minCgpa": 7.0,
+                      "eligibleDepartments": ["Computer Science"],
+                      "eligibleGraduationYear": 2026,
+                      "requiredSkillIds": [1, 3],
+                      "publishImmediately": true
+                    }
+                    """))
+            .andExpect(status().isCreated())
+            .andReturn();
+        long expiredId = objectMapper.readTree(createRes.getResponse().getContentAsString()).get("id").asLong();
+
+        JobPosting posting = jobPostingRepository.findById(expiredId).orElseThrow();
+        posting.setApplicationDeadline(java.time.LocalDate.now().minusDays(3));
+        jobPostingRepository.save(posting);
+
+        // Excluded from active opportunities and recommendations
+        mockMvc.perform(get("/api/postings").cookie(student.authCookie()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$[?(@.id == " + expiredId + ")]").isEmpty());
+
+        mockMvc.perform(get("/api/students/me/recommendations").cookie(student.authCookie()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$[?(@.id == " + expiredId + ")]").isEmpty());
+
+        // Listed in student missed opportunities with negative daysRemaining
+        mockMvc.perform(get("/api/students/me/missed-opportunities").cookie(student.authCookie()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$[0].id").value(expiredId))
+            .andExpect(jsonPath("$[0].daysRemaining").value(-3));
+
+        // Applying after deadline is rejected
+        mockMvc.perform(post("/api/postings/" + expiredId + "/apply")
+                .cookie(student.authCookie(), student.xsrfCookie())
+                .header("X-XSRF-TOKEN", student.xsrfToken())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"coverNote\":\"Late attempt\"}"))
+            .andExpect(status().isBadRequest());
+
+        // Sliding session touch endpoint refreshes auth cookie for active user
+        MvcResult touchRes = mockMvc.perform(post("/api/auth/touch")
+                .cookie(student.authCookie(), student.xsrfCookie())
+                .header("X-XSRF-TOKEN", student.xsrfToken()))
+            .andExpect(status().isNoContent())
+            .andReturn();
+        assertThat(touchRes.getResponse().getHeader("Set-Cookie")).contains("PP_ACCESS_TOKEN=");
     }
 
     private byte[] buildPdfBytes(String... lines) throws IOException {

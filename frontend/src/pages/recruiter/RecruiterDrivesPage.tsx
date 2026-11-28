@@ -61,7 +61,11 @@ export function RecruiterDrivesPage() {
         locationOrMode,
         instructions: instructions.trim() || null,
       })
-      setDrives((prev) => [...prev, created])
+      setDrives((prev) =>
+        [...prev, created].sort(
+          (a, b) => new Date(a.driveDate).getTime() - new Date(b.driveDate).getTime()
+        )
+      )
       setTitle('')
       setDriveDateLocal('')
       setLocationOrMode('')

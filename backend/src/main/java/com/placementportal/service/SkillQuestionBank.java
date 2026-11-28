@@ -1,16 +1,17 @@
 package com.placementportal.service;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Random;
+import java.util.Set;
 
 public final class SkillQuestionBank {
 
     public record QuestionDef(String prompt, List<String> options, int correctIndex, String topic, String explanation) {}
+    public record KeyedQuestion(String key, QuestionDef def) {}
 
     private static final Map<String, List<QuestionDef>> BY_SKILL_NAME = Map.ofEntries(
         Map.entry("java", javaQuestions()),
@@ -33,17 +34,98 @@ public final class SkillQuestionBank {
         Map.entry("sql optimization", sqlOptimizationQuestions())
     );
 
+    private static final Map<String, List<QuestionDef>> EXTRA_BY_SKILL_NAME = mergeExtraCatalogs();
+
     private SkillQuestionBank() {}
+
+    private static Map<String, List<QuestionDef>> mergeExtraCatalogs() {
+        var combined = new java.util.HashMap<String, List<QuestionDef>>();
+        combined.putAll(SkillQuestionCatalogBackend.extraQuestions());
+        combined.putAll(SkillQuestionCatalogFrontendData.extraQuestions());
+        combined.putAll(SkillQuestionCatalogInfra.extraQuestions());
+        return Map.copyOf(combined);
+    }
 
     public static List<QuestionDef> getQuestionsForSkill(String skillName) {
         String key = skillName == null ? "java" : skillName.trim().toLowerCase(Locale.ROOT);
-        List<QuestionDef> raw = BY_SKILL_NAME.getOrDefault(key, genericEngineeringQuestions(skillName == null ? "Engineering" : skillName));
-        return rebalanceOptions(raw, key);
+        List<QuestionDef> base = BY_SKILL_NAME.getOrDefault(
+            key,
+            genericEngineeringQuestions(skillName == null ? "Engineering" : skillName)
+        );
+        List<QuestionDef> extra = EXTRA_BY_SKILL_NAME.getOrDefault(key, List.of());
+        List<QuestionDef> combined = new ArrayList<>(base.size() + extra.size());
+        combined.addAll(base);
+        combined.addAll(extra);
+        return rebalanceOptions(combined, key);
+    }
+
+    public static List<KeyedQuestion> getKeyedPoolForSkill(String skillName) {
+        String slug = toSlug(skillName);
+        List<QuestionDef> fullPool = getQuestionsForSkill(skillName);
+        List<KeyedQuestion> keyed = new ArrayList<>(fullPool.size());
+        for (int i = 0; i < fullPool.size(); i++) {
+            keyed.add(new KeyedQuestion(slug + "-" + String.format("%02d", i + 1), fullPool.get(i)));
+        }
+        return List.copyOf(keyed);
+    }
+
+    public static List<KeyedQuestion> selectQuestionsForStudent(
+        String skillName,
+        Set<String> previousAttemptKeys,
+        Set<String> allSeenKeys,
+        int count,
+        Random rng
+    ) {
+        List<KeyedQuestion> fullPool = getKeyedPoolForSkill(skillName);
+        List<KeyedQuestion> unseen = new ArrayList<>();
+        List<KeyedQuestion> seenOlderThanLast = new ArrayList<>();
+        List<KeyedQuestion> lastAttempt = new ArrayList<>();
+
+        for (KeyedQuestion kq : fullPool) {
+            if (!allSeenKeys.contains(kq.key())) {
+                unseen.add(kq);
+            } else if (!previousAttemptKeys.contains(kq.key())) {
+                seenOlderThanLast.add(kq);
+            } else {
+                lastAttempt.add(kq);
+            }
+        }
+
+        Collections.shuffle(unseen, rng);
+        Collections.shuffle(seenOlderThanLast, rng);
+        Collections.shuffle(lastAttempt, rng);
+
+        List<KeyedQuestion> orderedCandidates = new ArrayList<>(fullPool.size());
+        orderedCandidates.addAll(unseen);
+        orderedCandidates.addAll(seenOlderThanLast);
+        orderedCandidates.addAll(lastAttempt);
+
+        int limit = Math.min(count, orderedCandidates.size());
+        List<KeyedQuestion> selected = new ArrayList<>(limit);
+        for (int i = 0; i < limit; i++) {
+            KeyedQuestion base = orderedCandidates.get(i);
+            selected.add(new KeyedQuestion(base.key(), shuffleSingleQuestionOptions(base.def(), rng)));
+        }
+        return List.copyOf(selected);
+    }
+
+    private static QuestionDef shuffleSingleQuestionOptions(QuestionDef orig, Random rng) {
+        String correctOption = orig.options().get(orig.correctIndex());
+        List<String> shuffledOptions = new ArrayList<>(orig.options());
+        Collections.shuffle(shuffledOptions, rng);
+        int newCorrectIndex = shuffledOptions.indexOf(correctOption);
+        return new QuestionDef(orig.prompt(), List.copyOf(shuffledOptions), newCorrectIndex, orig.topic(), orig.explanation());
+    }
+
+    private static String toSlug(String skillName) {
+        String raw = skillName == null ? "skill" : skillName.trim().toLowerCase(Locale.ROOT);
+        String slug = raw.replaceAll("[^a-z0-9]+", "-").replaceAll("(^-|-$)", "");
+        return slug.isEmpty() ? "skill" : slug;
     }
 
     /**
-     * Deterministically distributes correct options across A/B/C/D (indices 0..3)
-     * so repeated options never bias toward a single letter.
+     * Deterministically distributes correct options evenly across A/B/C/D (indices 0..3)
+     * so base pools never bias toward a single letter.
      */
     private static List<QuestionDef> rebalanceOptions(List<QuestionDef> raw, String seedKey) {
         long seed = 0x517cc1b727220a95L;
@@ -52,9 +134,9 @@ public final class SkillQuestionBank {
         }
         Random rng = new Random(seed);
 
-        List<Integer> targetIndices = new ArrayList<>(Arrays.asList(0, 0, 0, 1, 1, 2, 2, 2, 3, 3));
-        while (targetIndices.size() < raw.size()) {
-            targetIndices.add(targetIndices.size() % 4);
+        List<Integer> targetIndices = new ArrayList<>(raw.size());
+        for (int i = 0; i < raw.size(); i++) {
+            targetIndices.add(i % 4);
         }
         Collections.shuffle(targetIndices, rng);
 
@@ -81,7 +163,7 @@ public final class SkillQuestionBank {
         return List.copyOf(balanced);
     }
 
-    private static QuestionDef q(String prompt, String a, String b, String c, String d, int correctIndex, String topic, String explanation) {
+    static QuestionDef q(String prompt, String a, String b, String c, String d, int correctIndex, String topic, String explanation) {
         return new QuestionDef(prompt, List.of(a, b, c, d), correctIndex, topic, explanation);
     }
 

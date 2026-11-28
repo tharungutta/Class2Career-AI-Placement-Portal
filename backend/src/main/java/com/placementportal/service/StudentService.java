@@ -314,7 +314,16 @@ public class StudentService {
             return List.of();
         }
 
-        List<Long> postingIds = published.stream().map(JobPosting::getId).toList();
+        Set<Long> appliedPostingIds = new HashSet<>(applicationRepository.findAppliedPostingIdsByStudentId(userId));
+        List<JobPosting> unapplied = published.stream()
+            .filter(posting -> !PostingService.isExpired(posting))
+            .filter(posting -> !appliedPostingIds.contains(posting.getId()))
+            .toList();
+        if (unapplied.isEmpty()) {
+            return List.of();
+        }
+
+        List<Long> postingIds = unapplied.stream().map(JobPosting::getId).toList();
         Map<Long, List<Skill>> skillsByPosting = postingSkillRepository.findByPostingIdInWithSkill(postingIds)
             .stream()
             .collect(Collectors.groupingBy(
@@ -324,7 +333,7 @@ public class StudentService {
 
         Map<Long, Long> applicantCounts = loadApplicantCounts(postingIds);
 
-        return published.stream()
+        return unapplied.stream()
             .map(posting -> {
                 List<Skill> required = skillsByPosting.getOrDefault(posting.getId(), List.of());
                 SkillMatchDto skillMatch = skillGapService.computeSkillMatch(required, studentSkillIds);

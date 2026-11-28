@@ -4,10 +4,13 @@ import { AnimatePresence } from 'motion/react'
 import {
   Camera,
   Check,
+  Clock,
   ExternalLink,
   FileSearch,
   FileText,
+  History,
   Lock,
+  RotateCcw,
   ShieldCheck,
   Sparkles,
   Trash2,
@@ -25,7 +28,7 @@ import { SkillQuizModal } from '@/components/ui/SkillQuizModal'
 import { SpotlightCard } from '@/components/ui/SpotlightCard'
 import { ErrorBanner, LoadingState, SuccessBanner } from '@/components/ui/States'
 import { cn, formatDateTime } from '@/lib/utils'
-import type { SkillDto, StudentProfileDto } from '@/types/api'
+import type { SkillAttemptHistoryGroupDto, SkillDto, StudentProfileDto } from '@/types/api'
 
 export function StudentProfilePage() {
   const [profile, setProfile] = useState<StudentProfileDto | null>(null)
@@ -36,6 +39,7 @@ export function StudentProfilePage() {
   const [bio, setBio] = useState('')
   const [selectedSkillIds, setSelectedSkillIds] = useState<number[]>([])
   const [catalog, setCatalog] = useState<SkillDto[]>([])
+  const [skillHistory, setSkillHistory] = useState<SkillAttemptHistoryGroupDto[]>([])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [uploadingPhoto, setUploadingPhoto] = useState(false)
@@ -62,9 +66,14 @@ export function StudentProfilePage() {
     setLoading(true)
     setError(null)
     try {
-      const [prof, skills] = await Promise.all([studentApi.getProfile(), skillApi.list()])
+      const [prof, skills, history] = await Promise.all([
+        studentApi.getProfile(),
+        skillApi.list(),
+        studentApi.getSkillHistory().catch(() => []),
+      ])
       syncProfile(prof)
       setCatalog(skills)
+      setSkillHistory(history)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to load profile')
     } finally {
@@ -75,6 +84,21 @@ export function StudentProfilePage() {
   useEffect(() => {
     load()
   }, [load])
+
+  useEffect(() => {
+    const hasCooldown = skillHistory.some((g) => g.cooldownSecondsRemaining > 0)
+    if (!hasCooldown) return
+    const timer = window.setInterval(() => {
+      setSkillHistory((prev) =>
+        prev.map((g) =>
+          g.cooldownSecondsRemaining > 0
+            ? { ...g, cooldownSecondsRemaining: Math.max(0, g.cooldownSecondsRemaining - 1) }
+            : g
+        )
+      )
+    }, 1000)
+    return () => window.clearInterval(timer)
+  }, [skillHistory])
 
   const handlePhotoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
@@ -179,8 +203,12 @@ export function StudentProfilePage() {
   const handleQuizProfileUpdated = (updated: StudentProfileDto, unlockedName?: string) => {
     setProfile(updated)
     setSelectedSkillIds(updated.skills.map((s) => s.id))
+    studentApi
+      .getSkillHistory()
+      .then(setSkillHistory)
+      .catch(() => {})
     if (unlockedName) {
-      setSuccess(`Passed 10-MCQ test! "${unlockedName}" is now verified and added to your profile.`)
+      setSuccess(`Passed 20-MCQ proctored test (>=75%)! "${unlockedName}" is now verified on your profile.`)
     }
   }
 
@@ -470,9 +498,11 @@ export function StudentProfilePage() {
               <SpotlightCard className="p-6">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <h2 className="text-base font-medium text-navy">Skill catalog (10-MCQ verified)</h2>
+                    <h2 className="text-base font-medium text-navy">
+                      Skill catalog (20-MCQ proctored verified)
+                    </h2>
                     <p className="mt-1 text-xs text-navy-secondary">
-                      Click any unverified skill to complete a 10-question assessment (score 7/10 or higher to unlock it on your profile).
+                      Click any unverified skill to launch a fullscreen camera-monitored 20-question exam (score &ge; 75% / 15 of 20 to verify).
                     </p>
                   </div>
                   <span className="rounded-full border border-saffron-border bg-saffron-soft px-3 py-1 font-mono text-xs font-medium text-saffron-deep tabular-nums">
@@ -508,7 +538,7 @@ export function StudentProfilePage() {
                               {skill.name}
                               {!active && (
                                 <span className="ml-0.5 rounded-full bg-surface-muted px-2 py-0.5 font-mono text-[10px] text-navy-muted">
-                                  10 MCQ
+                                  20 MCQ
                                 </span>
                               )}
                             </button>
@@ -528,6 +558,157 @@ export function StudentProfilePage() {
             </div>
           </form>
 
+          {skillHistory.length > 0 && (
+            <InViewFade delay={0.12}>
+              <SpotlightCard className="p-6">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b hairline pb-4">
+                  <div className="flex items-center gap-2">
+                    <History className="h-4 w-4 text-teal" strokeWidth={1.7} />
+                    <h2 className="text-base font-medium text-navy">
+                      Skill test cooldown &amp; breakdown history
+                    </h2>
+                  </div>
+                  <span className="text-xs text-navy-muted">
+                    Missed concepts link directly to curated V2 study guides before non-repeating retakes
+                  </span>
+                </div>
+
+                <div className="mt-5 space-y-4">
+                  {skillHistory.map((group) => {
+                    const catalogSkill = catalog.find((c) => c.id === group.skillId)
+                    return (
+                      <div
+                        key={group.skillId}
+                        className="rounded-2xl border hairline bg-surface-canvas p-5"
+                      >
+                        <div className="flex flex-wrap items-start justify-between gap-3">
+                          <div>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <h3 className="text-sm font-semibold text-navy">{group.skillName}</h3>
+                              <span className="rounded-full border hairline bg-surface-card px-2 py-0.5 text-[11px] text-navy-muted">
+                                {group.category}
+                              </span>
+                              <span
+                                className={cn(
+                                  'rounded-full border px-2.5 py-0.5 text-[11px] font-medium',
+                                  group.verified
+                                    ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                                    : 'border-amber-200 bg-amber-50 text-amber-800'
+                                )}
+                              >
+                                {group.verified ? 'Verified' : 'Retake required (<75%)'}
+                              </span>
+                              {group.cooldownSecondsRemaining > 0 && (
+                                <span className="inline-flex items-center gap-1 rounded-full border border-saffron-border bg-saffron-soft px-2.5 py-0.5 font-mono text-[11px] font-medium text-saffron-deep tabular-nums">
+                                  <Clock className="h-3 w-3" strokeWidth={1.7} />
+                                  Cooldown: {group.cooldownSecondsRemaining}s
+                                </span>
+                              )}
+                            </div>
+                            <p className="mt-1 font-mono text-xs text-navy-secondary tabular-nums">
+                              Best score: {group.bestScore}/{group.attempts[0]?.totalQuestions ?? 20} ({group.bestPercentage}%) · {group.attempts.length} attempt{group.attempts.length === 1 ? '' : 's'}
+                            </p>
+                          </div>
+
+                          {!group.verified && catalogSkill && (
+                            <button
+                              type="button"
+                              disabled={group.cooldownSecondsRemaining > 0}
+                              onClick={() => setActiveQuizSkill(catalogSkill)}
+                              className="focus-ring inline-flex h-8 items-center gap-1.5 rounded-full border border-saffron-border bg-saffron-soft px-3.5 text-xs font-medium text-saffron-deep hover:bg-saffron/20 disabled:cursor-not-allowed disabled:opacity-55"
+                            >
+                              <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.7} />
+                              {group.cooldownSecondsRemaining > 0
+                                ? `Wait ${group.cooldownSecondsRemaining}s`
+                                : 'Retake (20 new MCQs)'}
+                            </button>
+                          )}
+                        </div>
+
+                        {group.latestMissedTopics.length > 0 && (
+                          <div className="mt-3">
+                            <p className="text-[11px] font-medium text-navy-muted">
+                              Concepts missed in latest attempt:
+                            </p>
+                            <div className="mt-1.5 flex flex-wrap gap-1.5">
+                              {group.latestMissedTopics.map((topic) => (
+                                <span
+                                  key={topic}
+                                  className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-medium text-amber-800"
+                                >
+                                  {topic}
+                                </span>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+
+                        {group.recommendedResources.length > 0 && (
+                          <div className="mt-3">
+                            <p className="text-[11px] font-medium text-navy-muted">
+                              Guided V2 learning resources for {group.skillName}:
+                            </p>
+                            <div className="mt-1.5 grid gap-2 sm:grid-cols-2">
+                              {group.recommendedResources.map((res) => (
+                                <a
+                                  key={res.id}
+                                  href={res.resourceUrl}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="focus-ring flex items-center justify-between gap-2 rounded-xl border hairline bg-surface-card px-3 py-2 text-xs transition-colors hover:border-teal-border hover:bg-teal-soft/25"
+                                >
+                                  <div className="min-w-0">
+                                    <p className="truncate font-medium text-navy">{res.title}</p>
+                                    <p className="truncate text-[11px] text-navy-muted">
+                                      {res.provider} · {res.estimatedMinutes} min
+                                    </p>
+                                  </div>
+                                  <ExternalLink className="h-3.5 w-3.5 shrink-0 text-teal" strokeWidth={1.6} />
+                                </a>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+
+                        <div className="mt-3 space-y-1.5 border-t hairline pt-3">
+                          {group.attempts.map((att) => (
+                            <div
+                              key={att.id}
+                              className="flex flex-wrap items-center justify-between gap-2 text-xs"
+                            >
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span
+                                  className={cn(
+                                    'font-mono font-semibold tabular-nums',
+                                    att.passed ? 'text-green-700' : 'text-saffron-deep'
+                                  )}
+                                >
+                                  {att.score}/{att.totalQuestions} ({att.percentage}%)
+                                </span>
+                                <span className="text-navy-muted">
+                                  {att.passed ? 'Passed' : 'Not passed'}
+                                </span>
+                                {att.missedTopics.length > 0 && (
+                                  <span className="text-[11px] text-navy-secondary">
+                                    · Missed: {att.missedTopics.slice(0, 3).join(', ')}
+                                    {att.missedTopics.length > 3 ? ` +${att.missedTopics.length - 3}` : ''}
+                                  </span>
+                                )}
+                              </div>
+                              <span className="font-mono text-[11px] text-navy-muted tabular-nums">
+                                {formatDateTime(att.attemptedAt)}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              </SpotlightCard>
+            </InViewFade>
+          )}
+
           <AnimatePresence>
             {activeQuizSkill && (
               <SkillQuizModal
@@ -541,7 +722,7 @@ export function StudentProfilePage() {
           <ConfirmDialog
             open={Boolean(skillToRemove)}
             title={skillToRemove ? `Remove ${skillToRemove.name}?` : 'Remove skill?'}
-            description="Removing a verified skill means you will need to retake and pass the 10-question assessment to re-add it."
+            description="Removing a verified skill means you will need to retake and pass the 20-question proctored assessment (>=75%) to re-add it."
             confirmLabel="Remove skill"
             onConfirm={confirmRemoveSkill}
             onClose={() => setSkillToRemove(null)}

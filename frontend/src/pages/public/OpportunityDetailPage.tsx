@@ -5,11 +5,14 @@ import {
   Building2,
   CalendarClock,
   CheckCircle2,
+  ExternalLink,
+  Eye,
   FileSearch,
   Lock,
   MapPin,
   ShieldCheck,
   Sparkles,
+  X,
   XCircle,
 } from 'lucide-react'
 import { postingApi, studentApi } from '@/api/endpoints'
@@ -24,7 +27,7 @@ import { ApplicationSuccessOverlay } from '@/components/ui/ApplicationSuccessOve
 import { BorderBeam } from '@/components/ui/BorderBeam'
 import { ShimmerButton } from '@/components/ui/ShimmerButton'
 import { SpotlightCard } from '@/components/ui/SpotlightCard'
-import { PostingStatusBadge, PostingTypeLabel } from '@/components/ui/StatusBadge'
+import { EligibilityBadge, PostingStatusBadge, PostingTypeLabel } from '@/components/ui/StatusBadge'
 import { ErrorBanner, LoadingState, SuccessBanner } from '@/components/ui/States'
 import { cn, formatDate } from '@/lib/utils'
 import type { PostingDetailDto, StudentProfileDto } from '@/types/api'
@@ -44,6 +47,7 @@ export function OpportunityDetailPage() {
   const [showAppliedAnimation, setShowAppliedAnimation] = useState(false)
   const [aiRoadmapOpen, setAiRoadmapOpen] = useState(false)
   const [updatingResourceId, setUpdatingResourceId] = useState<number | null>(null)
+  const [showResumePreview, setShowResumePreview] = useState(false)
 
   const loadDetail = useCallback(async () => {
     if (!Number.isFinite(postingId)) {
@@ -244,15 +248,7 @@ export function OpportunityDetailPage() {
                     </h2>
                   </div>
                   {detail.eligibility && (
-                    <span
-                      className={`rounded-lg border px-2 py-0.5 text-xs font-medium ${
-                        detail.eligibility.eligible
-                          ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-                          : 'border-amber-200 bg-amber-50 text-amber-800'
-                      }`}
-                    >
-                      {detail.eligibility.eligible ? 'Eligible' : 'Criteria unmet'}
-                    </span>
+                    <EligibilityBadge eligible={detail.eligibility.eligible} unmetLabel="Criteria unmet" />
                   )}
                 </div>
 
@@ -312,14 +308,20 @@ export function OpportunityDetailPage() {
                       <span
                         className={cn(
                           'inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-mono text-xs font-medium tabular-nums',
-                          (detail.daysRemaining ?? 99) <= 7
+                          (detail.daysRemaining ?? 99) < 0
+                            ? 'border-rose-200 bg-rose-50 text-rose-700'
+                            : (detail.daysRemaining ?? 99) <= 7
                             ? 'border-saffron-border bg-saffron-soft text-saffron-deep'
                             : 'border-teal-border bg-teal-soft text-teal'
                         )}
                       >
                         <CalendarClock className="h-3 w-3" strokeWidth={1.6} />
                         Deadline {formatDate(detail.applicationDeadline)}
-                        {detail.daysRemaining ? ` (${detail.daysRemaining}d left)` : ''}
+                        {detail.daysRemaining !== null && detail.daysRemaining < 0
+                          ? ` (closed ${Math.abs(detail.daysRemaining)}d ago)`
+                          : detail.daysRemaining
+                          ? ` (${detail.daysRemaining}d left)`
+                          : ''}
                       </span>
                     )}
                   </div>
@@ -377,6 +379,13 @@ export function OpportunityDetailPage() {
                           </ShimmerButton>
                         </div>
                       </div>
+                    ) : (detail.daysRemaining ?? 1) < 0 ? (
+                      <div className="rounded-2xl border border-rose-200 bg-rose-50/75 p-4 text-xs text-rose-900">
+                        <p className="font-medium">Applications closed</p>
+                        <p className="mt-1 text-rose-800/90">
+                          The deadline ({formatDate(detail.applicationDeadline)}) for this role has already passed. Use AI Prep Roadmap above or check open roles in Opportunities.
+                        </p>
+                      </div>
                     ) : detail.status === 'PUBLISHED' ? (
                       <div className="space-y-4">
                         <div
@@ -411,13 +420,25 @@ export function OpportunityDetailPage() {
                               </p>
                             </div>
                           </div>
-                          <Link
-                            to="/student/ats-checker"
-                            className="focus-ring inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border hairline bg-surface-card px-3 font-medium text-navy hover:bg-surface-muted"
-                          >
-                            <FileSearch className="h-3.5 w-3.5 text-saffron-deep" strokeWidth={1.6} />
-                            ATS Checker
-                          </Link>
+                          <div className="flex flex-wrap items-center gap-2">
+                            {studentProfile?.hasResume && studentProfile.resumeUrl && (
+                              <button
+                                type="button"
+                                onClick={() => setShowResumePreview(true)}
+                                className="focus-ring inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border hairline bg-surface-card px-3 font-medium text-navy hover:bg-surface-muted"
+                              >
+                                <Eye className="h-3.5 w-3.5 text-teal" strokeWidth={1.6} />
+                                Preview resume
+                              </button>
+                            )}
+                            <Link
+                              to="/student/ats-checker"
+                              className="focus-ring inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border hairline bg-surface-card px-3 font-medium text-navy hover:bg-surface-muted"
+                            >
+                              <FileSearch className="h-3.5 w-3.5 text-saffron-deep" strokeWidth={1.6} />
+                              ATS Checker
+                            </Link>
+                          </div>
                         </div>
 
                         <form onSubmit={handleApply} className="space-y-3">
@@ -488,6 +509,50 @@ export function OpportunityDetailPage() {
             companyName={detail.companyName}
             onClose={() => setAiRoadmapOpen(false)}
           />
+
+          {showResumePreview && studentProfile?.resumeUrl && (
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label="Resume preview before applying"
+              className="fixed inset-0 z-50 flex items-center justify-center bg-navy/50 p-4 backdrop-blur-xs"
+            >
+              <div className="flex h-[85vh] w-full max-w-4xl flex-col overflow-hidden rounded-3xl border hairline bg-surface-card shadow-2xl">
+                <div className="flex items-center justify-between border-b hairline px-5 py-3.5">
+                  <div>
+                    <h2 className="text-sm font-semibold text-navy">
+                      Resume preview {studentProfile.resumeFilename ? `· ${studentProfile.resumeFilename}` : ''}
+                    </h2>
+                    <p className="text-xs text-navy-muted">Verify formatting and skills before submitting.</p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <a
+                      href={studentProfile.resumeUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="focus-ring inline-flex h-8 items-center gap-1 rounded-lg border hairline bg-surface-canvas px-3 text-xs font-medium text-navy hover:bg-surface-muted"
+                    >
+                      <ExternalLink className="h-3.5 w-3.5" strokeWidth={1.6} />
+                      Open tab
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => setShowResumePreview(false)}
+                      aria-label="Close resume preview"
+                      className="focus-ring rounded-lg border hairline p-1.5 text-navy hover:bg-surface-muted"
+                    >
+                      <X className="h-4 w-4" strokeWidth={1.6} />
+                    </button>
+                  </div>
+                </div>
+                <iframe
+                  title="Uploaded resume preview"
+                  src={studentProfile.resumeUrl}
+                  className="h-full w-full flex-1 bg-surface-canvas"
+                />
+              </div>
+            </div>
+          )}
         </div>
       )}
     </AppShell>

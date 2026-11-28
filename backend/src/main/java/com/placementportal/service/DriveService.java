@@ -2,6 +2,7 @@ package com.placementportal.service;
 
 import com.placementportal.dto.CreateDriveRequest;
 import com.placementportal.dto.PlacementDriveDto;
+import com.placementportal.entity.Application;
 import com.placementportal.entity.JobPosting;
 import com.placementportal.entity.PlacementDrive;
 import com.placementportal.entity.User;
@@ -9,36 +10,48 @@ import com.placementportal.enums.PostingStatus;
 import com.placementportal.exception.BadRequestException;
 import com.placementportal.exception.ForbiddenException;
 import com.placementportal.exception.ResourceNotFoundException;
+import com.placementportal.repository.ApplicationRepository;
 import com.placementportal.repository.JobPostingRepository;
 import com.placementportal.repository.PlacementDriveRepository;
 import com.placementportal.repository.UserRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 
 @Service
 public class DriveService {
 
+    private static final DateTimeFormatter DRIVE_FMT =
+        DateTimeFormatter.ofPattern("d MMM yyyy, hh:mm a").withZone(ZoneId.systemDefault());
+
     private final PlacementDriveRepository driveRepository;
     private final JobPostingRepository jobPostingRepository;
     private final UserRepository userRepository;
+    private final ApplicationRepository applicationRepository;
+    private final NotificationService notificationService;
 
     public DriveService(
         PlacementDriveRepository driveRepository,
         JobPostingRepository jobPostingRepository,
-        UserRepository userRepository
+        UserRepository userRepository,
+        ApplicationRepository applicationRepository,
+        NotificationService notificationService
     ) {
         this.driveRepository = driveRepository;
         this.jobPostingRepository = jobPostingRepository;
         this.userRepository = userRepository;
+        this.applicationRepository = applicationRepository;
+        this.notificationService = notificationService;
     }
 
     @Transactional(readOnly = true)
     public List<PlacementDriveDto> listUpcomingDrives() {
-        return driveRepository.findUpcomingWithPosting(Instant.now().minusSeconds(3600))
+        return driveRepository.findAllWithPostingOrderByDriveDateAsc()
             .stream()
+            .filter(drive -> drive.getPosting().getStatus() == PostingStatus.PUBLISHED)
             .map(DriveService::toDto)
             .toList();
     }
@@ -76,6 +89,15 @@ public class DriveService {
             : null);
 
         drive = driveRepository.save(drive);
+        for (Application application : applicationRepository.findByPostingIdWithStudent(posting.getId())) {
+            notificationService.createNotification(
+                application.getStudent(),
+                "DRIVE_SCHEDULED",
+                posting.getCompanyName() + " scheduled: " + drive.getTitle(),
+                posting.getTitle() + " round on " + DRIVE_FMT.format(drive.getDriveDate()) + " at " + drive.getLocationOrMode() + ".",
+                "/drives"
+            );
+        }
         return toDto(drive);
     }
 

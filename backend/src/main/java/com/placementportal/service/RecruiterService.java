@@ -28,6 +28,7 @@ public class RecruiterService {
     private final StudentProfileRepository studentProfileRepository;
     private final StudentSkillRepository studentSkillRepository;
     private final SkillGapService skillGapService;
+    private final NotificationService notificationService;
 
     public RecruiterService(
         UserRepository userRepository,
@@ -39,7 +40,8 @@ public class RecruiterService {
         ApplicationStatusHistoryRepository historyRepository,
         StudentProfileRepository studentProfileRepository,
         StudentSkillRepository studentSkillRepository,
-        SkillGapService skillGapService
+        SkillGapService skillGapService,
+        NotificationService notificationService
     ) {
         this.userRepository = userRepository;
         this.companyProfileRepository = companyProfileRepository;
@@ -51,6 +53,7 @@ public class RecruiterService {
         this.studentProfileRepository = studentProfileRepository;
         this.studentSkillRepository = studentSkillRepository;
         this.skillGapService = skillGapService;
+        this.notificationService = notificationService;
     }
 
     @Transactional(readOnly = true)
@@ -293,6 +296,15 @@ public class RecruiterService {
         history.setChangedBy(actor);
         history.setNote(trimOrNull(request.note()));
         historyRepository.save(history);
+
+        String noteSuffix = trimOrNull(request.note()) != null ? " — " + trimOrNull(request.note()) : "";
+        notificationService.createNotification(
+            app.getStudent(),
+            "APPLICATION_STATUS",
+            posting.getCompanyName() + ": Application " + target.name().toLowerCase(),
+            "Your application for " + posting.getTitle() + " moved from " + current.name() + " to " + target.name() + noteSuffix + ".",
+            "/student/applications"
+        );
 
         Long studentId = app.getStudent().getId();
         StudentProfile profile = studentProfileRepository.findByUserId(studentId).orElse(null);

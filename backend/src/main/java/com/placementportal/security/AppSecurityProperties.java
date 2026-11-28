@@ -10,7 +10,7 @@ import java.util.List;
 public class AppSecurityProperties {
 
     private String jwtSecret;
-    private long jwtExpirationSeconds = 3600;
+    private long jwtExpirationSeconds = 120;
     private String cookieName = "PP_ACCESS_TOKEN";
     private boolean cookieSecure = false;
     private List<String> corsAllowedOrigins = List.of("http://localhost:5173", "http://127.0.0.1:5173");

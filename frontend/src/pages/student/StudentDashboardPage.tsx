@@ -25,7 +25,7 @@ import { MetricStatCard } from '@/components/ui/MetricStatCard'
 import { ProfileAvatar } from '@/components/ui/ProfileAvatar'
 import { ShimmerButton } from '@/components/ui/ShimmerButton'
 import { SpotlightCard } from '@/components/ui/SpotlightCard'
-import { PostingTypeLabel } from '@/components/ui/StatusBadge'
+import { EligibilityBadge, PostingTypeLabel } from '@/components/ui/StatusBadge'
 import { SubtleHeroGrid } from '@/components/ui/SubtleHeroGrid'
 import { EmptyState, ErrorBanner, LoadingState } from '@/components/ui/States'
 import { cn } from '@/lib/utils'
@@ -203,7 +203,7 @@ export function StudentDashboardPage() {
               <MetricStatCard
                 label="Verified skills"
                 value={profile.skills.length}
-                caption="10-MCQ verified catalog"
+                caption="20-MCQ proctored catalog"
                 icon={Layers}
                 accent="teal"
               />
@@ -231,9 +231,9 @@ export function StudentDashboardPage() {
                 accent={profile.atsEligibleToApply ? 'teal' : 'saffron'}
               />
               <MetricStatCard
-                label="Published matches"
+                label="Open opportunities"
                 value={recommendations.length}
-                caption="Ranked by skill overlap"
+                caption="Unapplied roles · ranked by match"
                 icon={Briefcase}
                 accent="navy"
               />
@@ -260,8 +260,16 @@ export function StudentDashboardPage() {
                 {recommendations.length === 0 ? (
                   <div className="mt-4">
                     <EmptyState
-                      title="No published opportunities yet"
-                      description="Check back once campus recruiters publish openings."
+                      title="No unapplied opportunities remaining"
+                      description="You have applied to all currently published roles. Track your progress in Job Tracker."
+                      action={
+                        <Link
+                          to="/student/applications"
+                          className="focus-ring inline-flex h-9 items-center rounded-xl bg-teal px-4 text-xs font-medium text-white hover:bg-teal-hover"
+                        >
+                          Open Job Tracker
+                        </Link>
+                      }
                     />
                   </div>
                 ) : (
@@ -281,16 +289,7 @@ export function StudentDashboardPage() {
                             </Link>
                             <PostingTypeLabel type={item.postingType} />
                             {item.eligibility && item.eligibility.hasCriteria && (
-                              <span
-                                className={cn(
-                                  'rounded-full border px-2.5 py-0.5 text-xs font-medium',
-                                  item.eligibility.eligible
-                                    ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-                                    : 'border-amber-200 bg-amber-50 text-amber-800'
-                                )}
-                              >
-                                {item.eligibility.eligible ? 'Eligible' : 'Eligibility unmet'}
-                              </span>
+                              <EligibilityBadge eligible={item.eligibility.eligible} pill />
                             )}
                           </div>
 
@@ -412,7 +411,7 @@ export function StudentDashboardPage() {
                     to="/student/profile"
                     className="focus-ring flex h-9 w-full items-center justify-center rounded-xl border hairline bg-surface-canvas text-xs font-medium text-navy hover:bg-surface-muted"
                   >
-                    Take 10-MCQ skill quizzes
+                    Take 20-MCQ proctored quizzes
                   </Link>
                 </div>
               </SpotlightCard>
