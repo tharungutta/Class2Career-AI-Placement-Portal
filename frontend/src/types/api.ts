@@ -188,6 +188,8 @@ export interface StudentApplicationDto {
   companyName: string
   postingType: PostingType
   location: string
+  applicationDeadline: string | null
+  daysRemaining: number | null
   status: ApplicationStatus
   coverNote: string | null
   appliedAt: string
@@ -207,6 +209,8 @@ export interface PostingSummaryDto {
   minCgpa: number | null
   eligibleDepartments: string[]
   eligibleGraduationYear: number | null
+  applicationDeadline: string | null
+  daysRemaining: number | null
   requiredSkills: SkillDto[]
   applicantCount: number
   publishedAt: string | null
@@ -232,6 +236,8 @@ export interface PostingDetailDto {
   minCgpa: number | null
   eligibleDepartments: string[]
   eligibleGraduationYear: number | null
+  applicationDeadline: string | null
+  daysRemaining: number | null
   requiredSkills: SkillDto[]
   publishedAt: string | null
   closedAt: string | null
@@ -312,4 +318,37 @@ export interface PlacementDriveDto {
   driveDate: string
   locationOrMode: string
   instructions: string | null
+}
+
+export interface AiPrepSkillDto {
+  name: string
+  category: string
+  priority: string
+  rationale: string
+  keyConcepts: string[]
+}
+
+export interface AiPrepDayPlanDto {
+  dayLabel: string
+  title: string
+  intensity: string
+  focusSummary: string
+  topics: string[]
+  practiceTask: string
+  studyHours: number
+}
+
+export interface AiPrepRoadmapDto {
+  postingId: number
+  postingTitle: string
+  companyName: string
+  jobDescription: string
+  applicationDeadline: string
+  daysRemaining: number
+  planMode: 'SHORT_SPRINT' | 'DEEP_MASTERY' | string
+  strategyTitle: string
+  timelineSubtitle: string
+  engineUsed: string
+  jdSkills: AiPrepSkillDto[]
+  dailySchedule: AiPrepDayPlanDto[]
 }

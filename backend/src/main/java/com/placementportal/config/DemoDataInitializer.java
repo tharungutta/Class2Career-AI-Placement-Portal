@@ -13,6 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
@@ -208,6 +209,8 @@ public class DemoDataInitializer implements CommandLineRunner {
         posting.setMinCgpa(minCgpa);
         posting.setEligibleDepartments(eligibleDepartments);
         posting.setEligibleGraduationYear(eligibleYear);
+        int demoOffsetDays = title.contains("Intern") ? 4 : 21;
+        posting.setApplicationDeadline(LocalDate.now().plusDays(demoOffsetDays));
         posting.setPublishedAt(Instant.now());
         posting = jobPostingRepository.save(posting);
 

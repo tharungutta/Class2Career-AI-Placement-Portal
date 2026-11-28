@@ -369,6 +369,7 @@ public class RecruiterService {
         posting.setMinCgpa(request.minCgpa());
         posting.setEligibleDepartments(formatDepartments(request.eligibleDepartments()));
         posting.setEligibleGraduationYear(request.eligibleGraduationYear());
+        posting.setApplicationDeadline(request.applicationDeadline());
     }
 
     private List<Skill> replacePostingSkills(JobPosting posting, List<Long> skillIds) {
@@ -409,6 +410,8 @@ public class RecruiterService {
             p.getMinCgpa(),
             SkillGapService.parseDepartments(p.getEligibleDepartments()),
             p.getEligibleGraduationYear(),
+            PostingService.effectiveDeadline(p),
+            PostingService.computeDaysRemaining(PostingService.effectiveDeadline(p)),
             skills.stream().map(SkillService::toDto).toList(),
             applicantCount,
             p.getPublishedAt(),

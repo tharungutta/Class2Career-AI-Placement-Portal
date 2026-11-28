@@ -1,12 +1,17 @@
 package com.placementportal;
 
+import com.placementportal.entity.JobPosting;
 import com.placementportal.entity.Skill;
 import com.placementportal.entity.StudentProfile;
 import com.placementportal.entity.User;
+import com.placementportal.enums.PostingStatus;
+import com.placementportal.enums.PostingType;
 import com.placementportal.enums.Role;
+import com.placementportal.repository.JobPostingRepository;
 import com.placementportal.repository.SkillRepository;
 import com.placementportal.repository.StudentProfileRepository;
 import com.placementportal.repository.UserRepository;
+import com.placementportal.service.GeminiRoadmapService;
 import com.placementportal.service.SkillAssessmentService;
 import com.placementportal.service.SkillQuestionBank;
 import com.placementportal.dto.SubmitSkillQuizRequest;
@@ -40,6 +45,12 @@ class AtsAndSkillQuizTest {
 
     @Autowired
     private PasswordEncoder passwordEncoder;
+
+    @Autowired
+    private JobPostingRepository jobPostingRepository;
+
+    @Autowired
+    private GeminiRoadmapService geminiRoadmapService;
 
     @Test
     void everyCatalogSkillHasTenValidUniqueMcqQuestions() {
@@ -106,5 +117,39 @@ class AtsAndSkillQuizTest {
         assertThat(passed.updatedProfile().skills())
             .extracting(s -> s.name())
             .containsExactly("Python");
+    }
+
+    @Test
+    @Transactional
+    void deadlineAwareAiRoadmapAdaptsToShortAndLongDeadlinesStrictlyFromJd() {
+        User recruiter = new User();
+        recruiter.setEmail("jd-recruiter@test.edu");
+        recruiter.setFullName("Recruiter Test");
+        recruiter.setPasswordHash(passwordEncoder.encode("Pass12345"));
+        recruiter.setRole(Role.RECRUITER);
+        recruiter = userRepository.save(recruiter);
+
+        JobPosting posting = new JobPosting();
+        posting.setRecruiter(recruiter);
+        posting.setCompanyName("FinLedger Systems");
+        posting.setTitle("React UI Developer");
+        posting.setPostingType(PostingType.INTERNSHIP);
+        posting.setLocation("Pune");
+        posting.setDescription("Build accessible dashboards using React, TypeScript, and Tailwind CSS.");
+        posting.setStatus(PostingStatus.PUBLISHED);
+        posting = jobPostingRepository.save(posting);
+
+        var shortPlan = geminiRoadmapService.buildDeadlineRoadmap(posting.getId(), 4);
+        assertThat(shortPlan.planMode()).isEqualTo("SHORT_SPRINT");
+        assertThat(shortPlan.dailySchedule()).hasSize(4);
+        assertThat(shortPlan.jdSkills())
+            .extracting(s -> s.name())
+            .contains("React", "TypeScript", "Tailwind CSS")
+            .doesNotContain("Kubernetes", "Python");
+
+        var longPlan = geminiRoadmapService.buildDeadlineRoadmap(posting.getId(), 21);
+        assertThat(longPlan.planMode()).isEqualTo("DEEP_MASTERY");
+        assertThat(longPlan.daysRemaining()).isEqualTo(21);
+        assertThat(longPlan.jdSkills().get(0).keyConcepts()).hasSizeGreaterThanOrEqualTo(3);
     }
 }

@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Search } from 'lucide-react'
+import { CalendarClock, Search, Sparkles } from 'lucide-react'
 import { applicationApi } from '@/api/endpoints'
 import { AppShell } from '@/components/layout/AppShell'
+import { AiPrepRoadmapModal } from '@/components/ui/AiPrepRoadmapModal'
 import { ApplicationStatusTracker } from '@/components/ui/ApplicationStatusTracker'
 import { InViewFade } from '@/components/ui/InViewFade'
+import { ShimmerButton } from '@/components/ui/ShimmerButton'
 import { SpotlightCard } from '@/components/ui/SpotlightCard'
 import { EmptyState, ErrorBanner, LoadingState } from '@/components/ui/States'
-import { cn } from '@/lib/utils'
+import { cn, formatDate } from '@/lib/utils'
 import type { ApplicationStatus, PostingType, StudentApplicationDto } from '@/types/api'
 
 const STATUS_FILTERS: { label: string; value: ApplicationStatus | 'ALL' }[] = [
@@ -25,6 +27,11 @@ export function StudentApplicationsPage() {
   const [typeFilter, setTypeFilter] = useState<PostingType | 'ALL'>('ALL')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [roadmapTarget, setRoadmapTarget] = useState<{
+    postingId: number
+    postingTitle: string
+    companyName: string
+  } | null>(null)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -182,11 +189,52 @@ export function StudentApplicationsPage() {
                 <InViewFade key={app.id} delay={Math.min(idx, 5) * 0.04}>
                   <SpotlightCard className="p-6">
                     <ApplicationStatusTracker application={app} />
+
+                    <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t hairline pt-4">
+                      <div className="flex flex-wrap items-center gap-2 text-xs">
+                        {app.applicationDeadline && (
+                          <span
+                            className={cn(
+                              'inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-medium tabular-nums',
+                              (app.daysRemaining ?? 99) <= 7
+                                ? 'border-saffron-border bg-saffron-soft text-saffron-deep'
+                                : 'border-teal-border bg-teal-soft text-teal'
+                            )}
+                          >
+                            <CalendarClock className="h-3 w-3" strokeWidth={1.6} />
+                            Deadline {formatDate(app.applicationDeadline)}
+                            {app.daysRemaining ? ` · ${app.daysRemaining}d left` : ''}
+                          </span>
+                        )}
+                      </div>
+
+                      <ShimmerButton
+                        type="button"
+                        onClick={() =>
+                          setRoadmapTarget({
+                            postingId: app.postingId,
+                            postingTitle: app.postingTitle,
+                            companyName: app.companyName,
+                          })
+                        }
+                        className="h-9 rounded-full px-4 text-xs"
+                      >
+                        <Sparkles className="h-3.5 w-3.5" strokeWidth={1.7} />
+                        AI Prep Roadmap
+                      </ShimmerButton>
+                    </div>
                   </SpotlightCard>
                 </InViewFade>
               ))}
             </div>
           )}
+
+          <AiPrepRoadmapModal
+            postingId={roadmapTarget?.postingId ?? null}
+            postingTitle={roadmapTarget?.postingTitle}
+            companyName={roadmapTarget?.companyName}
+            onClose={() => setRoadmapTarget(null)}
+          />
         </div>
       )}
     </AppShell>

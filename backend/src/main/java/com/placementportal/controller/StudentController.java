@@ -3,6 +3,7 @@ package com.placementportal.controller;
 import com.placementportal.dto.*;
 import com.placementportal.security.AuthenticatedUser;
 import com.placementportal.service.AtsAnalysisService;
+import com.placementportal.service.GeminiRoadmapService;
 import com.placementportal.service.SkillAssessmentService;
 import com.placementportal.service.StudentService;
 import jakarta.validation.Valid;
@@ -20,15 +21,18 @@ public class StudentController {
     private final StudentService studentService;
     private final AtsAnalysisService atsAnalysisService;
     private final SkillAssessmentService skillAssessmentService;
+    private final GeminiRoadmapService geminiRoadmapService;
 
     public StudentController(
         StudentService studentService,
         AtsAnalysisService atsAnalysisService,
-        SkillAssessmentService skillAssessmentService
+        SkillAssessmentService skillAssessmentService,
+        GeminiRoadmapService geminiRoadmapService
     ) {
         this.studentService = studentService;
         this.atsAnalysisService = atsAnalysisService;
         this.skillAssessmentService = skillAssessmentService;
+        this.geminiRoadmapService = geminiRoadmapService;
     }
 
     @GetMapping
@@ -124,5 +128,13 @@ public class StudentController {
         @Valid @RequestBody SubmitSkillQuizRequest request
     ) {
         return skillAssessmentService.submitQuiz(principal.getId(), skillId, request);
+    }
+
+    @GetMapping("/ai-roadmap/{postingId}")
+    public AiPrepRoadmapDto getAiDeadlineRoadmap(
+        @PathVariable Long postingId,
+        @RequestParam(required = false) Integer customDays
+    ) {
+        return geminiRoadmapService.buildDeadlineRoadmap(postingId, customDays);
     }
 }

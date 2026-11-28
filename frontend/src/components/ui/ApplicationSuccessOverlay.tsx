@@ -9,6 +9,7 @@ interface ApplicationSuccessOverlayProps {
   open: boolean
   postingTitle: string
   companyName: string
+  onOpenRoadmap: () => void
   onClose: () => void
 }
 
@@ -29,6 +30,7 @@ export function ApplicationSuccessOverlay({
   open,
   postingTitle,
   companyName,
+  onOpenRoadmap,
   onClose,
 }: ApplicationSuccessOverlayProps) {
   const reducedMotion = useReducedMotion()
@@ -123,20 +125,31 @@ export function ApplicationSuccessOverlay({
                 at <span className="font-medium text-navy">{companyName}</span> has been recorded.
               </p>
 
-              <div className="mt-6 flex flex-col gap-2.5 sm:flex-row sm:justify-center">
-                <Link to="/student/applications" className="sm:flex-1">
-                  <ShimmerButton type="button" className="w-full rounded-full">
-                    Track status
-                    <ArrowRight className="h-4 w-4" strokeWidth={1.7} />
-                  </ShimmerButton>
-                </Link>
-                <button
+              <div className="mt-6 flex flex-col gap-2.5">
+                <ShimmerButton
                   type="button"
-                  onClick={onClose}
-                  className="focus-ring inline-flex h-10 items-center justify-center rounded-full border hairline bg-surface-canvas px-4 text-sm font-medium text-navy hover:bg-surface-muted"
+                  onClick={onOpenRoadmap}
+                  className="w-full rounded-full"
                 >
-                  View timeline
-                </button>
+                  <Sparkles className="h-4 w-4" strokeWidth={1.7} />
+                  Open AI Preparation Roadmap
+                </ShimmerButton>
+                <div className="flex flex-col gap-2 sm:flex-row">
+                  <Link
+                    to="/student/applications"
+                    className="focus-ring inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-full border hairline bg-navy px-4 text-xs font-medium text-white hover:bg-navy/90"
+                  >
+                    Track status
+                    <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.7} />
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={onClose}
+                    className="focus-ring inline-flex h-10 flex-1 items-center justify-center rounded-full border hairline bg-surface-canvas px-4 text-xs font-medium text-navy hover:bg-surface-muted"
+                  >
+                    View timeline
+                  </button>
+                </div>
               </div>
             </SpotlightCard>
           </motion.div>

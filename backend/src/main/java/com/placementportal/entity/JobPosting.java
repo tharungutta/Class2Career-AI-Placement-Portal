@@ -6,6 +6,7 @@ import jakarta.persistence.*;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 
 @Entity
 @Table(name = "job_postings")
@@ -54,6 +55,9 @@ public class JobPosting {
 
     @Column(name = "eligible_graduation_year")
     private Integer eligibleGraduationYear;
+
+    @Column(name = "application_deadline")
+    private LocalDate applicationDeadline;
 
     @Column(name = "published_at")
     private Instant publishedAt;
@@ -104,6 +108,8 @@ public class JobPosting {
     public void setEligibleDepartments(String eligibleDepartments) { this.eligibleDepartments = eligibleDepartments; }
     public Integer getEligibleGraduationYear() { return eligibleGraduationYear; }
     public void setEligibleGraduationYear(Integer eligibleGraduationYear) { this.eligibleGraduationYear = eligibleGraduationYear; }
+    public LocalDate getApplicationDeadline() { return applicationDeadline; }
+    public void setApplicationDeadline(LocalDate applicationDeadline) { this.applicationDeadline = applicationDeadline; }
     public Instant getPublishedAt() { return publishedAt; }
     public void setPublishedAt(Instant publishedAt) { this.publishedAt = publishedAt; }
     public Instant getClosedAt() { return closedAt; }

@@ -341,6 +341,8 @@ public class StudentService {
                     posting.getMinCgpa(),
                     SkillGapService.parseDepartments(posting.getEligibleDepartments()),
                     posting.getEligibleGraduationYear(),
+                    PostingService.effectiveDeadline(posting),
+                    PostingService.computeDaysRemaining(PostingService.effectiveDeadline(posting)),
                     required.stream().map(SkillService::toDto).toList(),
                     applicantCounts.getOrDefault(posting.getId(), 0L),
                     posting.getPublishedAt(),

@@ -4,6 +4,7 @@ import com.placementportal.enums.PostingType;
 import jakarta.validation.constraints.*;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 
 public record PostingUpsertRequest(
@@ -37,6 +38,8 @@ public record PostingUpsertRequest(
     @Min(value = 2020)
     @Max(value = 2035)
     Integer eligibleGraduationYear,
+
+    LocalDate applicationDeadline,
 
     List<Long> requiredSkillIds,
 

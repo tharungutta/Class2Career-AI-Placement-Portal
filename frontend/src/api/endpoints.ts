@@ -1,6 +1,7 @@
 import { apiRequest, refreshCsrfToken } from './client'
 import type {
   AdminDashboardDto,
+  AiPrepRoadmapDto,
   ApplicationStatus,
   AtsReportDto,
   CompanyProfileDto,
@@ -135,6 +136,10 @@ export const studentApi = {
       method: 'POST',
       body: JSON.stringify({ answers }),
     }),
+  getAiRoadmap: (postingId: number, customDays?: number) => {
+    const qs = customDays ? `?customDays=${customDays}` : ''
+    return apiRequest<AiPrepRoadmapDto>(`/api/students/me/ai-roadmap/${postingId}${qs}`)
+  },
 }
 
 export const postingApi = {
@@ -191,6 +196,7 @@ export const recruiterApi = {
     minCgpa: number | null
     eligibleDepartments: string[]
     eligibleGraduationYear: number | null
+    applicationDeadline?: string | null
     requiredSkillIds: number[]
     publishImmediately: boolean
   }) =>
@@ -210,6 +216,7 @@ export const recruiterApi = {
       minCgpa: number | null
       eligibleDepartments: string[]
       eligibleGraduationYear: number | null
+      applicationDeadline?: string | null
       requiredSkillIds: number[]
       publishImmediately: boolean
     }

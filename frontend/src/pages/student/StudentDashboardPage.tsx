@@ -16,6 +16,7 @@ import {
 } from 'lucide-react'
 import { studentApi } from '@/api/endpoints'
 import { AppShell } from '@/components/layout/AppShell'
+import { AiPrepRoadmapModal } from '@/components/ui/AiPrepRoadmapModal'
 import { AtsScoreGauge } from '@/components/ui/AtsScoreGauge'
 import { BlurText } from '@/components/ui/BlurText'
 import { BorderBeam } from '@/components/ui/BorderBeam'
@@ -35,6 +36,11 @@ export function StudentDashboardPage() {
   const [recommendations, setRecommendations] = useState<PostingSummaryDto[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [aiRoadmapTarget, setAiRoadmapTarget] = useState<{
+    id: number
+    title: string
+    companyName: string
+  } | null>(null)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -314,7 +320,7 @@ export function StudentDashboardPage() {
                           )}
                         </div>
 
-                        <div className="flex shrink-0 items-center justify-between gap-4 sm:w-48 sm:justify-end">
+                        <div className="flex shrink-0 items-center justify-between gap-2.5 sm:justify-end">
                           <div className="text-left sm:text-right">
                             <p className="font-mono text-2xl font-medium text-navy tabular-nums">
                               {item.skillMatch?.matchPercentage === null
@@ -327,11 +333,25 @@ export function StudentDashboardPage() {
                                 : `${item.skillMatch?.matchedCount}/${item.skillMatch?.requiredCount} matched`}
                             </p>
                           </div>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setAiRoadmapTarget({
+                                id: item.id,
+                                title: item.title,
+                                companyName: item.companyName,
+                              })
+                            }
+                            className="focus-ring inline-flex h-9 shrink-0 items-center gap-1 rounded-full border border-saffron-border bg-saffron-soft px-3 text-xs font-medium text-saffron-deep transition-colors hover:bg-saffron/20"
+                          >
+                            <Sparkles className="h-3.5 w-3.5" strokeWidth={1.6} />
+                            AI Roadmap
+                          </button>
                           <Link
                             to={`/opportunities/${item.id}`}
-                            className="focus-ring inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl border hairline bg-surface-canvas px-3 text-xs font-medium text-navy transition-colors hover:border-saffron/40 hover:bg-surface-muted"
+                            className="focus-ring inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border hairline bg-surface-canvas px-3 text-xs font-medium text-navy transition-colors hover:border-teal/40 hover:bg-surface-muted"
                           >
-                            Roadmap
+                            Details
                             <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.5} />
                           </Link>
                         </div>
@@ -398,6 +418,13 @@ export function StudentDashboardPage() {
               </SpotlightCard>
             </InViewFade>
           </div>
+
+          <AiPrepRoadmapModal
+            postingId={aiRoadmapTarget?.id ?? null}
+            postingTitle={aiRoadmapTarget?.title}
+            companyName={aiRoadmapTarget?.companyName}
+            onClose={() => setAiRoadmapTarget(null)}
+          />
         </div>
       )}
     </AppShell>

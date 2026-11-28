@@ -3,17 +3,20 @@ import { Link, useParams } from 'react-router-dom'
 import {
   ArrowLeft,
   Building2,
+  CalendarClock,
   CheckCircle2,
   FileSearch,
   Lock,
   MapPin,
   ShieldCheck,
+  Sparkles,
   XCircle,
 } from 'lucide-react'
 import { postingApi, studentApi } from '@/api/endpoints'
 import { ApiError } from '@/api/client'
 import { useAuth } from '@/context/AuthContext'
 import { AppShell } from '@/components/layout/AppShell'
+import { AiPrepRoadmapModal } from '@/components/ui/AiPrepRoadmapModal'
 import { AnimatedCircularProgressBar } from '@/components/ui/AnimatedCircularProgressBar'
 import { AnimatedRoadmapList } from '@/components/ui/AnimatedRoadmapList'
 import { ApplicationStatusTracker } from '@/components/ui/ApplicationStatusTracker'
@@ -23,6 +26,7 @@ import { ShimmerButton } from '@/components/ui/ShimmerButton'
 import { SpotlightCard } from '@/components/ui/SpotlightCard'
 import { PostingStatusBadge, PostingTypeLabel } from '@/components/ui/StatusBadge'
 import { ErrorBanner, LoadingState, SuccessBanner } from '@/components/ui/States'
+import { cn, formatDate } from '@/lib/utils'
 import type { PostingDetailDto, StudentProfileDto } from '@/types/api'
 
 export function OpportunityDetailPage() {
@@ -38,6 +42,7 @@ export function OpportunityDetailPage() {
   const [coverNote, setCoverNote] = useState('')
   const [applying, setApplying] = useState(false)
   const [showAppliedAnimation, setShowAppliedAnimation] = useState(false)
+  const [aiRoadmapOpen, setAiRoadmapOpen] = useState(false)
   const [updatingResourceId, setUpdatingResourceId] = useState<number | null>(null)
 
   const loadDetail = useCallback(async () => {
@@ -290,17 +295,44 @@ export function OpportunityDetailPage() {
 
             <div className="space-y-6 lg:col-span-7">
               <SpotlightCard className="p-6">
-                <div className="flex flex-wrap items-center gap-2">
-                  <PostingTypeLabel type={detail.postingType} />
-                  <PostingStatusBadge status={detail.status} />
-                  <span className="inline-flex items-center gap-1 text-xs text-navy-secondary">
-                    <MapPin className="h-3.5 w-3.5 text-navy-muted" strokeWidth={1.5} />
-                    {detail.location}
-                  </span>
-                  {detail.compensation && (
-                    <span className="font-mono text-xs text-navy-muted tabular-nums">
-                      · {detail.compensation}
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <PostingTypeLabel type={detail.postingType} />
+                    <PostingStatusBadge status={detail.status} />
+                    <span className="inline-flex items-center gap-1 text-xs text-navy-secondary">
+                      <MapPin className="h-3.5 w-3.5 text-navy-muted" strokeWidth={1.5} />
+                      {detail.location}
                     </span>
+                    {detail.compensation && (
+                      <span className="font-mono text-xs text-navy-muted tabular-nums">
+                        · {detail.compensation}
+                      </span>
+                    )}
+                    {detail.applicationDeadline && (
+                      <span
+                        className={cn(
+                          'inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-mono text-xs font-medium tabular-nums',
+                          (detail.daysRemaining ?? 99) <= 7
+                            ? 'border-saffron-border bg-saffron-soft text-saffron-deep'
+                            : 'border-teal-border bg-teal-soft text-teal'
+                        )}
+                      >
+                        <CalendarClock className="h-3 w-3" strokeWidth={1.6} />
+                        Deadline {formatDate(detail.applicationDeadline)}
+                        {detail.daysRemaining ? ` (${detail.daysRemaining}d left)` : ''}
+                      </span>
+                    )}
+                  </div>
+
+                  {user?.role === 'STUDENT' && detail.status === 'PUBLISHED' && (
+                    <button
+                      type="button"
+                      onClick={() => setAiRoadmapOpen(true)}
+                      className="focus-ring inline-flex h-9 items-center gap-1.5 rounded-full border border-teal-border bg-teal-soft px-3.5 text-xs font-medium text-teal transition-colors hover:bg-teal hover:text-white"
+                    >
+                      <Sparkles className="h-3.5 w-3.5" strokeWidth={1.7} />
+                      AI Prep Roadmap
+                    </button>
                   )}
                 </div>
 
@@ -329,8 +361,21 @@ export function OpportunityDetailPage() {
                 {user?.role === 'STUDENT' && (
                   <div className="mt-6 border-t hairline pt-5">
                     {detail.alreadyApplied && detail.myApplication ? (
-                      <div className="rounded-3xl border hairline bg-surface-canvas p-5">
+                      <div className="space-y-4 rounded-3xl border hairline bg-surface-canvas p-5">
                         <ApplicationStatusTracker application={detail.myApplication} showHeader={false} />
+                        <div className="flex flex-wrap items-center justify-between gap-2 border-t hairline pt-3">
+                          <span className="text-xs text-navy-secondary">
+                            Ready to prepare for {detail.companyName}&apos;s deadline?
+                          </span>
+                          <ShimmerButton
+                            type="button"
+                            onClick={() => setAiRoadmapOpen(true)}
+                            className="h-9 rounded-full px-4 text-xs"
+                          >
+                            <Sparkles className="h-3.5 w-3.5" strokeWidth={1.7} />
+                            AI Prep Roadmap
+                          </ShimmerButton>
+                        </div>
                       </div>
                     ) : detail.status === 'PUBLISHED' ? (
                       <div className="space-y-4">
@@ -430,7 +475,18 @@ export function OpportunityDetailPage() {
             open={showAppliedAnimation}
             postingTitle={detail.title}
             companyName={detail.companyName}
+            onOpenRoadmap={() => {
+              setShowAppliedAnimation(false)
+              setAiRoadmapOpen(true)
+            }}
             onClose={() => setShowAppliedAnimation(false)}
+          />
+
+          <AiPrepRoadmapModal
+            postingId={aiRoadmapOpen ? detail.id : null}
+            postingTitle={detail.title}
+            companyName={detail.companyName}
+            onClose={() => setAiRoadmapOpen(false)}
           />
         </div>
       )}

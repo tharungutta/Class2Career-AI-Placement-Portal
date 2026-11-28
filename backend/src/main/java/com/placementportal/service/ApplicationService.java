@@ -50,6 +50,7 @@ public class ApplicationService {
         List<ApplicationStatusHistory> history
     ) {
         JobPosting posting = app.getPosting();
+        var deadline = PostingService.effectiveDeadline(posting);
         return new StudentApplicationDto(
             app.getId(),
             posting.getId(),
@@ -57,6 +58,8 @@ public class ApplicationService {
             posting.getCompanyName(),
             posting.getPostingType(),
             posting.getLocation(),
+            deadline,
+            PostingService.computeDaysRemaining(deadline),
             app.getStatus(),
             app.getCoverNote(),
             app.getAppliedAt(),

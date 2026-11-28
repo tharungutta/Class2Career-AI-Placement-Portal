@@ -5,6 +5,7 @@ import com.placementportal.enums.PostingType;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 
 public record PostingSummaryDto(
@@ -19,6 +20,8 @@ public record PostingSummaryDto(
     BigDecimal minCgpa,
     List<String> eligibleDepartments,
     Integer eligibleGraduationYear,
+    LocalDate applicationDeadline,
+    Integer daysRemaining,
     List<SkillDto> requiredSkills,
     long applicantCount,
     Instant publishedAt,

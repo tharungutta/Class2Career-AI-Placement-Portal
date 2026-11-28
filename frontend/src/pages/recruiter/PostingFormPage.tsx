@@ -24,6 +24,7 @@ export function PostingFormPage() {
   const [minCgpa, setMinCgpa] = useState('')
   const [eligibleDepartmentsText, setEligibleDepartmentsText] = useState('')
   const [eligibleGraduationYear, setEligibleGraduationYear] = useState('')
+  const [applicationDeadline, setApplicationDeadline] = useState('')
   const [selectedSkillIds, setSelectedSkillIds] = useState<number[]>([])
   const [publishImmediately, setPublishImmediately] = useState(true)
   const [catalog, setCatalog] = useState<SkillDto[]>([])
@@ -49,6 +50,7 @@ export function PostingFormPage() {
         setEligibleGraduationYear(
           detail.eligibleGraduationYear !== null ? String(detail.eligibleGraduationYear) : ''
         )
+        setApplicationDeadline(detail.applicationDeadline ?? '')
         setSelectedSkillIds(detail.requiredSkills.map((s) => s.id))
       }
     } catch (err) {
@@ -88,6 +90,7 @@ export function PostingFormPage() {
       eligibleGraduationYear: eligibleGraduationYear.trim()
         ? Number(eligibleGraduationYear)
         : null,
+      applicationDeadline: applicationDeadline.trim() || null,
       requiredSkillIds: selectedSkillIds,
       publishImmediately,
     }
@@ -174,7 +177,7 @@ export function PostingFormPage() {
                 />
               </div>
 
-              <div className="sm:col-span-2">
+              <div>
                 <label htmlFor="post-comp" className="block text-sm font-medium text-navy">
                   Stipend or CTC (optional)
                 </label>
@@ -184,7 +187,20 @@ export function PostingFormPage() {
                   value={compensation}
                   onChange={(e) => setCompensation(e.target.value)}
                   placeholder="40,000 / month"
-                  className="focus-ring mt-1.5 h-10 w-full rounded-lg border hairline bg-surface-canvas px-3 text-sm text-navy"
+                  className="focus-ring mt-1.5 h-10 w-full rounded-2xl border hairline bg-surface-canvas px-3 text-sm text-navy"
+                />
+              </div>
+
+              <div>
+                <label htmlFor="post-deadline" className="block text-sm font-medium text-navy">
+                  Application deadline (drives AI roadmap sprint vs mastery)
+                </label>
+                <input
+                  id="post-deadline"
+                  type="date"
+                  value={applicationDeadline}
+                  onChange={(e) => setApplicationDeadline(e.target.value)}
+                  className="focus-ring mt-1.5 h-10 w-full rounded-2xl border hairline bg-surface-canvas px-3 text-sm text-navy tabular-nums"
                 />
               </div>
 

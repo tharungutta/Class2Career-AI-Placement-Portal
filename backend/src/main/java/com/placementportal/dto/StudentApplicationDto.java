@@ -4,6 +4,7 @@ import com.placementportal.enums.ApplicationStatus;
 import com.placementportal.enums.PostingType;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 
 public record StudentApplicationDto(
@@ -13,6 +14,8 @@ public record StudentApplicationDto(
     String companyName,
     PostingType postingType,
     String location,
+    LocalDate applicationDeadline,
+    Integer daysRemaining,
     ApplicationStatus status,
     String coverNote,
     Instant appliedAt,
