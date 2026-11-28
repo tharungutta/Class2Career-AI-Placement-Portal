@@ -233,6 +233,9 @@ public class RecruiterService {
                 List<ApplicationStatusHistoryDto> history = historyByApp.getOrDefault(app.getId(), List.of())
                     .stream().map(ApplicationService::toHistoryDto).toList();
 
+                boolean hasPhoto = profile != null && profile.getPhotoData() != null && profile.getPhotoData().length > 0;
+                boolean hasResume = profile != null && profile.getResumeData() != null && profile.getResumeData().length > 0;
+
                 return new RecruiterApplicantDto(
                     app.getId(),
                     studentId,
@@ -241,6 +244,11 @@ public class RecruiterService {
                     profile != null ? profile.getDepartment() : null,
                     profile != null ? profile.getGraduationYear() : null,
                     profile != null ? profile.getCgpa() : null,
+                    hasPhoto,
+                    hasPhoto ? "/api/students/" + studentId + "/photo?v=" + profile.getUpdatedAt().toEpochMilli() : null,
+                    hasResume,
+                    profile != null ? profile.getResumeFilename() : null,
+                    hasResume ? "/api/students/" + studentId + "/resume" : null,
                     studentSkills.stream().map(SkillService::toDto).toList(),
                     app.getStatus(),
                     app.getCoverNote(),
@@ -300,6 +308,9 @@ public class RecruiterService {
             .findByApplicationIdWithActor(app.getId())
             .stream().map(ApplicationService::toHistoryDto).toList();
 
+        boolean hasPhoto = profile != null && profile.getPhotoData() != null && profile.getPhotoData().length > 0;
+        boolean hasResume = profile != null && profile.getResumeData() != null && profile.getResumeData().length > 0;
+
         return new RecruiterApplicantDto(
             app.getId(),
             studentId,
@@ -308,6 +319,11 @@ public class RecruiterService {
             profile != null ? profile.getDepartment() : null,
             profile != null ? profile.getGraduationYear() : null,
             profile != null ? profile.getCgpa() : null,
+            hasPhoto,
+            hasPhoto ? "/api/students/" + studentId + "/photo?v=" + profile.getUpdatedAt().toEpochMilli() : null,
+            hasResume,
+            profile != null ? profile.getResumeFilename() : null,
+            hasResume ? "/api/students/" + studentId + "/resume" : null,
             studentSkills.stream().map(SkillService::toDto).toList(),
             app.getStatus(),
             app.getCoverNote(),

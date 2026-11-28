@@ -88,6 +88,30 @@ export const studentApi = {
       method: 'PUT',
       body: JSON.stringify(payload),
     }),
+  uploadPhoto: (file: File) => {
+    const form = new FormData()
+    form.append('file', file)
+    return apiRequest<StudentProfileDto>('/api/students/me/photo', {
+      method: 'POST',
+      body: form,
+    })
+  },
+  deletePhoto: () =>
+    apiRequest<StudentProfileDto>('/api/students/me/photo', {
+      method: 'DELETE',
+    }),
+  uploadResume: (file: File) => {
+    const form = new FormData()
+    form.append('file', file)
+    return apiRequest<StudentProfileDto>('/api/students/me/resume', {
+      method: 'POST',
+      body: form,
+    })
+  },
+  deleteResume: () =>
+    apiRequest<StudentProfileDto>('/api/students/me/resume', {
+      method: 'DELETE',
+    }),
 }
 
 export const postingApi = {

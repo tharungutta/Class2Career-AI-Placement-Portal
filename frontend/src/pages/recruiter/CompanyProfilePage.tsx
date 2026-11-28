@@ -2,6 +2,8 @@ import React, { useCallback, useEffect, useState } from 'react'
 import { recruiterApi } from '@/api/endpoints'
 import { ApiError } from '@/api/client'
 import { AppShell } from '@/components/layout/AppShell'
+import { ShimmerButton } from '@/components/ui/ShimmerButton'
+import { SpotlightCard } from '@/components/ui/SpotlightCard'
 import { ErrorBanner, LoadingState, SuccessBanner } from '@/components/ui/States'
 
 export function CompanyProfilePage() {
@@ -72,7 +74,7 @@ export function CompanyProfilePage() {
           {error && <ErrorBanner message={error} onRetry={load} />}
           {success && <SuccessBanner message={success} />}
 
-          <div className="rounded-2xl border hairline bg-surface-card p-6 space-y-4">
+          <SpotlightCard className="p-6 space-y-4">
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
                 <label htmlFor="comp-name" className="block text-sm font-medium text-navy">
@@ -158,15 +160,11 @@ export function CompanyProfilePage() {
             </div>
 
             <div className="flex justify-end pt-2">
-              <button
-                type="submit"
-                disabled={saving}
-                className="focus-ring inline-flex h-10 items-center rounded-lg bg-teal px-5 text-sm font-medium text-white transition-colors hover:bg-teal-hover disabled:opacity-60"
-              >
+              <ShimmerButton type="submit" disabled={saving}>
                 {saving ? 'Saving...' : 'Save company profile'}
-              </button>
+              </ShimmerButton>
             </div>
-          </div>
+          </SpotlightCard>
         </form>
       )}
     </AppShell>

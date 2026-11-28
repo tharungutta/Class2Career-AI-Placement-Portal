@@ -14,6 +14,9 @@ import { useAuth } from '@/context/AuthContext'
 import { AppShell } from '@/components/layout/AppShell'
 import { AnimatedCircularProgressBar } from '@/components/ui/AnimatedCircularProgressBar'
 import { AnimatedRoadmapList } from '@/components/ui/AnimatedRoadmapList'
+import { BorderBeam } from '@/components/ui/BorderBeam'
+import { ShimmerButton } from '@/components/ui/ShimmerButton'
+import { SpotlightCard } from '@/components/ui/SpotlightCard'
 import { ApplicationStatusBadge, PostingStatusBadge, PostingTypeLabel } from '@/components/ui/StatusBadge'
 import { ErrorBanner, LoadingState, SuccessBanner } from '@/components/ui/States'
 import { formatDateTime } from '@/lib/utils'
@@ -98,7 +101,7 @@ export function OpportunityDetailPage() {
       actions={
         <Link
           to="/opportunities"
-          className="focus-ring inline-flex h-9 items-center gap-1.5 rounded-lg border hairline bg-surface-card px-3 text-sm font-medium text-navy hover:bg-surface-muted"
+          className="focus-ring inline-flex h-9 items-center gap-1.5 rounded-xl border hairline bg-surface-card px-3 text-sm font-medium text-navy hover:bg-surface-muted"
         >
           <ArrowLeft className="h-4 w-4" strokeWidth={1.5} />
           All opportunities
@@ -116,7 +119,8 @@ export function OpportunityDetailPage() {
 
           <div className="grid gap-6 lg:grid-cols-12">
             <div className="space-y-6 lg:col-span-5">
-              <section className="rounded-2xl border hairline bg-surface-card p-6">
+              <SpotlightCard className="relative p-6">
+                <BorderBeam duration={10} />
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b hairline pb-4">
                   <h2 className="text-base font-medium text-navy">Skill-match breakdown</h2>
                   {user?.role === 'STUDENT' && (
@@ -153,7 +157,7 @@ export function OpportunityDetailPage() {
                               detail.skillMatch.matchedSkills.map((s) => (
                                 <span
                                   key={s.id}
-                                  className="inline-flex items-center gap-1 rounded-md border border-teal-border bg-teal-soft px-2 py-0.5 text-xs font-medium text-teal"
+                                  className="inline-flex items-center gap-1 rounded-lg border border-teal-border bg-teal-soft px-2 py-0.5 text-xs font-medium text-teal"
                                 >
                                   <CheckCircle2 className="h-3 w-3" strokeWidth={1.75} />
                                   {s.name}
@@ -174,7 +178,7 @@ export function OpportunityDetailPage() {
                               detail.skillMatch.missingSkills.map((s) => (
                                 <span
                                   key={s.id}
-                                  className="inline-flex items-center gap-1 rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800"
+                                  className="inline-flex items-center gap-1 rounded-lg border border-saffron-border bg-saffron-soft px-2 py-0.5 text-xs font-medium text-saffron-deep"
                                 >
                                   {s.name}
                                 </span>
@@ -197,7 +201,7 @@ export function OpportunityDetailPage() {
                         detail.requiredSkills.map((s) => (
                           <span
                             key={s.id}
-                            className="rounded-md border hairline bg-surface-canvas px-2.5 py-1 text-xs font-medium text-navy"
+                            className="rounded-lg border hairline bg-surface-canvas px-2.5 py-1 text-xs font-medium text-navy"
                           >
                             {s.name}
                           </span>
@@ -207,16 +211,16 @@ export function OpportunityDetailPage() {
                     {!user && (
                       <Link
                         to="/login"
-                        className="focus-ring inline-flex h-9 items-center rounded-lg bg-teal px-4 text-xs font-medium text-white hover:bg-teal-hover"
+                        className="focus-ring inline-flex h-9 items-center rounded-xl bg-teal px-4 text-xs font-medium text-white hover:bg-teal-hover"
                       >
                         Sign in as a student to compute your match
                       </Link>
                     )}
                   </div>
                 )}
-              </section>
+              </SpotlightCard>
 
-              <section className="rounded-2xl border hairline bg-surface-card p-6">
+              <SpotlightCard className="p-6">
                 <div className="flex items-center justify-between gap-2 border-b hairline pb-3">
                   <div className="flex items-center gap-2">
                     <ShieldCheck className="h-4 w-4 text-teal" strokeWidth={1.5} />
@@ -226,7 +230,7 @@ export function OpportunityDetailPage() {
                   </div>
                   {detail.eligibility && (
                     <span
-                      className={`rounded-md border px-2 py-0.5 text-xs font-medium ${
+                      className={`rounded-lg border px-2 py-0.5 text-xs font-medium ${
                         detail.eligibility.eligible
                           ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
                           : 'border-amber-200 bg-amber-50 text-amber-800'
@@ -243,7 +247,7 @@ export function OpportunityDetailPage() {
                     {detail.eligibility.checks.map((check) => (
                       <div
                         key={check.criterion}
-                        className="flex items-center justify-between gap-3 rounded-lg border hairline bg-surface-canvas px-3 py-2.5 text-xs"
+                        className="flex items-center justify-between gap-3 rounded-xl border hairline bg-surface-canvas px-3 py-2.5 text-xs"
                       >
                         <div>
                           <p className="font-medium text-navy">{check.label}</p>
@@ -271,11 +275,11 @@ export function OpportunityDetailPage() {
                     <p>Graduation year: {detail.eligibleGraduationYear ?? 'Any'}</p>
                   </div>
                 )}
-              </section>
+              </SpotlightCard>
             </div>
 
             <div className="space-y-6 lg:col-span-7">
-              <section className="rounded-2xl border hairline bg-surface-card p-6">
+              <SpotlightCard className="p-6">
                 <div className="flex flex-wrap items-center gap-2">
                   <PostingTypeLabel type={detail.postingType} />
                   <PostingStatusBadge status={detail.status} />
@@ -297,7 +301,7 @@ export function OpportunityDetailPage() {
 
                 <div className="mt-5 rounded-xl border hairline bg-surface-canvas p-4">
                   <div className="flex items-center gap-2 text-sm font-medium text-navy">
-                    <Building2 className="h-4 w-4 text-navy-muted" strokeWidth={1.5} />
+                    <Building2 className="h-4 w-4 text-saffron-deep" strokeWidth={1.5} />
                     <span>{detail.companyName}</span>
                     {detail.companyIndustry && (
                       <span className="text-xs font-normal text-navy-muted">
@@ -350,23 +354,19 @@ export function OpportunityDetailPage() {
                           value={coverNote}
                           onChange={(e) => setCoverNote(e.target.value)}
                           placeholder="Highlight relevant coursework, projects, or GitHub work"
-                          className="focus-ring w-full rounded-lg border hairline bg-surface-canvas p-3 text-sm text-navy"
+                          className="focus-ring w-full rounded-xl border hairline bg-surface-canvas p-3 text-sm text-navy"
                         />
-                        <button
-                          type="submit"
-                          disabled={applying}
-                          className="focus-ring inline-flex h-10 items-center rounded-lg bg-teal px-5 text-sm font-medium text-white transition-colors hover:bg-teal-hover disabled:opacity-60"
-                        >
+                        <ShimmerButton type="submit" disabled={applying}>
                           {applying ? 'Submitting...' : 'Apply to this opening'}
-                        </button>
+                        </ShimmerButton>
                       </form>
                     ) : null}
                   </div>
                 )}
-              </section>
+              </SpotlightCard>
 
               {detail.roadmap && (
-                <section className="rounded-2xl border hairline bg-surface-card p-6">
+                <SpotlightCard className="p-6">
                   <div className="mb-4">
                     <h2 className="text-base font-medium text-navy">
                       Learning roadmap for missing skills
@@ -380,7 +380,7 @@ export function OpportunityDetailPage() {
                     updatingResourceId={updatingResourceId}
                     onToggleTask={handleToggleRoadmap}
                   />
-                </section>
+                </SpotlightCard>
               )}
             </div>
           </div>

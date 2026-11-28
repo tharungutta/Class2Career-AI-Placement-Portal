@@ -26,6 +26,12 @@ export interface StudentProfileDto {
   graduationYear: number | null
   cgpa: number | null
   bio: string | null
+  hasPhoto: boolean
+  photoUrl: string | null
+  hasResume: boolean
+  resumeFilename: string | null
+  resumeUrl: string | null
+  resumeUpdatedAt: string | null
   skills: SkillDto[]
 }
 
@@ -163,6 +169,11 @@ export interface RecruiterApplicantDto {
   department: string | null
   graduationYear: number | null
   cgpa: number | null
+  hasPhoto: boolean
+  photoUrl: string | null
+  hasResume: boolean
+  resumeFilename: string | null
+  resumeUrl: string | null
   studentSkills: SkillDto[]
   status: ApplicationStatus
   coverNote: string | null

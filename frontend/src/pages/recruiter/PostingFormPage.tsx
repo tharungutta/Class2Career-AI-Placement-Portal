@@ -5,6 +5,8 @@ import { postingApi, recruiterApi, skillApi } from '@/api/endpoints'
 import { ApiError } from '@/api/client'
 import { AppShell } from '@/components/layout/AppShell'
 import { ErrorBanner, LoadingState } from '@/components/ui/States'
+import { ShimmerButton } from '@/components/ui/ShimmerButton'
+import { SpotlightCard } from '@/components/ui/SpotlightCard'
 import { cn } from '@/lib/utils'
 import type { PostingType, SkillDto } from '@/types/api'
 
@@ -124,7 +126,7 @@ export function PostingFormPage() {
         <form onSubmit={handleSubmit} className="max-w-4xl space-y-6">
           {error && <ErrorBanner message={error} />}
 
-          <section className="rounded-2xl border hairline bg-surface-card p-6 space-y-4">
+          <SpotlightCard className="p-6 space-y-4">
             <h2 className="text-base font-medium text-navy">Role details</h2>
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="sm:col-span-2">
@@ -200,9 +202,9 @@ export function PostingFormPage() {
                 />
               </div>
             </div>
-          </section>
+          </SpotlightCard>
 
-          <section className="rounded-2xl border hairline bg-surface-card p-6">
+          <SpotlightCard className="p-6">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 className="text-base font-medium text-navy">Required skills</h2>
@@ -237,9 +239,9 @@ export function PostingFormPage() {
                 )
               })}
             </div>
-          </section>
+          </SpotlightCard>
 
-          <section className="rounded-2xl border hairline bg-surface-card p-6 space-y-4">
+          <SpotlightCard className="p-6 space-y-4">
             <div>
               <h2 className="text-base font-medium text-navy">
                 Optional academic eligibility criteria
@@ -297,7 +299,7 @@ export function PostingFormPage() {
                 />
               </div>
             </div>
-          </section>
+          </SpotlightCard>
 
           {!isEdit && (
             <label className="flex items-center gap-2.5 text-sm text-navy">
@@ -318,13 +320,9 @@ export function PostingFormPage() {
             >
               Cancel
             </Link>
-            <button
-              type="submit"
-              disabled={saving}
-              className="focus-ring inline-flex h-10 items-center rounded-lg bg-teal px-5 text-sm font-medium text-white transition-colors hover:bg-teal-hover disabled:opacity-60"
-            >
+            <ShimmerButton type="submit" disabled={saving}>
               {saving ? 'Saving...' : isEdit ? 'Save changes' : 'Create posting'}
-            </button>
+            </ShimmerButton>
           </div>
         </form>
       )}

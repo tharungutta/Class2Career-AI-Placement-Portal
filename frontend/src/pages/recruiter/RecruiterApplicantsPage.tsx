@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { ArrowLeft, CheckCircle2, XCircle } from 'lucide-react'
+import { ArrowLeft, CheckCircle2, ExternalLink, FileText, XCircle } from 'lucide-react'
 import { recruiterApi } from '@/api/endpoints'
 import { ApiError } from '@/api/client'
 import { AppShell } from '@/components/layout/AppShell'
+import { ProfileAvatar } from '@/components/ui/ProfileAvatar'
+import { SpotlightCard } from '@/components/ui/SpotlightCard'
 import { ApplicationStatusBadge } from '@/components/ui/StatusBadge'
 import { EmptyState, ErrorBanner, LoadingState, SuccessBanner } from '@/components/ui/States'
 import { formatDateTime } from '@/lib/utils'
@@ -66,7 +68,7 @@ export function RecruiterApplicantsPage() {
       actions={
         <Link
           to="/recruiter/postings"
-          className="focus-ring inline-flex h-9 items-center gap-1.5 rounded-lg border hairline bg-surface-card px-3 text-sm font-medium text-navy hover:bg-surface-muted"
+          className="focus-ring inline-flex h-9 items-center gap-1.5 rounded-xl border hairline bg-surface-card px-3 text-sm font-medium text-navy hover:bg-surface-muted"
         >
           <ArrowLeft className="h-4 w-4" strokeWidth={1.5} />
           All postings
@@ -95,27 +97,46 @@ export function RecruiterApplicantsPage() {
                   : []
 
               return (
-                <article
-                  key={applicant.applicationId}
-                  className="rounded-2xl border hairline bg-surface-card p-6"
-                >
+                <SpotlightCard key={applicant.applicationId} className="p-6">
                   <div className="flex flex-wrap items-start justify-between gap-3 border-b hairline pb-4">
-                    <div>
-                      <div className="flex flex-wrap items-center gap-2.5">
-                        <h2 className="text-lg font-medium text-navy">{applicant.studentName}</h2>
-                        <ApplicationStatusBadge status={applicant.status} />
+                    <div className="flex items-center gap-3.5">
+                      <ProfileAvatar
+                        name={applicant.studentName}
+                        hasPhoto={applicant.hasPhoto}
+                        photoUrl={applicant.photoUrl}
+                        size="md"
+                      />
+                      <div>
+                        <div className="flex flex-wrap items-center gap-2.5">
+                          <h2 className="text-lg font-medium text-navy">{applicant.studentName}</h2>
+                          <ApplicationStatusBadge status={applicant.status} />
+                        </div>
+                        <p className="mt-1 text-xs text-navy-secondary">
+                          {applicant.studentEmail}
+                          {applicant.department ? ` · ${applicant.department}` : ''}
+                          {applicant.graduationYear ? ` · Class of ${applicant.graduationYear}` : ''}
+                          {applicant.cgpa !== null ? ` · CGPA ${applicant.cgpa.toFixed(2)}` : ''}
+                        </p>
                       </div>
-                      <p className="mt-1 text-xs text-navy-secondary">
-                        {applicant.studentEmail}
-                        {applicant.department ? ` · ${applicant.department}` : ''}
-                        {applicant.graduationYear ? ` · Class of ${applicant.graduationYear}` : ''}
-                        {applicant.cgpa !== null ? ` · CGPA ${applicant.cgpa.toFixed(2)}` : ''}
-                      </p>
                     </div>
 
-                    <span className="font-mono text-xs text-navy-muted tabular-nums">
-                      Applied {formatDateTime(applicant.appliedAt)}
-                    </span>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {applicant.hasResume && applicant.resumeUrl && (
+                        <a
+                          href={applicant.resumeUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="focus-ring inline-flex items-center gap-1.5 rounded-lg border border-teal-border bg-teal-soft px-2.5 py-1 text-xs font-medium text-teal hover:bg-teal hover:text-white"
+                        >
+                          <FileText className="h-3.5 w-3.5" strokeWidth={1.5} />
+                          Resume
+                          <ExternalLink className="h-3 w-3" strokeWidth={1.5} />
+                        </a>
+                      )}
+                      <span className="font-mono text-xs text-navy-muted tabular-nums">
+                        Applied {formatDateTime(applicant.appliedAt)}
+                      </span>
+                    </div>
                   </div>
 
                   <div className="mt-4 grid gap-4 md:grid-cols-2">
@@ -158,7 +179,7 @@ export function RecruiterApplicantsPage() {
                   </div>
 
                   {applicant.coverNote && (
-                    <p className="mt-3 rounded-lg border hairline bg-surface-canvas px-3.5 py-2.5 text-xs text-navy-secondary">
+                    <p className="mt-3 rounded-xl border hairline bg-surface-canvas px-3.5 py-2.5 text-xs text-navy-secondary">
                       <span className="font-medium text-navy">Candidate note:</span>{' '}
                       {applicant.coverNote}
                     </p>
@@ -177,7 +198,7 @@ export function RecruiterApplicantsPage() {
                         }
                         placeholder="Optional status note for timeline"
                         aria-label={`Status note for ${applicant.studentName}`}
-                        className="focus-ring h-9 min-w-56 flex-1 rounded-lg border hairline bg-surface-canvas px-3 text-xs text-navy"
+                        className="focus-ring h-9 min-w-56 flex-1 rounded-xl border hairline bg-surface-canvas px-3 text-xs text-navy"
                       />
                       {allowedNext.map((target) => (
                         <button
@@ -187,8 +208,8 @@ export function RecruiterApplicantsPage() {
                           onClick={() => handleTransition(applicant.applicationId, target)}
                           className={
                             target === 'REJECTED'
-                              ? 'focus-ring h-9 rounded-lg border border-red-200 bg-red-50 px-3.5 text-xs font-medium text-red-700 hover:bg-red-100 disabled:opacity-50'
-                              : 'focus-ring h-9 rounded-lg bg-teal px-3.5 text-xs font-medium text-white hover:bg-teal-hover disabled:opacity-50'
+                              ? 'focus-ring h-9 rounded-xl border border-red-200 bg-red-50 px-3.5 text-xs font-medium text-red-700 hover:bg-red-100 disabled:opacity-50'
+                              : 'focus-ring h-9 rounded-xl bg-teal px-3.5 text-xs font-medium text-white hover:bg-teal-hover disabled:opacity-50'
                           }
                         >
                           {target === 'SHORTLISTED'
@@ -218,7 +239,7 @@ export function RecruiterApplicantsPage() {
                       ))}
                     </ul>
                   </div>
-                </article>
+                </SpotlightCard>
               )
             })}
           </div>

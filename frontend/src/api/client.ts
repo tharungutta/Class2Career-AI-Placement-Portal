@@ -41,7 +41,8 @@ export async function apiRequest<T>(
   const isStateChanging = !['GET', 'HEAD', 'OPTIONS'].includes(method)
 
   const headers = new Headers(options.headers || {})
-  if (!headers.has('Content-Type') && options.body && typeof options.body === 'string') {
+  const isFormData = typeof FormData !== 'undefined' && options.body instanceof FormData
+  if (!isFormData && !headers.has('Content-Type') && options.body && typeof options.body === 'string') {
     headers.set('Content-Type', 'application/json')
   }
 

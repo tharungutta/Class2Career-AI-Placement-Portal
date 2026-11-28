@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { Link, NavLink, useNavigate } from 'react-router-dom'
 import {
   Briefcase,
@@ -15,6 +15,9 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { useAuth } from '@/context/AuthContext'
+import { studentApi } from '@/api/endpoints'
+import { BlurText } from '@/components/ui/BlurText'
+import { ProfileAvatar } from '@/components/ui/ProfileAvatar'
 import { cn } from '@/lib/utils'
 
 interface NavItem {
@@ -38,6 +41,33 @@ export function AppShell({
   const navigate = useNavigate()
   const [mobileOpen, setMobileOpen] = useState(false)
   const [loggingOut, setLoggingOut] = useState(false)
+  const [studentPhotoUrl, setStudentPhotoUrl] = useState<string | null>(null)
+  const [hasStudentPhoto, setHasStudentPhoto] = useState(false)
+
+  useEffect(() => {
+    let active = true
+    const loadAvatar = () => {
+      if (user?.role === 'STUDENT') {
+        studentApi
+          .getProfile()
+          .then((profile) => {
+            if (!active) return
+            setHasStudentPhoto(profile.hasPhoto)
+            setStudentPhotoUrl(profile.photoUrl)
+          })
+          .catch(() => {})
+      } else {
+        setHasStudentPhoto(false)
+        setStudentPhotoUrl(null)
+      }
+    }
+    loadAvatar()
+    window.addEventListener('pp-profile-updated', loadAvatar)
+    return () => {
+      active = false
+      window.removeEventListener('pp-profile-updated', loadAvatar)
+    }
+  }, [user])
 
   const navItems: NavItem[] = (() => {
     if (!user) {
@@ -89,10 +119,10 @@ export function AppShell({
       <div>
         <Link
           to="/"
-          className="focus-ring flex items-center gap-2.5 rounded-lg px-2 py-2 text-base font-medium text-navy"
+          className="focus-ring flex items-center gap-2.5 rounded-xl px-2 py-2 text-base font-medium text-navy"
           onClick={() => setMobileOpen(false)}
         >
-          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-navy text-white">
+          <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-navy via-navy to-teal text-white shadow-sm ring-1 ring-saffron/30">
             <Compass className="h-4 w-4" strokeWidth={1.75} />
           </span>
           <span>PlacementPath</span>
@@ -108,17 +138,26 @@ export function AppShell({
                 onClick={() => setMobileOpen(false)}
                 className={({ isActive }) =>
                   cn(
-                    'focus-ring flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-sm transition-colors',
+                    'focus-ring flex h-9 items-center gap-2.5 rounded-xl px-2.5 text-sm transition-colors',
                     isActive
-                      ? 'bg-surface-card font-medium text-navy shadow-sm ring-1 ring-inset ring-navy/10'
-                      : 'text-navy-secondary hover:bg-surface-subtle/60 hover:text-navy'
+                      ? 'bg-surface-card font-medium text-navy shadow-sm ring-1 ring-inset ring-saffron/30'
+                      : 'text-navy-secondary hover:bg-surface-subtle/70 hover:text-navy'
                   )
                 }
               >
-                <span className="flex w-5 shrink-0 items-center justify-center">
-                  <Icon className="h-4 w-4" strokeWidth={1.5} />
-                </span>
-                <span className="truncate">{item.label}</span>
+                {({ isActive }) => (
+                  <>
+                    <span
+                      className={cn(
+                        'flex w-5 shrink-0 items-center justify-center',
+                        isActive ? 'text-teal' : 'text-navy-muted'
+                      )}
+                    >
+                      <Icon className="h-4 w-4" strokeWidth={1.5} />
+                    </span>
+                    <span className="truncate">{item.label}</span>
+                  </>
+                )}
               </NavLink>
             )
           })}
@@ -127,22 +166,30 @@ export function AppShell({
 
       {user ? (
         <div className="border-t hairline pt-4">
-          <div className="px-2">
-            <p className="truncate text-sm font-medium text-navy">{user.fullName}</p>
-            <p className="truncate text-xs text-navy-muted">{user.email}</p>
-            <p className="mt-1 inline-block rounded bg-surface-subtle px-1.5 py-0.5 text-xs text-navy-secondary">
-              {user.role === 'ADMIN'
-                ? 'Placement officer'
-                : user.role === 'RECRUITER'
-                ? 'Recruiter'
-                : 'Student'}
-            </p>
+          <div className="flex items-center gap-2.5 rounded-xl border hairline bg-surface-card/85 p-2.5">
+            <ProfileAvatar
+              name={user.fullName}
+              hasPhoto={hasStudentPhoto}
+              photoUrl={studentPhotoUrl}
+              size="sm"
+            />
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-xs font-medium text-navy">{user.fullName}</p>
+              <p className="truncate text-[11px] text-navy-muted">{user.email}</p>
+              <p className="mt-1 inline-block rounded-md border border-saffron-border bg-saffron-soft px-1.5 py-0.5 text-[10px] font-medium text-saffron-deep">
+                {user.role === 'ADMIN'
+                  ? 'Placement officer'
+                  : user.role === 'RECRUITER'
+                  ? 'Recruiter'
+                  : 'Student'}
+              </p>
+            </div>
           </div>
           <button
             type="button"
             disabled={loggingOut}
             onClick={handleLogout}
-            className="focus-ring mt-3 flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-sm text-navy-secondary transition-colors hover:bg-surface-subtle/70 hover:text-navy disabled:opacity-50"
+            className="focus-ring mt-2.5 flex h-9 w-full items-center gap-2.5 rounded-xl px-2.5 text-sm text-navy-secondary transition-colors hover:bg-surface-subtle/70 hover:text-navy disabled:opacity-50"
           >
             <LogOut className="h-4 w-4" strokeWidth={1.5} />
             <span>{loggingOut ? 'Signing out...' : 'Sign out'}</span>
@@ -152,13 +199,13 @@ export function AppShell({
         <div className="border-t hairline pt-4 space-y-2">
           <Link
             to="/login"
-            className="focus-ring flex h-9 w-full items-center justify-center rounded-lg bg-teal px-3 text-sm font-medium text-white transition-colors hover:bg-teal-hover"
+            className="focus-ring flex h-9 w-full items-center justify-center rounded-xl bg-teal px-3 text-sm font-medium text-white transition-colors hover:bg-teal-hover"
           >
             Sign in
           </Link>
           <Link
             to="/register"
-            className="focus-ring flex h-9 w-full items-center justify-center rounded-lg border hairline bg-surface-card px-3 text-sm font-medium text-navy transition-colors hover:bg-surface-muted"
+            className="focus-ring flex h-9 w-full items-center justify-center rounded-xl border hairline bg-surface-card px-3 text-sm font-medium text-navy transition-colors hover:bg-surface-muted"
           >
             Create account
           </Link>
@@ -168,14 +215,14 @@ export function AppShell({
   )
 
   return (
-    <div className="min-h-screen bg-surface-canvas text-navy lg:flex">
-      <aside className="hidden w-64 shrink-0 border-r hairline bg-surface-muted/55 lg:block">
+    <div className="min-h-screen text-navy lg:flex">
+      <aside className="hidden w-64 shrink-0 border-r hairline bg-surface-muted/75 lg:block">
         <div className="sticky top-0 h-screen">{sidebarContent}</div>
       </aside>
 
       <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b hairline bg-surface-canvas/95 px-4 backdrop-blur-sm lg:hidden">
         <Link to="/" className="focus-ring flex items-center gap-2 text-base font-medium text-navy">
-          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-navy text-white">
+          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-navy to-teal text-white ring-1 ring-saffron/30">
             <Compass className="h-4 w-4" strokeWidth={1.75} />
           </span>
           <span>PlacementPath</span>
@@ -208,8 +255,8 @@ export function AppShell({
         <div className="mx-auto max-w-[1440px] px-4 py-6 sm:px-8 sm:py-8">
           <div className="mb-6 flex flex-wrap items-start justify-between gap-4 border-b hairline pb-5">
             <div>
-              <h1 className="text-2xl font-medium tracking-tight text-navy sm:text-3xl">{title}</h1>
-              {subtitle && <p className="mt-1 text-sm text-navy-secondary">{subtitle}</p>}
+              <BlurText text={title} className="text-2xl font-medium tracking-tight text-navy sm:text-3xl" />
+              {subtitle && <p className="mt-1.5 text-sm text-navy-secondary">{subtitle}</p>}
             </div>
             {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
           </div>

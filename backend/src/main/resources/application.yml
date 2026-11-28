@@ -5,6 +5,10 @@ server:
 spring:
   application:
     name: placement-path
+  servlet:
+    multipart:
+      max-file-size: 6MB
+      max-request-size: 8MB
   config:
     import:
       - optional:file:.env[.properties]

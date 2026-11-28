@@ -11,6 +11,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
@@ -250,5 +251,43 @@ class PlacementPortalIntegrationTest {
             .andReturn();
 
         assertThat(adminRes.getResponse().getContentAsString()).contains("Git");
+
+        // Student uploads photo & resume -> persisted, accessible to student and owning recruiter, blocked for recruiter 2
+        MockMultipartFile photoFile = new MockMultipartFile(
+            "file", "avatar.png", "image/png", new byte[]{(byte) 137, 80, 78, 71, 13, 10, 26, 10}
+        );
+        MockMultipartFile resumeFile = new MockMultipartFile(
+            "file", "tharun-resume.pdf", "application/pdf", "%PDF-1.4\n1 0 obj\n<<>>\nendobj".getBytes()
+        );
+
+        MvcResult photoRes = mockMvc.perform(multipart("/api/students/me/photo")
+                .file(photoFile)
+                .cookie(student.authCookie(), student.xsrfCookie())
+                .header("X-XSRF-TOKEN", student.xsrfToken()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.hasPhoto").value(true))
+            .andReturn();
+
+        long studentUserId = objectMapper.readTree(photoRes.getResponse().getContentAsString()).get("userId").asLong();
+
+        mockMvc.perform(multipart("/api/students/me/resume")
+                .file(resumeFile)
+                .cookie(student.authCookie(), student.xsrfCookie())
+                .header("X-XSRF-TOKEN", student.xsrfToken()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.hasResume").value(true))
+            .andExpect(jsonPath("$.resumeFilename").value("tharun-resume.pdf"));
+
+        mockMvc.perform(get("/api/students/" + studentUserId + "/photo")
+                .cookie(student.authCookie()))
+            .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/students/" + studentUserId + "/resume")
+                .cookie(recruiter1.authCookie()))
+            .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/students/" + studentUserId + "/resume")
+                .cookie(recruiter2.authCookie()))
+            .andExpect(status().isForbidden());
     }
 }

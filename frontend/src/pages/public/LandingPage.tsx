@@ -1,8 +1,13 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { ArrowRight, CheckCircle2, Circle, Compass, Menu, ShieldCheck, Target, Users, X } from 'lucide-react'
 import { SubtleHeroGrid } from '@/components/ui/SubtleHeroGrid'
 import { AnimatedCircularProgressBar } from '@/components/ui/AnimatedCircularProgressBar'
+import { BlurText } from '@/components/ui/BlurText'
+import { BorderBeam } from '@/components/ui/BorderBeam'
+import { InViewFade } from '@/components/ui/InViewFade'
+import { ShimmerButton } from '@/components/ui/ShimmerButton'
+import { SpotlightCard } from '@/components/ui/SpotlightCard'
 import { useAuth, dashboardPathForRole } from '@/context/AuthContext'
 
 const DEMO_SKILLS = [
@@ -14,6 +19,7 @@ const DEMO_SKILLS = [
 
 export function LandingPage() {
   const { user } = useAuth()
+  const navigate = useNavigate()
   const [selectedDemoSkills, setSelectedDemoSkills] = useState<string[]>(['java', 'mysql'])
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
 
@@ -28,11 +34,11 @@ export function LandingPage() {
   const missingDemoSkills = DEMO_SKILLS.filter((s) => !selectedDemoSkills.includes(s.id))
 
   return (
-    <div className="min-h-screen bg-surface-canvas text-navy">
-      <header className="border-b hairline bg-surface-canvas/95">
+    <div className="min-h-screen text-navy">
+      <header className="sticky top-0 z-30 border-b hairline bg-surface-canvas/90 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-8">
-          <Link to="/" className="focus-ring flex items-center gap-2.5 rounded-lg px-1 py-1 text-base font-medium text-navy whitespace-nowrap">
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-navy text-white">
+          <Link to="/" className="focus-ring flex items-center gap-2.5 whitespace-nowrap rounded-lg px-1 py-1 text-base font-medium text-navy">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-navy via-navy to-teal text-white shadow-sm ring-1 ring-saffron/30">
               <Compass className="h-4 w-4" strokeWidth={1.75} />
             </span>
             <span>PlacementPath</span>
@@ -54,7 +60,7 @@ export function LandingPage() {
             {user ? (
               <Link
                 to={dashboardPathForRole(user.role)}
-                className="focus-ring inline-flex h-9 items-center whitespace-nowrap rounded-lg bg-teal px-4 text-sm font-medium text-white transition-colors hover:bg-teal-hover"
+                className="focus-ring inline-flex h-9 items-center whitespace-nowrap rounded-xl bg-teal px-4 text-sm font-medium text-white shadow-sm transition-colors hover:bg-teal-hover"
               >
                 Open workspace
               </Link>
@@ -68,7 +74,7 @@ export function LandingPage() {
                 </Link>
                 <Link
                   to="/register"
-                  className="focus-ring inline-flex h-9 items-center whitespace-nowrap rounded-lg bg-navy px-4 text-sm font-medium text-white transition-colors hover:bg-navy/90"
+                  className="focus-ring inline-flex h-9 items-center whitespace-nowrap rounded-xl bg-navy px-4 text-sm font-medium text-white shadow-sm transition-colors hover:bg-navy/90"
                 >
                   Register
                 </Link>
@@ -79,7 +85,7 @@ export function LandingPage() {
           <div className="flex items-center gap-2 sm:hidden">
             <Link
               to={user ? dashboardPathForRole(user.role) : '/login'}
-              className="focus-ring inline-flex h-9 items-center whitespace-nowrap rounded-lg bg-teal px-3 text-sm font-medium text-white"
+              className="focus-ring inline-flex h-9 items-center whitespace-nowrap rounded-xl bg-teal px-3 text-sm font-medium text-white"
             >
               {user ? 'Workspace' : 'Sign in'}
             </Link>
@@ -88,7 +94,7 @@ export function LandingPage() {
               onClick={() => setMobileMenuOpen((prev) => !prev)}
               aria-expanded={mobileMenuOpen}
               aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
-              className="focus-ring inline-flex h-9 w-9 items-center justify-center rounded-lg border hairline bg-surface-card text-navy"
+              className="focus-ring inline-flex h-9 w-9 items-center justify-center rounded-xl border hairline bg-surface-card text-navy"
             >
               {mobileMenuOpen ? <X className="h-4 w-4" strokeWidth={1.5} /> : <Menu className="h-4 w-4" strokeWidth={1.5} />}
             </button>
@@ -130,35 +136,37 @@ export function LandingPage() {
         <section className="mx-auto max-w-7xl px-4 py-14 sm:px-8 sm:py-20">
           <div className="grid items-center gap-12 lg:grid-cols-12">
             <div className="lg:col-span-6">
-              <p className="text-sm font-medium text-teal">
+              <span className="inline-flex items-center rounded-lg border border-saffron-border bg-saffron-soft px-3 py-1 text-xs font-medium text-saffron-deep">
                 Campus placement and skill-gap tracker
-              </p>
-              <h1 className="mt-3 text-4xl font-medium tracking-tight text-navy sm:text-5xl sm:leading-[1.08]">
-                Know which skills qualify you before you apply
-              </h1>
+              </span>
+              <BlurText
+                text="Know which skills qualify you before you apply"
+                className="mt-4 text-4xl font-medium tracking-tight text-navy sm:text-5xl sm:leading-[1.08]"
+              />
               <p className="mt-5 max-w-xl text-base leading-relaxed text-navy-secondary sm:text-lg">
                 PlacementPath pairs transparent campus hiring with live skill-match scoring, separate academic eligibility checks, and practice roadmaps backed by curated study tasks.
               </p>
 
               <div className="mt-8 flex flex-wrap items-center gap-3">
-                <Link
-                  to="/opportunities"
-                  className="focus-ring inline-flex h-11 items-center gap-2 rounded-lg bg-teal px-5 text-sm font-medium text-white transition-colors hover:bg-teal-hover"
+                <ShimmerButton
+                  type="button"
+                  onClick={() => navigate('/opportunities')}
+                  className="h-11 px-5"
                 >
                   Browse opportunities
                   <ArrowRight className="h-4 w-4" strokeWidth={1.5} />
-                </Link>
+                </ShimmerButton>
                 {user ? (
                   <Link
                     to={dashboardPathForRole(user.role)}
-                    className="focus-ring inline-flex h-11 items-center rounded-lg border hairline bg-surface-card px-5 text-sm font-medium text-navy transition-colors hover:bg-surface-muted"
+                    className="focus-ring inline-flex h-11 items-center rounded-xl border hairline bg-surface-card px-5 text-sm font-medium text-navy shadow-sm transition-colors hover:border-saffron/40 hover:bg-surface-muted"
                   >
                     Go to dashboard
                   </Link>
                 ) : (
                   <Link
                     to="/login"
-                    className="focus-ring inline-flex h-11 items-center rounded-lg border hairline bg-surface-card px-5 text-sm font-medium text-navy transition-colors hover:bg-surface-muted"
+                    className="focus-ring inline-flex h-11 items-center rounded-xl border hairline bg-surface-card px-5 text-sm font-medium text-navy shadow-sm transition-colors hover:border-saffron/40 hover:bg-surface-muted"
                   >
                     Sign in to track progress
                   </Link>
@@ -167,90 +175,93 @@ export function LandingPage() {
             </div>
 
             <div className="lg:col-span-6">
-              <div className="rounded-2xl border hairline bg-surface-card p-6 shadow-sm">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b hairline pb-4">
-                  <div>
-                    <span className="inline-block rounded bg-surface-muted px-2 py-0.5 text-xs font-medium text-navy-secondary">
-                      Illustrative example
-                    </span>
-                    <h2 className="mt-1.5 text-lg font-medium text-navy">
-                      Java Developer Internship
-                    </h2>
-                    <p className="text-xs text-navy-muted">
-                      Northstar Systems · Bengaluru · Requires Java, Spring Boot, MySQL, Git
-                    </p>
-                  </div>
-                  <span className="rounded-md border border-teal-border bg-teal-soft px-2.5 py-1 text-xs font-medium text-teal">
-                    Eligible · CGPA 8.45
-                  </span>
-                </div>
-
-                <div className="mt-5 grid items-center gap-6 sm:grid-cols-12">
-                  <div className="flex flex-col items-center sm:col-span-5">
-                    <AnimatedCircularProgressBar
-                      value={matchPercentage}
-                      matchedCount={matchedCount}
-                      requiredCount={DEMO_SKILLS.length}
-                    />
-                    <p className="mt-2 text-center text-xs text-navy-muted">
-                      Toggle skills below to preview live score updates
-                    </p>
-                  </div>
-
-                  <div className="space-y-3 sm:col-span-7">
+              <InViewFade>
+                <SpotlightCard className="relative p-6">
+                  <BorderBeam duration={10} />
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b hairline pb-4">
                     <div>
-                      <p className="text-xs font-medium text-navy-secondary">
-                        Simulated profile skills
+                      <span className="inline-block rounded-md border border-saffron-border bg-saffron-soft px-2 py-0.5 text-xs font-medium text-saffron-deep">
+                        Illustrative example
+                      </span>
+                      <h2 className="mt-1.5 text-lg font-medium text-navy">
+                        Java Developer Internship
+                      </h2>
+                      <p className="text-xs text-navy-muted">
+                        Northstar Systems · Bengaluru · Requires Java, Spring Boot, MySQL, Git
                       </p>
-                      <div className="mt-2 flex flex-wrap gap-1.5">
-                        {DEMO_SKILLS.map((skill) => {
-                          const active = selectedDemoSkills.includes(skill.id)
-                          return (
-                            <button
-                              key={skill.id}
-                              type="button"
-                              onClick={() => toggleDemoSkill(skill.id)}
-                              aria-pressed={active}
-                              className={`focus-ring inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors ${
-                                active
-                                  ? 'border-teal bg-teal-soft text-teal'
-                                  : 'hairline bg-surface-canvas text-navy-secondary hover:bg-surface-muted'
-                              }`}
-                            >
-                              {active ? (
-                                <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={1.75} />
-                              ) : (
-                                <Circle className="h-3.5 w-3.5" strokeWidth={1.5} />
-                              )}
-                              {skill.name}
-                            </button>
-                          )
-                        })}
+                    </div>
+                    <span className="rounded-lg border border-teal-border bg-teal-soft px-2.5 py-1 text-xs font-medium text-teal">
+                      Eligible · CGPA 8.45
+                    </span>
+                  </div>
+
+                  <div className="mt-5 grid items-center gap-6 sm:grid-cols-12">
+                    <div className="flex flex-col items-center sm:col-span-5">
+                      <AnimatedCircularProgressBar
+                        value={matchPercentage}
+                        matchedCount={matchedCount}
+                        requiredCount={DEMO_SKILLS.length}
+                      />
+                      <p className="mt-2 text-center text-xs text-navy-muted">
+                        Toggle skills below to preview live score updates
+                      </p>
+                    </div>
+
+                    <div className="space-y-3 sm:col-span-7">
+                      <div>
+                        <p className="text-xs font-medium text-navy-secondary">
+                          Simulated profile skills
+                        </p>
+                        <div className="mt-2 flex flex-wrap gap-1.5">
+                          {DEMO_SKILLS.map((skill) => {
+                            const active = selectedDemoSkills.includes(skill.id)
+                            return (
+                              <button
+                                key={skill.id}
+                                type="button"
+                                onClick={() => toggleDemoSkill(skill.id)}
+                                aria-pressed={active}
+                                className={`focus-ring inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors ${
+                                  active
+                                    ? 'border-teal bg-teal-soft text-teal'
+                                    : 'hairline bg-surface-canvas text-navy-secondary hover:border-saffron/40 hover:bg-surface-muted'
+                                }`}
+                              >
+                                {active ? (
+                                  <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={1.75} />
+                                ) : (
+                                  <Circle className="h-3.5 w-3.5" strokeWidth={1.5} />
+                                )}
+                                {skill.name}
+                              </button>
+                            )
+                          })}
+                        </div>
+                      </div>
+
+                      <div className="rounded-xl border hairline bg-surface-canvas p-3.5">
+                        <p className="text-xs font-medium text-navy">
+                          Missing-skill learning roadmap
+                        </p>
+                        {missingDemoSkills.length === 0 ? (
+                          <p className="mt-1.5 text-xs text-teal">
+                            All four required skills are present in this example profile.
+                          </p>
+                        ) : (
+                          <ul className="mt-2 space-y-2">
+                            {missingDemoSkills.map((item) => (
+                              <li key={item.id} className="text-xs text-navy-secondary">
+                                <span className="font-medium text-navy">{item.name}:</span>{' '}
+                                {item.task}
+                              </li>
+                            ))}
+                          </ul>
+                        )}
                       </div>
                     </div>
-
-                    <div className="rounded-xl border hairline bg-surface-canvas p-3.5">
-                      <p className="text-xs font-medium text-navy">
-                        Missing-skill learning roadmap
-                      </p>
-                      {missingDemoSkills.length === 0 ? (
-                        <p className="mt-1.5 text-xs text-teal">
-                          All four required skills are present in this example profile.
-                        </p>
-                      ) : (
-                        <ul className="mt-2 space-y-2">
-                          {missingDemoSkills.map((item) => (
-                            <li key={item.id} className="text-xs text-navy-secondary">
-                              <span className="font-medium text-navy">{item.name}:</span>{' '}
-                              {item.task}
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-                    </div>
                   </div>
-                </div>
-              </div>
+                </SpotlightCard>
+              </InViewFade>
             </div>
           </div>
         </section>
@@ -267,29 +278,41 @@ export function LandingPage() {
         </div>
 
         <div className="mt-8 grid gap-6 md:grid-cols-3">
-          <div className="rounded-2xl border hairline bg-surface-card p-6">
-            <Target className="h-5 w-5 text-teal" strokeWidth={1.5} />
-            <h3 className="mt-4 text-base font-medium text-navy">Students</h3>
-            <p className="mt-2 text-sm leading-relaxed text-navy-secondary">
-              Manage your department, graduation year, CGPA, and skills from a shared catalog. Compare skill match scores separately from eligibility criteria and track timestamped application updates.
-            </p>
-          </div>
+          <InViewFade delay={0.04}>
+            <SpotlightCard className="h-full p-6">
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-teal-border bg-teal-soft text-teal">
+                <Target className="h-5 w-5" strokeWidth={1.5} />
+              </span>
+              <h3 className="mt-4 text-base font-medium text-navy">Students</h3>
+              <p className="mt-2 text-sm leading-relaxed text-navy-secondary">
+                Upload your photo and resume, maintain catalog skills, inspect skill-match scores separately from eligibility criteria, and follow timestamped application timelines.
+              </p>
+            </SpotlightCard>
+          </InViewFade>
 
-          <div className="rounded-2xl border hairline bg-surface-card p-6">
-            <Users className="h-5 w-5 text-teal" strokeWidth={1.5} />
-            <h3 className="mt-4 text-base font-medium text-navy">Recruiters</h3>
-            <p className="mt-2 text-sm leading-relaxed text-navy-secondary">
-              Publish internships and full-time roles, configure optional academic eligibility rules, schedule campus drives, and shortlist or select candidates with audit history.
-            </p>
-          </div>
+          <InViewFade delay={0.08}>
+            <SpotlightCard className="h-full p-6">
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-saffron-border bg-saffron-soft text-saffron-deep">
+                <Users className="h-5 w-5" strokeWidth={1.5} />
+              </span>
+              <h3 className="mt-4 text-base font-medium text-navy">Recruiters</h3>
+              <p className="mt-2 text-sm leading-relaxed text-navy-secondary">
+                Publish internships and full-time roles, define academic eligibility rules, schedule campus drives, and shortlist or select candidates with audit history.
+              </p>
+            </SpotlightCard>
+          </InViewFade>
 
-          <div className="rounded-2xl border hairline bg-surface-card p-6">
-            <ShieldCheck className="h-5 w-5 text-teal" strokeWidth={1.5} />
-            <h3 className="mt-4 text-base font-medium text-navy">Placement officers</h3>
-            <p className="mt-2 text-sm leading-relaxed text-navy-secondary">
-              Monitor live openings, application pipeline totals, partner companies, upcoming drives, and the most common missing skills across published roles.
-            </p>
-          </div>
+          <InViewFade delay={0.12}>
+            <SpotlightCard className="h-full p-6">
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-teal-border bg-teal-soft text-teal">
+                <ShieldCheck className="h-5 w-5" strokeWidth={1.5} />
+              </span>
+              <h3 className="mt-4 text-base font-medium text-navy">Placement officers</h3>
+              <p className="mt-2 text-sm leading-relaxed text-navy-secondary">
+                Monitor live openings, application pipeline totals, partner companies, upcoming drives, and the most common missing skills across published roles.
+              </p>
+            </SpotlightCard>
+          </InViewFade>
         </div>
       </section>
     </div>

@@ -29,6 +29,31 @@ public class StudentProfile {
     @Column(length = 1000)
     private String bio;
 
+    @Column(name = "photo_filename", length = 255)
+    private String photoFilename;
+
+    @Column(name = "photo_content_type", length = 100)
+    private String photoContentType;
+
+    @Lob
+    @Basic(fetch = FetchType.LAZY)
+    @Column(name = "photo_data", columnDefinition = "LONGBLOB")
+    private byte[] photoData;
+
+    @Column(name = "resume_filename", length = 255)
+    private String resumeFilename;
+
+    @Column(name = "resume_content_type", length = 100)
+    private String resumeContentType;
+
+    @Lob
+    @Basic(fetch = FetchType.LAZY)
+    @Column(name = "resume_data", columnDefinition = "LONGBLOB")
+    private byte[] resumeData;
+
+    @Column(name = "resume_updated_at")
+    private Instant resumeUpdatedAt;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -58,6 +83,20 @@ public class StudentProfile {
     public void setCgpa(BigDecimal cgpa) { this.cgpa = cgpa; }
     public String getBio() { return bio; }
     public void setBio(String bio) { this.bio = bio; }
+    public String getPhotoFilename() { return photoFilename; }
+    public void setPhotoFilename(String photoFilename) { this.photoFilename = photoFilename; }
+    public String getPhotoContentType() { return photoContentType; }
+    public void setPhotoContentType(String photoContentType) { this.photoContentType = photoContentType; }
+    public byte[] getPhotoData() { return photoData; }
+    public void setPhotoData(byte[] photoData) { this.photoData = photoData; }
+    public String getResumeFilename() { return resumeFilename; }
+    public void setResumeFilename(String resumeFilename) { this.resumeFilename = resumeFilename; }
+    public String getResumeContentType() { return resumeContentType; }
+    public void setResumeContentType(String resumeContentType) { this.resumeContentType = resumeContentType; }
+    public byte[] getResumeData() { return resumeData; }
+    public void setResumeData(byte[] resumeData) { this.resumeData = resumeData; }
+    public Instant getResumeUpdatedAt() { return resumeUpdatedAt; }
+    public void setResumeUpdatedAt(Instant resumeUpdatedAt) { this.resumeUpdatedAt = resumeUpdatedAt; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }
 }

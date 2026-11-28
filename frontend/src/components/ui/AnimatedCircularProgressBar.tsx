@@ -1,8 +1,9 @@
+import { useId } from 'react'
 import { cn } from '@/lib/utils'
 
 /**
  * Adapted from Magic UI's AnimatedCircularProgressBar (MIT License, https://magicui.design).
- * Driven directly by the backend SkillMatchDto response.
+ * Features a cohesive teal-to-saffron gradient stroke driven by the backend SkillMatchDto response.
  */
 interface AnimatedCircularProgressBarProps {
   value: number | null
@@ -16,9 +17,10 @@ export function AnimatedCircularProgressBar({
   value,
   matchedCount,
   requiredCount,
-  size = 136,
+  size = 142,
   className,
 }: AnimatedCircularProgressBarProps) {
+  const gradId = useId()
   const circumference = 2 * Math.PI * 42
   const currentPercent = value === null ? 0 : Math.max(0, Math.min(100, Math.round(value)))
   const strokeDashoffset = circumference - (currentPercent * circumference) / 100
@@ -36,6 +38,12 @@ export function AnimatedCircularProgressBar({
         }
       >
         <svg className="h-full w-full -rotate-90" viewBox="0 0 100 100">
+          <defs>
+            <linearGradient id={gradId} x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor="#0F766E" />
+              <stop offset="100%" stopColor="#D97706" />
+            </linearGradient>
+          </defs>
           <circle
             cx="50"
             cy="50"
@@ -51,10 +59,11 @@ export function AnimatedCircularProgressBar({
               r="42"
               strokeWidth="8"
               fill="none"
+              stroke={`url(#${gradId})`}
               strokeDasharray={circumference}
               strokeDashoffset={strokeDashoffset}
               strokeLinecap="round"
-              className="stroke-teal transition-[stroke-dashoffset] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
+              className="transition-[stroke-dashoffset] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
             />
           )}
         </svg>

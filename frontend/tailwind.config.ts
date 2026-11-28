@@ -10,22 +10,41 @@ export default {
       },
       colors: {
         surface: {
-          canvas: '#FAF9F6',
+          canvas: '#FAF7F2',
           card: '#FFFFFF',
-          muted: '#F3F1EC',
-          subtle: '#EAE7DF',
+          muted: '#F4EFE6',
+          subtle: '#EAE2D6',
         },
         navy: {
           DEFAULT: '#0F1B2D',
-          secondary: '#425269',
+          secondary: '#415067',
           muted: '#66758B',
         },
         teal: {
           DEFAULT: '#0F766E',
-          hover: '#0D625B',
-          soft: '#E6F3F1',
-          border: '#B8DDD8',
+          hover: '#0D5E58',
+          soft: '#E6F4F1',
+          border: '#B5DDD6',
         },
+        saffron: {
+          DEFAULT: '#D97706',
+          deep: '#B45309',
+          soft: '#FEF3C7',
+          border: '#FDE68A',
+        },
+      },
+      keyframes: {
+        'border-beam': {
+          '100%': { 'offset-distance': '100%' },
+        },
+        shimmer: {
+          '0%': { transform: 'translateX(-120%)' },
+          '100%': { transform: 'translateX(220%)' },
+        },
+      },
+      animation: {
+        'border-beam': 'border-beam 8s infinite linear',
+        shimmer: 'shimmer 2.8s infinite ease-in-out',
       },
     },
   },

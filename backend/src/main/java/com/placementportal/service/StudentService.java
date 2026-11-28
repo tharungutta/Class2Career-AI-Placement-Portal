@@ -3,18 +3,32 @@ package com.placementportal.service;
 import com.placementportal.dto.*;
 import com.placementportal.entity.*;
 import com.placementportal.enums.PostingStatus;
+import com.placementportal.enums.Role;
 import com.placementportal.exception.BadRequestException;
+import com.placementportal.exception.ForbiddenException;
 import com.placementportal.exception.ResourceNotFoundException;
 import com.placementportal.repository.*;
+import com.placementportal.security.AuthenticatedUser;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.io.IOException;
 import java.time.Instant;
 import java.util.*;
 import java.util.stream.Collectors;
 
 @Service
 public class StudentService {
+
+    private static final long MAX_PHOTO_BYTES = 2 * 1024 * 1024;
+    private static final long MAX_RESUME_BYTES = 5 * 1024 * 1024;
+    private static final Set<String> ALLOWED_PHOTO_TYPES = Set.of("image/png", "image/jpeg", "image/webp");
+    private static final Set<String> ALLOWED_RESUME_TYPES = Set.of(
+        "application/pdf",
+        "application/msword",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    );
 
     private final UserRepository userRepository;
     private final StudentProfileRepository studentProfileRepository;
@@ -62,6 +76,9 @@ public class StudentService {
             .map(ss -> SkillService.toDto(ss.getSkill()))
             .toList();
 
+        boolean hasPhoto = profile.getPhotoData() != null && profile.getPhotoData().length > 0;
+        boolean hasResume = profile.getResumeData() != null && profile.getResumeData().length > 0;
+
         return new StudentProfileDto(
             user.getId(),
             user.getFullName(),
@@ -70,9 +87,161 @@ public class StudentService {
             profile.getGraduationYear(),
             profile.getCgpa(),
             profile.getBio(),
+            hasPhoto,
+            hasPhoto ? "/api/students/" + user.getId() + "/photo?v=" + profile.getUpdatedAt().toEpochMilli() : null,
+            hasResume,
+            profile.getResumeFilename(),
+            hasResume ? "/api/students/" + user.getId() + "/resume" : null,
+            profile.getResumeUpdatedAt(),
             skills
         );
     }
+
+    @Transactional
+    public StudentProfileDto uploadPhoto(Long userId, MultipartFile file) {
+        if (file == null || file.isEmpty()) {
+            throw new BadRequestException("Select a PNG, JPG, or WEBP photo to upload");
+        }
+        if (file.getSize() > MAX_PHOTO_BYTES) {
+            throw new BadRequestException("Profile photo must be 2 MB or smaller");
+        }
+        String contentType = file.getContentType();
+        if (contentType == null || !ALLOWED_PHOTO_TYPES.contains(contentType.toLowerCase())) {
+            throw new BadRequestException("Profile photo must be a PNG, JPEG, or WEBP image");
+        }
+
+        StudentProfile profile = studentProfileRepository.findByUserId(userId)
+            .orElseThrow(() -> new ResourceNotFoundException("Student profile not found"));
+
+        try {
+            profile.setPhotoData(file.getBytes());
+        } catch (IOException ex) {
+            throw new BadRequestException("Could not read uploaded photo");
+        }
+        profile.setPhotoContentType(contentType.toLowerCase());
+        profile.setPhotoFilename(sanitizeFilename(file.getOriginalFilename(), "profile-photo"));
+        studentProfileRepository.saveAndFlush(profile);
+        return getProfile(userId);
+    }
+
+    @Transactional
+    public StudentProfileDto deletePhoto(Long userId) {
+        StudentProfile profile = studentProfileRepository.findByUserId(userId)
+            .orElseThrow(() -> new ResourceNotFoundException("Student profile not found"));
+        profile.setPhotoData(null);
+        profile.setPhotoContentType(null);
+        profile.setPhotoFilename(null);
+        studentProfileRepository.saveAndFlush(profile);
+        return getProfile(userId);
+    }
+
+    @Transactional
+    public StudentProfileDto uploadResume(Long userId, MultipartFile file) {
+        if (file == null || file.isEmpty()) {
+            throw new BadRequestException("Select a PDF or Word resume file to upload");
+        }
+        if (file.getSize() > MAX_RESUME_BYTES) {
+            throw new BadRequestException("Resume file must be 5 MB or smaller");
+        }
+        String filename = sanitizeFilename(file.getOriginalFilename(), "resume.pdf");
+        String contentType = file.getContentType() != null ? file.getContentType().toLowerCase() : "";
+        boolean extOk = filename.toLowerCase().endsWith(".pdf")
+            || filename.toLowerCase().endsWith(".doc")
+            || filename.toLowerCase().endsWith(".docx");
+        if (!ALLOWED_RESUME_TYPES.contains(contentType) && !extOk) {
+            throw new BadRequestException("Resume must be a PDF, DOC, or DOCX file");
+        }
+
+        StudentProfile profile = studentProfileRepository.findByUserId(userId)
+            .orElseThrow(() -> new ResourceNotFoundException("Student profile not found"));
+
+        try {
+            profile.setResumeData(file.getBytes());
+        } catch (IOException ex) {
+            throw new BadRequestException("Could not read uploaded resume");
+        }
+        profile.setResumeContentType(
+            ALLOWED_RESUME_TYPES.contains(contentType) ? contentType : "application/pdf"
+        );
+        profile.setResumeFilename(filename);
+        profile.setResumeUpdatedAt(Instant.now());
+        studentProfileRepository.saveAndFlush(profile);
+        return getProfile(userId);
+    }
+
+    @Transactional
+    public StudentProfileDto deleteResume(Long userId) {
+        StudentProfile profile = studentProfileRepository.findByUserId(userId)
+            .orElseThrow(() -> new ResourceNotFoundException("Student profile not found"));
+        profile.setResumeData(null);
+        profile.setResumeContentType(null);
+        profile.setResumeFilename(null);
+        profile.setResumeUpdatedAt(null);
+        studentProfileRepository.saveAndFlush(profile);
+        return getProfile(userId);
+    }
+
+    @Transactional(readOnly = true)
+    public MediaPayload loadAuthorizedPhoto(Long studentUserId, AuthenticatedUser viewer) {
+        authorizeMediaViewer(studentUserId, viewer);
+        StudentProfile profile = studentProfileRepository.findByUserId(studentUserId)
+            .orElseThrow(() -> new ResourceNotFoundException("Student profile not found"));
+        if (profile.getPhotoData() == null || profile.getPhotoData().length == 0) {
+            throw new ResourceNotFoundException("Profile photo not found");
+        }
+        return new MediaPayload(
+            profile.getPhotoData(),
+            profile.getPhotoContentType() != null ? profile.getPhotoContentType() : "image/png",
+            profile.getPhotoFilename() != null ? profile.getPhotoFilename() : "photo"
+        );
+    }
+
+    @Transactional(readOnly = true)
+    public MediaPayload loadAuthorizedResume(Long studentUserId, AuthenticatedUser viewer) {
+        authorizeMediaViewer(studentUserId, viewer);
+        StudentProfile profile = studentProfileRepository.findByUserId(studentUserId)
+            .orElseThrow(() -> new ResourceNotFoundException("Student profile not found"));
+        if (profile.getResumeData() == null || profile.getResumeData().length == 0) {
+            throw new ResourceNotFoundException("Resume not found");
+        }
+        return new MediaPayload(
+            profile.getResumeData(),
+            profile.getResumeContentType() != null ? profile.getResumeContentType() : "application/pdf",
+            profile.getResumeFilename() != null ? profile.getResumeFilename() : "resume.pdf"
+        );
+    }
+
+    private void authorizeMediaViewer(Long studentUserId, AuthenticatedUser viewer) {
+        if (viewer == null) {
+            throw new ForbiddenException("Authentication required");
+        }
+        if (viewer.getRole() == Role.ADMIN) {
+            return;
+        }
+        if (viewer.getRole() == Role.STUDENT) {
+            if (!viewer.getId().equals(studentUserId)) {
+                throw new ForbiddenException("You can only view your own profile files");
+            }
+            return;
+        }
+        if (viewer.getRole() == Role.RECRUITER) {
+            if (!applicationRepository.existsByStudentIdAndPostingRecruiterId(studentUserId, viewer.getId())) {
+                throw new ForbiddenException("You can only view files for students who applied to your postings");
+            }
+            return;
+        }
+        throw new ForbiddenException("Access denied");
+    }
+
+    private static String sanitizeFilename(String original, String fallback) {
+        if (original == null || original.isBlank()) {
+            return fallback;
+        }
+        String clean = original.replaceAll("[^A-Za-z0-9._-]", "_");
+        return clean.length() > 180 ? clean.substring(clean.length() - 180) : clean;
+    }
+
+    public record MediaPayload(byte[] data, String contentType, String filename) {}
 
     @Transactional
     public StudentProfileDto updateProfile(Long userId, UpdateStudentProfileRequest request) {

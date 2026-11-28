@@ -76,6 +76,7 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/auth/register", "/api/auth/logout").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/postings", "/api/postings/*").permitAll()
                 .requestMatchers("/api/auth/me").authenticated()
+                .requestMatchers(HttpMethod.GET, "/api/students/*/photo", "/api/students/*/resume").authenticated()
                 .requestMatchers("/api/students/**", "/api/applications/**").hasRole("STUDENT")
                 .requestMatchers(HttpMethod.POST, "/api/postings/*/apply").hasRole("STUDENT")
                 .requestMatchers("/api/recruiter/**").hasRole("RECRUITER")

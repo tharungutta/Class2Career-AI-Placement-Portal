@@ -4,8 +4,10 @@ import com.placementportal.dto.*;
 import com.placementportal.security.AuthenticatedUser;
 import com.placementportal.service.StudentService;
 import jakarta.validation.Valid;
+import org.springframework.http.MediaType;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 
@@ -51,5 +53,31 @@ public class StudentController {
         @Valid @RequestBody UpdateRoadmapProgressRequest request
     ) {
         return studentService.updateRoadmapProgress(principal.getId(), request);
+    }
+
+    @PostMapping(value = "/photo", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public StudentProfileDto uploadPhoto(
+        @AuthenticationPrincipal AuthenticatedUser principal,
+        @RequestParam("file") MultipartFile file
+    ) {
+        return studentService.uploadPhoto(principal.getId(), file);
+    }
+
+    @DeleteMapping("/photo")
+    public StudentProfileDto deletePhoto(@AuthenticationPrincipal AuthenticatedUser principal) {
+        return studentService.deletePhoto(principal.getId());
+    }
+
+    @PostMapping(value = "/resume", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public StudentProfileDto uploadResume(
+        @AuthenticationPrincipal AuthenticatedUser principal,
+        @RequestParam("file") MultipartFile file
+    ) {
+        return studentService.uploadResume(principal.getId(), file);
+    }
+
+    @DeleteMapping("/resume")
+    public StudentProfileDto deleteResume(@AuthenticationPrincipal AuthenticatedUser principal) {
+        return studentService.deleteResume(principal.getId());
     }
 }
