@@ -37,6 +37,7 @@ export function AppShell({
   const { user, logout } = useAuth()
   const navigate = useNavigate()
   const [mobileOpen, setMobileOpen] = useState(false)
+  const [loggingOut, setLoggingOut] = useState(false)
 
   const navItems: NavItem[] = (() => {
     if (!user) {
@@ -73,8 +74,14 @@ export function AppShell({
   })()
 
   const handleLogout = async () => {
-    await logout()
-    navigate('/login')
+    if (loggingOut) return
+    setLoggingOut(true)
+    try {
+      await logout()
+      navigate('/login')
+    } finally {
+      setLoggingOut(false)
+    }
   }
 
   const sidebarContent = (
@@ -133,11 +140,12 @@ export function AppShell({
           </div>
           <button
             type="button"
+            disabled={loggingOut}
             onClick={handleLogout}
-            className="focus-ring mt-3 flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-sm text-navy-secondary transition-colors hover:bg-surface-subtle/70 hover:text-navy"
+            className="focus-ring mt-3 flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-sm text-navy-secondary transition-colors hover:bg-surface-subtle/70 hover:text-navy disabled:opacity-50"
           >
             <LogOut className="h-4 w-4" strokeWidth={1.5} />
-            <span>Sign out</span>
+            <span>{loggingOut ? 'Signing out...' : 'Sign out'}</span>
           </button>
         </div>
       ) : (

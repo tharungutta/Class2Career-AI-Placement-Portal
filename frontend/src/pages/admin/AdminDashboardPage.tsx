@@ -54,7 +54,8 @@ export function AdminDashboardPage() {
                 {data.publishedOpenings}
               </p>
               <p className="mt-1 font-mono text-xs text-navy-secondary tabular-nums">
-                {data.jobCount} jobs · {data.internshipCount} internships
+                {data.jobCount} {data.jobCount === 1 ? 'job' : 'jobs'} · {data.internshipCount}{' '}
+                {data.internshipCount === 1 ? 'internship' : 'internships'}
               </p>
             </div>
             <div className="rounded-2xl border hairline bg-surface-card p-5">
@@ -129,6 +130,7 @@ export function AdminDashboardPage() {
                         tickLine={false}
                       />
                       <Tooltip
+                        cursor={{ fill: 'rgba(15, 27, 45, 0.04)' }}
                         contentStyle={{
                           backgroundColor: '#FFFFFF',
                           borderColor: 'rgba(15, 27, 45, 0.12)',
