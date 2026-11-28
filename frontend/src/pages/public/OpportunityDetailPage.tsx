@@ -16,12 +16,13 @@ import { useAuth } from '@/context/AuthContext'
 import { AppShell } from '@/components/layout/AppShell'
 import { AnimatedCircularProgressBar } from '@/components/ui/AnimatedCircularProgressBar'
 import { AnimatedRoadmapList } from '@/components/ui/AnimatedRoadmapList'
+import { ApplicationStatusTracker } from '@/components/ui/ApplicationStatusTracker'
+import { ApplicationSuccessOverlay } from '@/components/ui/ApplicationSuccessOverlay'
 import { BorderBeam } from '@/components/ui/BorderBeam'
 import { ShimmerButton } from '@/components/ui/ShimmerButton'
 import { SpotlightCard } from '@/components/ui/SpotlightCard'
-import { ApplicationStatusBadge, PostingStatusBadge, PostingTypeLabel } from '@/components/ui/StatusBadge'
+import { PostingStatusBadge, PostingTypeLabel } from '@/components/ui/StatusBadge'
 import { ErrorBanner, LoadingState, SuccessBanner } from '@/components/ui/States'
-import { formatDateTime } from '@/lib/utils'
 import type { PostingDetailDto, StudentProfileDto } from '@/types/api'
 
 export function OpportunityDetailPage() {
@@ -36,6 +37,7 @@ export function OpportunityDetailPage() {
   const [actionError, setActionError] = useState<string | null>(null)
   const [coverNote, setCoverNote] = useState('')
   const [applying, setApplying] = useState(false)
+  const [showAppliedAnimation, setShowAppliedAnimation] = useState(false)
   const [updatingResourceId, setUpdatingResourceId] = useState<number | null>(null)
 
   const loadDetail = useCallback(async () => {
@@ -93,6 +95,7 @@ export function OpportunityDetailPage() {
       const app = await postingApi.apply(detail.id, coverNote)
       setDetail((prev) => (prev ? { ...prev, alreadyApplied: true, myApplication: app } : prev))
       setActionMessage('Application submitted and recorded in your timeline.')
+      setShowAppliedAnimation(true)
       setCoverNote('')
     } catch (err) {
       setActionError(err instanceof ApiError ? err.message : 'Could not submit application')
@@ -326,28 +329,8 @@ export function OpportunityDetailPage() {
                 {user?.role === 'STUDENT' && (
                   <div className="mt-6 border-t hairline pt-5">
                     {detail.alreadyApplied && detail.myApplication ? (
-                      <div className="rounded-xl border hairline bg-surface-canvas p-4">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <p className="text-sm font-medium text-navy">Your application</p>
-                          <ApplicationStatusBadge status={detail.myApplication.status} />
-                        </div>
-                        <p className="mt-1 text-xs text-navy-muted">
-                          Applied {formatDateTime(detail.myApplication.appliedAt)} · Updated{' '}
-                          {formatDateTime(detail.myApplication.updatedAt)}
-                        </p>
-                        <div className="mt-3 space-y-1.5 border-t hairline pt-3">
-                          {detail.myApplication.history.map((item) => (
-                            <div key={item.id} className="flex items-center justify-between text-xs">
-                              <span className="text-navy-secondary">
-                                {item.fromStatus ? `${item.fromStatus} -> ${item.toStatus}` : item.toStatus}
-                                {item.note ? ` · ${item.note}` : ''}
-                              </span>
-                              <span className="font-mono text-navy-muted tabular-nums">
-                                {formatDateTime(item.changedAt)}
-                              </span>
-                            </div>
-                          ))}
-                        </div>
+                      <div className="rounded-3xl border hairline bg-surface-canvas p-5">
+                        <ApplicationStatusTracker application={detail.myApplication} showHeader={false} />
                       </div>
                     ) : detail.status === 'PUBLISHED' ? (
                       <div className="space-y-4">
@@ -442,6 +425,13 @@ export function OpportunityDetailPage() {
               )}
             </div>
           </div>
+
+          <ApplicationSuccessOverlay
+            open={showAppliedAnimation}
+            postingTitle={detail.title}
+            companyName={detail.companyName}
+            onClose={() => setShowAppliedAnimation(false)}
+          />
         </div>
       )}
     </AppShell>

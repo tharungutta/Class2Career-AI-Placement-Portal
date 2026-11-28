@@ -1,10 +1,11 @@
 import React, { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { ArrowLeft, Compass, Eye, EyeOff } from 'lucide-react'
+import { ArrowLeft, Eye, EyeOff } from 'lucide-react'
 import { useAuth, dashboardPathForRole } from '@/context/AuthContext'
 import { ApiError } from '@/api/client'
 import { AnimatedTabs } from '@/components/ui/AnimatedTabs'
 import { BlurText } from '@/components/ui/BlurText'
+import { BrandLogo } from '@/components/ui/BrandLogo'
 import { ShimmerButton } from '@/components/ui/ShimmerButton'
 import { SpotlightCard } from '@/components/ui/SpotlightCard'
 import { SubtleHeroGrid } from '@/components/ui/SubtleHeroGrid'
@@ -63,11 +64,8 @@ export function RegisterPage() {
       <div className="flex min-h-screen flex-col justify-center px-4 py-12">
         <div className="mx-auto w-full max-w-lg">
           <div className="flex items-center justify-between gap-3">
-            <Link to="/" className="focus-ring inline-flex items-center gap-2.5 rounded-full text-base font-medium text-navy">
-              <span className="flex h-9 w-9 items-center justify-center rounded-2xl bg-gradient-to-br from-navy via-navy to-teal text-white shadow-sm ring-1 ring-saffron/30">
-                <Compass className="h-4 w-4" strokeWidth={1.75} />
-              </span>
-              <span>PlacementPath</span>
+            <Link to="/" className="focus-ring inline-flex items-center rounded-full px-1 py-1">
+              <BrandLogo size="md" />
             </Link>
 
             <Link

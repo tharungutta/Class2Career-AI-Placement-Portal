@@ -4,7 +4,6 @@ import {
   Briefcase,
   Building2,
   CalendarDays,
-  Compass,
   FileCheck2,
   FileSearch,
   LayoutDashboard,
@@ -18,6 +17,7 @@ import {
 import { useAuth } from '@/context/AuthContext'
 import { studentApi } from '@/api/endpoints'
 import { BlurText } from '@/components/ui/BlurText'
+import { BrandLogo } from '@/components/ui/BrandLogo'
 import { ProfileAvatar } from '@/components/ui/ProfileAvatar'
 import { cn } from '@/lib/utils'
 
@@ -121,13 +121,10 @@ export function AppShell({
       <div>
         <Link
           to="/"
-          className="focus-ring flex items-center gap-2.5 rounded-xl px-2 py-2 text-base font-medium text-navy"
+          className="focus-ring inline-flex items-center rounded-2xl px-2 py-2"
           onClick={() => setMobileOpen(false)}
         >
-          <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-navy via-navy to-teal text-white shadow-sm ring-1 ring-saffron/30">
-            <Compass className="h-4 w-4" strokeWidth={1.75} />
-          </span>
-          <span>PlacementPath</span>
+          <BrandLogo size="md" />
         </Link>
 
         <nav aria-label="Workspace navigation" className="mt-6 space-y-1">
@@ -223,11 +220,8 @@ export function AppShell({
       </aside>
 
       <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b hairline bg-surface-canvas/95 px-4 backdrop-blur-sm lg:hidden">
-        <Link to="/" className="focus-ring flex items-center gap-2 text-base font-medium text-navy">
-          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-navy to-teal text-white ring-1 ring-saffron/30">
-            <Compass className="h-4 w-4" strokeWidth={1.75} />
-          </span>
-          <span>PlacementPath</span>
+        <Link to="/" className="focus-ring inline-flex items-center rounded-xl px-1 py-1">
+          <BrandLogo size="sm" />
         </Link>
         <button
           type="button"

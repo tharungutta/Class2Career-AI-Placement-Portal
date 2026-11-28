@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { ArrowRight, CheckCircle2, Circle, Compass, Menu, ShieldCheck, Target, Users, X } from 'lucide-react'
+import { ArrowRight, CheckCircle2, Circle, Menu, ShieldCheck, Target, Users, X } from 'lucide-react'
 import { SubtleHeroGrid } from '@/components/ui/SubtleHeroGrid'
 import { AnimatedCircularProgressBar } from '@/components/ui/AnimatedCircularProgressBar'
 import { BlurText } from '@/components/ui/BlurText'
+import { BrandLogo } from '@/components/ui/BrandLogo'
 import { BorderBeam } from '@/components/ui/BorderBeam'
 import { InViewFade } from '@/components/ui/InViewFade'
 import { ShimmerButton } from '@/components/ui/ShimmerButton'
@@ -37,11 +38,8 @@ export function LandingPage() {
     <div className="min-h-screen text-navy">
       <header className="sticky top-0 z-30 border-b hairline bg-surface-canvas/90 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-8">
-          <Link to="/" className="focus-ring flex items-center gap-2.5 whitespace-nowrap rounded-lg px-1 py-1 text-base font-medium text-navy">
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-navy via-navy to-teal text-white shadow-sm ring-1 ring-saffron/30">
-              <Compass className="h-4 w-4" strokeWidth={1.75} />
-            </span>
-            <span>PlacementPath</span>
+          <Link to="/" className="focus-ring inline-flex items-center rounded-xl px-1 py-1">
+            <BrandLogo size="md" />
           </Link>
 
           <nav aria-label="Primary" className="hidden items-center gap-5 sm:flex">
