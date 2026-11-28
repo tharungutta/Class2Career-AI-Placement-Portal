@@ -50,7 +50,8 @@ export function RecruiterApplicantsPage() {
       setApplicants((prev) =>
         prev.map((a) => (a.applicationId === updated.applicationId ? updated : a))
       )
-      setMessage(`Updated ${updated.studentName} to ${updated.status}.`)
+      const label = updated.status.charAt(0) + updated.status.slice(1).toLowerCase()
+      setMessage(`Updated ${updated.studentName} to ${label}`)
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Unable to update application status')
     } finally {

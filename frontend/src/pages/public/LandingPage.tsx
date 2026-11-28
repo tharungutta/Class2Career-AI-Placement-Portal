@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowRight, CheckCircle2, Circle, Compass, ShieldCheck, Target, Users } from 'lucide-react'
+import { ArrowRight, CheckCircle2, Circle, Compass, Menu, ShieldCheck, Target, Users, X } from 'lucide-react'
 import { SubtleHeroGrid } from '@/components/ui/SubtleHeroGrid'
 import { AnimatedCircularProgressBar } from '@/components/ui/AnimatedCircularProgressBar'
 import { useAuth, dashboardPathForRole } from '@/context/AuthContext'
@@ -15,6 +15,7 @@ const DEMO_SKILLS = [
 export function LandingPage() {
   const { user } = useAuth()
   const [selectedDemoSkills, setSelectedDemoSkills] = useState<string[]>(['java', 'mysql'])
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
 
   const toggleDemoSkill = (id: string) => {
     setSelectedDemoSkills((prev) =>
@@ -30,30 +31,30 @@ export function LandingPage() {
     <div className="min-h-screen bg-surface-canvas text-navy">
       <header className="border-b hairline bg-surface-canvas/95">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-8">
-          <Link to="/" className="focus-ring flex items-center gap-2.5 rounded-lg px-1 py-1 text-base font-medium text-navy">
-            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-navy text-white">
+          <Link to="/" className="focus-ring flex items-center gap-2.5 rounded-lg px-1 py-1 text-base font-medium text-navy whitespace-nowrap">
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-navy text-white">
               <Compass className="h-4 w-4" strokeWidth={1.75} />
             </span>
             <span>PlacementPath</span>
           </Link>
 
-          <nav aria-label="Primary" className="flex items-center gap-2 sm:gap-5">
+          <nav aria-label="Primary" className="hidden items-center gap-5 sm:flex">
             <Link
               to="/opportunities"
-              className="focus-ring rounded-lg px-2.5 py-1.5 text-sm text-navy-secondary transition-colors hover:text-navy"
+              className="focus-ring whitespace-nowrap rounded-lg px-2.5 py-1.5 text-sm text-navy-secondary transition-colors hover:text-navy"
             >
               Opportunities
             </Link>
             <Link
               to="/companies"
-              className="focus-ring hidden rounded-lg px-2.5 py-1.5 text-sm text-navy-secondary transition-colors hover:text-navy sm:inline-block"
+              className="focus-ring whitespace-nowrap rounded-lg px-2.5 py-1.5 text-sm text-navy-secondary transition-colors hover:text-navy"
             >
               Companies
             </Link>
             {user ? (
               <Link
                 to={dashboardPathForRole(user.role)}
-                className="focus-ring inline-flex h-9 items-center rounded-lg bg-teal px-4 text-sm font-medium text-white transition-colors hover:bg-teal-hover"
+                className="focus-ring inline-flex h-9 items-center whitespace-nowrap rounded-lg bg-teal px-4 text-sm font-medium text-white transition-colors hover:bg-teal-hover"
               >
                 Open workspace
               </Link>
@@ -61,20 +62,68 @@ export function LandingPage() {
               <>
                 <Link
                   to="/login"
-                  className="focus-ring rounded-lg px-2.5 py-1.5 text-sm font-medium text-navy transition-colors hover:text-teal"
+                  className="focus-ring whitespace-nowrap rounded-lg px-2.5 py-1.5 text-sm font-medium text-navy transition-colors hover:text-teal"
                 >
                   Sign in
                 </Link>
                 <Link
                   to="/register"
-                  className="focus-ring inline-flex h-9 items-center rounded-lg bg-navy px-4 text-sm font-medium text-white transition-colors hover:bg-navy/90"
+                  className="focus-ring inline-flex h-9 items-center whitespace-nowrap rounded-lg bg-navy px-4 text-sm font-medium text-white transition-colors hover:bg-navy/90"
                 >
                   Register
                 </Link>
               </>
             )}
           </nav>
+
+          <div className="flex items-center gap-2 sm:hidden">
+            <Link
+              to={user ? dashboardPathForRole(user.role) : '/login'}
+              className="focus-ring inline-flex h-9 items-center whitespace-nowrap rounded-lg bg-teal px-3 text-sm font-medium text-white"
+            >
+              {user ? 'Workspace' : 'Sign in'}
+            </Link>
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen((prev) => !prev)}
+              aria-expanded={mobileMenuOpen}
+              aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+              className="focus-ring inline-flex h-9 w-9 items-center justify-center rounded-lg border hairline bg-surface-card text-navy"
+            >
+              {mobileMenuOpen ? <X className="h-4 w-4" strokeWidth={1.5} /> : <Menu className="h-4 w-4" strokeWidth={1.5} />}
+            </button>
+          </div>
         </div>
+
+        {mobileMenuOpen && (
+          <div className="border-t hairline bg-surface-card px-4 py-3 sm:hidden">
+            <div className="flex flex-col gap-1">
+              <Link
+                to="/opportunities"
+                onClick={() => setMobileMenuOpen(false)}
+                className="focus-ring rounded-lg px-3 py-2 text-sm text-navy hover:bg-surface-muted"
+              >
+                Opportunities
+              </Link>
+              <Link
+                to="/companies"
+                onClick={() => setMobileMenuOpen(false)}
+                className="focus-ring rounded-lg px-3 py-2 text-sm text-navy hover:bg-surface-muted"
+              >
+                Companies
+              </Link>
+              {!user && (
+                <Link
+                  to="/register"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="focus-ring rounded-lg px-3 py-2 text-sm font-medium text-teal hover:bg-surface-muted"
+                >
+                  Register account
+                </Link>
+              )}
+            </div>
+          </div>
+        )}
       </header>
 
       <SubtleHeroGrid>
