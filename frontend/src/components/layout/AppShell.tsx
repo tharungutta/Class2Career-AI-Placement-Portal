@@ -6,6 +6,7 @@ import {
   CalendarDays,
   Compass,
   FileCheck2,
+  FileSearch,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -80,6 +81,7 @@ export function AppShell({
       return [
         { to: '/student/dashboard', label: 'Dashboard', icon: LayoutDashboard },
         { to: '/opportunities', label: 'Opportunities', icon: Briefcase },
+        { to: '/student/ats-checker', label: 'ATS checker', icon: FileSearch },
         { to: '/student/applications', label: 'Applications', icon: FileCheck2 },
         { to: '/companies', label: 'Companies', icon: Building2 },
         { to: '/drives', label: 'Drive calendar', icon: CalendarDays },

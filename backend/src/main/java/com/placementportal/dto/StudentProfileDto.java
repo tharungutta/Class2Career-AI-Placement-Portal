@@ -18,5 +18,9 @@ public record StudentProfileDto(
     String resumeFilename,
     String resumeUrl,
     Instant resumeUpdatedAt,
+    BigDecimal atsScore,
+    String atsGrade,
+    Instant atsAnalyzedAt,
+    boolean atsEligibleToApply,
     List<SkillDto> skills
 ) {}

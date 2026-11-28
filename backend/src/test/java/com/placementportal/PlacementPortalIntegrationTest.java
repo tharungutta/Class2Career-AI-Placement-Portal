@@ -6,6 +6,11 @@ import com.placementportal.entity.User;
 import com.placementportal.enums.Role;
 import com.placementportal.repository.UserRepository;
 import jakarta.servlet.http.Cookie;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.PDPageContentStream;
+import org.apache.pdfbox.pdmodel.font.PDType1Font;
+import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -16,6 +21,9 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -190,6 +198,78 @@ class PlacementPortalIntegrationTest {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.skillMatch.matchPercentage").value(75));
 
+        // Applying without a resume or ATS score > 80% is rejected with 403
+        mockMvc.perform(post("/api/postings/" + postingId + "/apply")
+                .cookie(student.authCookie(), student.xsrfCookie())
+                .header("X-XSRF-TOKEN", student.xsrfToken())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"coverNote\":\"Trying before uploading resume\"}"))
+            .andExpect(status().isForbidden());
+
+        // Weak resume (< 80% ATS) also blocks applying with 403
+        byte[] weakPdf = buildPdfBytes("Aarav Mehta", "Looking for job.");
+        MockMultipartFile weakResume = new MockMultipartFile("file", "weak.pdf", "application/pdf", weakPdf);
+        mockMvc.perform(multipart("/api/students/me/ats-check/upload")
+                .file(weakResume)
+                .cookie(student.authCookie(), student.xsrfCookie())
+                .header("X-XSRF-TOKEN", student.xsrfToken()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.eligibleToApply").value(false))
+            .andExpect(jsonPath("$.deficits").isNotEmpty());
+
+        mockMvc.perform(post("/api/postings/" + postingId + "/apply")
+                .cookie(student.authCookie(), student.xsrfCookie())
+                .header("X-XSRF-TOKEN", student.xsrfToken())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"coverNote\":\"Trying with low ATS score\"}"))
+            .andExpect(status().isForbidden());
+
+        // Upload photo and strong engineering resume (> 80% ATS) -> unlocks apply
+        MockMultipartFile photoFile = new MockMultipartFile(
+            "file", "avatar.png", "image/png", new byte[]{(byte) 137, 80, 78, 71, 13, 10, 26, 10}
+        );
+        byte[] strongPdf = buildPdfBytes(
+            "Aarav Mehta - Software Engineer",
+            "Email: aarav@test.edu | Phone: +91 98765 43210 | github.com/aarav | linkedin.com/in/aarav",
+            "SUMMARY",
+            "Final-year Computer Science student specializing in Java, Spring Boot, MySQL, React, and Docker.",
+            "EDUCATION",
+            "B.Tech Computer Science, 2026 | CGPA: 8.60 / 10.0",
+            "TECHNICAL SKILLS",
+            "Java, Spring Boot, MySQL, SQL, Hibernate & JPA, REST APIs, Git, Docker, React, TypeScript, JUnit 5, CI/CD",
+            "EXPERIENCE",
+            "Software Engineering Intern, CloudCraft Labs (May 2025 - Jul 2025)",
+            "- Engineered REST APIs with Spring Boot and MySQL, reducing p95 response latency by 42% for 1200+ daily users.",
+            "- Automated JUnit 5 integration tests and Docker Compose builds across CI/CD pipelines.",
+            "PROJECTS",
+            "PlacementPath Smart Portal | Java, Spring Boot, MySQL, React, Tailwind CSS",
+            "- Architected role-based workflows handling 500+ student profiles and optimized SQL queries 3x faster.",
+            "- Implemented JWT authentication and automated skill-gap roadmaps achieving 98% test pass reliability.",
+            "CERTIFICATIONS & ACHIEVEMENTS",
+            "- Oracle Certified Associate Java Programmer & AWS Cloud Practitioner (Coursera / Udemy)",
+            "- Finalist at Smart India Hackathon 2025 among 250+ university teams; delivered top 5% coding rank."
+        );
+        MockMultipartFile strongResumeFile = new MockMultipartFile("file", "tharun-resume.pdf", "application/pdf", strongPdf);
+
+        MvcResult photoRes = mockMvc.perform(multipart("/api/students/me/photo")
+                .file(photoFile)
+                .cookie(student.authCookie(), student.xsrfCookie())
+                .header("X-XSRF-TOKEN", student.xsrfToken()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.hasPhoto").value(true))
+            .andReturn();
+
+        long studentUserId = objectMapper.readTree(photoRes.getResponse().getContentAsString()).get("userId").asLong();
+
+        mockMvc.perform(multipart("/api/students/me/resume")
+                .file(strongResumeFile)
+                .cookie(student.authCookie(), student.xsrfCookie())
+                .header("X-XSRF-TOKEN", student.xsrfToken()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.hasResume").value(true))
+            .andExpect(jsonPath("$.resumeFilename").value("tharun-resume.pdf"))
+            .andExpect(jsonPath("$.atsEligibleToApply").value(true));
+
         // Apply once -> 201, duplicate -> 409
         MvcResult applyRes = mockMvc.perform(post("/api/postings/" + postingId + "/apply")
                 .cookie(student.authCookie(), student.xsrfCookie())
@@ -252,32 +332,7 @@ class PlacementPortalIntegrationTest {
 
         assertThat(adminRes.getResponse().getContentAsString()).contains("Git");
 
-        // Student uploads photo & resume -> persisted, accessible to student and owning recruiter, blocked for recruiter 2
-        MockMultipartFile photoFile = new MockMultipartFile(
-            "file", "avatar.png", "image/png", new byte[]{(byte) 137, 80, 78, 71, 13, 10, 26, 10}
-        );
-        MockMultipartFile resumeFile = new MockMultipartFile(
-            "file", "tharun-resume.pdf", "application/pdf", "%PDF-1.4\n1 0 obj\n<<>>\nendobj".getBytes()
-        );
-
-        MvcResult photoRes = mockMvc.perform(multipart("/api/students/me/photo")
-                .file(photoFile)
-                .cookie(student.authCookie(), student.xsrfCookie())
-                .header("X-XSRF-TOKEN", student.xsrfToken()))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.hasPhoto").value(true))
-            .andReturn();
-
-        long studentUserId = objectMapper.readTree(photoRes.getResponse().getContentAsString()).get("userId").asLong();
-
-        mockMvc.perform(multipart("/api/students/me/resume")
-                .file(resumeFile)
-                .cookie(student.authCookie(), student.xsrfCookie())
-                .header("X-XSRF-TOKEN", student.xsrfToken()))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.hasResume").value(true))
-            .andExpect(jsonPath("$.resumeFilename").value("tharun-resume.pdf"));
-
+        // Media access checks (student owner & applied recruiter allowed, other recruiter forbidden)
         mockMvc.perform(get("/api/students/" + studentUserId + "/photo")
                 .cookie(student.authCookie()))
             .andExpect(status().isOk());
@@ -289,5 +344,26 @@ class PlacementPortalIntegrationTest {
         mockMvc.perform(get("/api/students/" + studentUserId + "/resume")
                 .cookie(recruiter2.authCookie()))
             .andExpect(status().isForbidden());
+    }
+
+    private byte[] buildPdfBytes(String... lines) throws IOException {
+        try (PDDocument doc = new PDDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            PDPage page = new PDPage();
+            doc.addPage(page);
+            PDType1Font font = new PDType1Font(Standard14Fonts.FontName.HELVETICA);
+            try (PDPageContentStream cs = new PDPageContentStream(doc, page)) {
+                cs.beginText();
+                cs.setFont(font, 10);
+                cs.setLeading(14f);
+                cs.newLineAtOffset(40, 750);
+                for (String line : lines) {
+                    cs.showText(line);
+                    cs.newLine();
+                }
+                cs.endText();
+            }
+            doc.save(out);
+            return out.toByteArray();
+        }
     }
 }

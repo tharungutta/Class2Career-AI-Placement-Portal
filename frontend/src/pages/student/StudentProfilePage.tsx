@@ -1,12 +1,27 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
-import { Camera, Check, ExternalLink, FileText, Trash2, Upload } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { AnimatePresence } from 'motion/react'
+import {
+  Camera,
+  Check,
+  ExternalLink,
+  FileSearch,
+  FileText,
+  Lock,
+  ShieldCheck,
+  Sparkles,
+  Trash2,
+  Upload,
+} from 'lucide-react'
 import { skillApi, studentApi } from '@/api/endpoints'
 import { ApiError } from '@/api/client'
 import { AppShell } from '@/components/layout/AppShell'
 import { BorderBeam } from '@/components/ui/BorderBeam'
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { InViewFade } from '@/components/ui/InViewFade'
 import { ProfileAvatar } from '@/components/ui/ProfileAvatar'
 import { ShimmerButton } from '@/components/ui/ShimmerButton'
+import { SkillQuizModal } from '@/components/ui/SkillQuizModal'
 import { SpotlightCard } from '@/components/ui/SpotlightCard'
 import { ErrorBanner, LoadingState, SuccessBanner } from '@/components/ui/States'
 import { cn, formatDateTime } from '@/lib/utils'
@@ -27,6 +42,8 @@ export function StudentProfilePage() {
   const [uploadingResume, setUploadingResume] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState<string | null>(null)
+  const [activeQuizSkill, setActiveQuizSkill] = useState<SkillDto | null>(null)
+  const [skillToRemove, setSkillToRemove] = useState<SkillDto | null>(null)
 
   const photoInputRef = useRef<HTMLInputElement | null>(null)
   const resumeInputRef = useRef<HTMLInputElement | null>(null)
@@ -104,7 +121,14 @@ export function StudentProfilePage() {
     try {
       const updated = await studentApi.uploadResume(file)
       syncProfile(updated)
-      setSuccess(`Resume "${updated.resumeFilename}" uploaded and linked to your profile.`)
+      window.dispatchEvent(new Event('pp-profile-updated'))
+      const scoreInfo =
+        updated.atsScore !== null
+          ? ` ATS Score: ${Number(updated.atsScore).toFixed(1)}% (${
+              updated.atsEligibleToApply ? 'Apply unlocked!' : 'needs > 80% to apply'
+            }).`
+          : ''
+      setSuccess(`Resume "${updated.resumeFilename}" uploaded and analyzed.${scoreInfo}`)
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Unable to upload resume')
     } finally {
@@ -119,6 +143,7 @@ export function StudentProfilePage() {
     try {
       const updated = await studentApi.deleteResume()
       syncProfile(updated)
+      window.dispatchEvent(new Event('pp-profile-updated'))
       setSuccess('Resume removed from profile.')
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Unable to remove resume')
@@ -127,11 +152,36 @@ export function StudentProfilePage() {
     }
   }
 
-  const toggleSkill = (skillId: number) => {
+  const handleSkillClick = (skill: SkillDto) => {
     setSuccess(null)
-    setSelectedSkillIds((prev) =>
-      prev.includes(skillId) ? prev.filter((id) => id !== skillId) : [...prev, skillId]
-    )
+    if (selectedSkillIds.includes(skill.id)) {
+      setSkillToRemove(skill)
+    } else {
+      setActiveQuizSkill(skill)
+    }
+  }
+
+  const confirmRemoveSkill = async () => {
+    if (!skillToRemove) return
+    const nextIds = selectedSkillIds.filter((id) => id !== skillToRemove.id)
+    setSkillToRemove(null)
+    try {
+      const updated = await studentApi.updateSkills(nextIds)
+      setProfile(updated)
+      setSelectedSkillIds(updated.skills.map((s) => s.id))
+      window.dispatchEvent(new Event('pp-profile-updated'))
+      setSuccess(`Removed "${skillToRemove.name}" from your verified skill profile.`)
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Unable to update skills')
+    }
+  }
+
+  const handleQuizProfileUpdated = (updated: StudentProfileDto, unlockedName?: string) => {
+    setProfile(updated)
+    setSelectedSkillIds(updated.skills.map((s) => s.id))
+    if (unlockedName) {
+      setSuccess(`Passed 10-MCQ test! "${unlockedName}" is now verified and added to your profile.`)
+    }
   }
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -239,17 +289,36 @@ export function StudentProfilePage() {
                         <FileText className="h-4 w-4" strokeWidth={1.6} />
                       </span>
                       <div>
-                        <p className="text-sm font-medium text-navy">Resume / CV</p>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <p className="text-sm font-medium text-navy">Resume / CV &amp; ATS Readiness</p>
+                          {profile.hasResume && profile.atsScore !== null && (
+                            <span
+                              className={cn(
+                                'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[11px] font-medium tabular-nums',
+                                profile.atsEligibleToApply
+                                  ? 'border-teal-border bg-teal-soft text-teal'
+                                  : 'border-saffron-border bg-saffron-soft text-saffron-deep'
+                              )}
+                            >
+                              {profile.atsEligibleToApply ? (
+                                <ShieldCheck className="h-3 w-3" strokeWidth={1.75} />
+                              ) : (
+                                <Lock className="h-3 w-3" strokeWidth={1.75} />
+                              )}
+                              ATS {Number(profile.atsScore).toFixed(1)}%
+                            </span>
+                          )}
+                        </div>
                         {profile.hasResume && profile.resumeFilename ? (
                           <div className="mt-0.5 space-y-0.5">
                             <p className="text-xs font-medium text-teal">{profile.resumeFilename}</p>
                             <p className="font-mono text-[11px] text-navy-muted tabular-nums">
-                              Uploaded {formatDateTime(profile.resumeUpdatedAt)}
+                              Uploaded {formatDateTime(profile.resumeUpdatedAt)} · Score above 80% unlocks apply
                             </p>
                           </div>
                         ) : (
                           <p className="mt-0.5 text-xs text-navy-secondary">
-                            Attach a PDF, DOC, or DOCX resume (max 5 MB) for recruiters reviewing your applications.
+                            Attach a PDF, DOC, or DOCX resume (max 5 MB) and score &gt; 80% in ATS Checker to apply.
                           </p>
                         )}
                       </div>
@@ -279,6 +348,14 @@ export function StudentProfilePage() {
                         ? 'Replace resume'
                         : 'Add resume'}
                     </button>
+
+                    <Link
+                      to="/student/ats-checker"
+                      className="focus-ring inline-flex h-9 items-center gap-1.5 rounded-xl border border-saffron-border bg-saffron-soft px-3.5 text-xs font-medium text-saffron-deep transition-colors hover:bg-saffron/20"
+                    >
+                      <FileSearch className="h-3.5 w-3.5" strokeWidth={1.6} />
+                      ATS Checker
+                    </Link>
 
                     {profile.hasResume && profile.resumeUrl && (
                       <>
@@ -393,13 +470,13 @@ export function StudentProfilePage() {
               <SpotlightCard className="p-6">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <h2 className="text-base font-medium text-navy">Skill catalog</h2>
+                    <h2 className="text-base font-medium text-navy">Skill catalog (10-MCQ verified)</h2>
                     <p className="mt-1 text-xs text-navy-secondary">
-                      Select skills you can demonstrate in technical interviews.
+                      Click any unverified skill to complete a 10-question assessment (score 7/10 or higher to unlock it on your profile).
                     </p>
                   </div>
                   <span className="rounded-lg border border-saffron-border bg-saffron-soft px-2.5 py-1 font-mono text-xs font-medium text-saffron-deep tabular-nums">
-                    {selectedSkillIds.length} selected
+                    {selectedSkillIds.length} verified
                   </span>
                 </div>
 
@@ -414,17 +491,26 @@ export function StudentProfilePage() {
                             <button
                               key={skill.id}
                               type="button"
-                              onClick={() => toggleSkill(skill.id)}
+                              onClick={() => handleSkillClick(skill)}
                               aria-pressed={active}
                               className={cn(
                                 'focus-ring inline-flex h-9 items-center gap-1.5 rounded-xl border px-3 text-xs font-medium transition-colors',
                                 active
                                   ? 'border-teal bg-teal-soft text-teal shadow-sm'
-                                  : 'hairline bg-surface-canvas text-navy-secondary hover:border-saffron/40 hover:bg-surface-muted hover:text-navy'
+                                  : 'hairline bg-surface-canvas text-navy-secondary hover:border-saffron/50 hover:bg-surface-muted hover:text-navy'
                               )}
                             >
-                              {active && <Check className="h-3.5 w-3.5" strokeWidth={2} />}
+                              {active ? (
+                                <Check className="h-3.5 w-3.5" strokeWidth={2} />
+                              ) : (
+                                <Sparkles className="h-3 w-3 text-saffron-deep" strokeWidth={1.75} />
+                              )}
                               {skill.name}
+                              {!active && (
+                                <span className="ml-0.5 rounded bg-surface-muted px-1.5 py-0.5 font-mono text-[10px] text-navy-muted">
+                                  10 MCQ
+                                </span>
+                              )}
                             </button>
                           )
                         })}
@@ -437,10 +523,29 @@ export function StudentProfilePage() {
 
             <div className="flex items-center justify-end">
               <ShimmerButton type="submit" disabled={saving}>
-                {saving ? 'Saving...' : 'Save profile & skills'}
+                {saving ? 'Saving...' : 'Save academic details'}
               </ShimmerButton>
             </div>
           </form>
+
+          <AnimatePresence>
+            {activeQuizSkill && (
+              <SkillQuizModal
+                skill={activeQuizSkill}
+                onClose={() => setActiveQuizSkill(null)}
+                onProfileUpdated={handleQuizProfileUpdated}
+              />
+            )}
+          </AnimatePresence>
+
+          <ConfirmDialog
+            open={Boolean(skillToRemove)}
+            title={skillToRemove ? `Remove ${skillToRemove.name}?` : 'Remove skill?'}
+            description="Removing a verified skill means you will need to retake and pass the 10-question assessment to re-add it."
+            confirmLabel="Remove skill"
+            onConfirm={confirmRemoveSkill}
+            onClose={() => setSkillToRemove(null)}
+          />
         </div>
       )}
     </AppShell>

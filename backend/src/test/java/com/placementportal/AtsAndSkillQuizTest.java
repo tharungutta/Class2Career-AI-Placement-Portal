@@ -1,0 +1,104 @@
+package com.placementportal;
+
+import com.placementportal.entity.Skill;
+import com.placementportal.entity.StudentProfile;
+import com.placementportal.entity.User;
+import com.placementportal.enums.Role;
+import com.placementportal.repository.SkillRepository;
+import com.placementportal.repository.StudentProfileRepository;
+import com.placementportal.repository.UserRepository;
+import com.placementportal.service.SkillAssessmentService;
+import com.placementportal.service.SkillQuestionBank;
+import com.placementportal.dto.SubmitSkillQuizRequest;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+@SpringBootTest
+@ActiveProfiles("test")
+class AtsAndSkillQuizTest {
+
+    @Autowired
+    private SkillRepository skillRepository;
+
+    @Autowired
+    private SkillAssessmentService skillAssessmentService;
+
+    @Autowired
+    private UserRepository userRepository;
+
+    @Autowired
+    private StudentProfileRepository studentProfileRepository;
+
+    @Autowired
+    private PasswordEncoder passwordEncoder;
+
+    @Test
+    void everyCatalogSkillHasTenValidUniqueMcqQuestions() {
+        List<Skill> skills = skillRepository.findAllByOrderByCategoryAscNameAsc();
+        assertThat(skills).hasSizeGreaterThanOrEqualTo(18);
+
+        for (Skill skill : skills) {
+            List<SkillQuestionBank.QuestionDef> defs = SkillQuestionBank.getQuestionsForSkill(skill.getName());
+            assertThat(defs).as("Quiz for " + skill.getName()).hasSize(10);
+            for (SkillQuestionBank.QuestionDef q : defs) {
+                assertThat(q.prompt()).isNotBlank();
+                assertThat(q.options()).hasSize(4);
+                assertThat(q.correctIndex()).isBetween(0, 3);
+                assertThat(q.explanation()).isNotBlank();
+            }
+        }
+    }
+
+    @Test
+    @Transactional
+    void quizPassAddsVerifiedSkillWhileLowScoreDoesNot() {
+        User student = new User();
+        student.setEmail("quiz-student@test.edu");
+        student.setFullName("Quiz Tester");
+        student.setPasswordHash(passwordEncoder.encode("Pass12345"));
+        student.setRole(Role.STUDENT);
+        student = userRepository.save(student);
+
+        StudentProfile profile = new StudentProfile();
+        profile.setUser(student);
+        studentProfileRepository.save(profile);
+
+        Skill python = skillRepository.findAllByOrderByCategoryAscNameAsc().stream()
+            .filter(s -> s.getName().equalsIgnoreCase("Python"))
+            .findFirst()
+            .orElseThrow();
+
+        var quiz = skillAssessmentService.getQuizForSkill(student.getId(), python.getId());
+        assertThat(quiz.questions()).hasSize(10);
+
+        List<SkillQuestionBank.QuestionDef> defs = SkillQuestionBank.getQuestionsForSkill("Python");
+        List<Integer> wrongAnswers = new ArrayList<>();
+        List<Integer> rightAnswers = new ArrayList<>();
+        for (SkillQuestionBank.QuestionDef def : defs) {
+            wrongAnswers.add((def.correctIndex() + 1) % 4);
+            rightAnswers.add(def.correctIndex());
+        }
+
+        var failed = skillAssessmentService.submitQuiz(student.getId(), python.getId(), new SubmitSkillQuizRequest(wrongAnswers));
+        assertThat(failed.passed()).isFalse();
+        assertThat(failed.score()).isZero();
+        assertThat(failed.updatedProfile().skills()).isEmpty();
+
+        var passed = skillAssessmentService.submitQuiz(student.getId(), python.getId(), new SubmitSkillQuizRequest(rightAnswers));
+        assertThat(passed.passed()).isTrue();
+        assertThat(passed.score()).isEqualTo(10);
+        assertThat(passed.skillAdded()).isTrue();
+        assertThat(passed.updatedProfile().skills())
+            .extracting(s -> s.name())
+            .containsExactly("Python");
+    }
+}

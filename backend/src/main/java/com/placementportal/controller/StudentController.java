@@ -2,6 +2,8 @@ package com.placementportal.controller;
 
 import com.placementportal.dto.*;
 import com.placementportal.security.AuthenticatedUser;
+import com.placementportal.service.AtsAnalysisService;
+import com.placementportal.service.SkillAssessmentService;
 import com.placementportal.service.StudentService;
 import jakarta.validation.Valid;
 import org.springframework.http.MediaType;
@@ -16,9 +18,17 @@ import java.util.List;
 public class StudentController {
 
     private final StudentService studentService;
+    private final AtsAnalysisService atsAnalysisService;
+    private final SkillAssessmentService skillAssessmentService;
 
-    public StudentController(StudentService studentService) {
+    public StudentController(
+        StudentService studentService,
+        AtsAnalysisService atsAnalysisService,
+        SkillAssessmentService skillAssessmentService
+    ) {
         this.studentService = studentService;
+        this.atsAnalysisService = atsAnalysisService;
+        this.skillAssessmentService = skillAssessmentService;
     }
 
     @GetMapping
@@ -79,5 +89,40 @@ public class StudentController {
     @DeleteMapping("/resume")
     public StudentProfileDto deleteResume(@AuthenticationPrincipal AuthenticatedUser principal) {
         return studentService.deleteResume(principal.getId());
+    }
+
+    @GetMapping("/ats-report")
+    public AtsReportDto getAtsReport(@AuthenticationPrincipal AuthenticatedUser principal) {
+        return atsAnalysisService.getLatestReport(principal.getId());
+    }
+
+    @PostMapping("/ats-check")
+    public AtsReportDto checkStoredResumeAts(@AuthenticationPrincipal AuthenticatedUser principal) {
+        return atsAnalysisService.analyzeProfileResume(principal.getId(), null);
+    }
+
+    @PostMapping(value = "/ats-check/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public AtsReportDto checkUploadedResumeAts(
+        @AuthenticationPrincipal AuthenticatedUser principal,
+        @RequestParam("file") MultipartFile file
+    ) {
+        return atsAnalysisService.analyzeProfileResume(principal.getId(), file);
+    }
+
+    @GetMapping("/skill-tests/{skillId}")
+    public SkillQuizDto getSkillQuiz(
+        @AuthenticationPrincipal AuthenticatedUser principal,
+        @PathVariable Long skillId
+    ) {
+        return skillAssessmentService.getQuizForSkill(principal.getId(), skillId);
+    }
+
+    @PostMapping("/skill-tests/{skillId}/submit")
+    public SkillQuizResultDto submitSkillQuiz(
+        @AuthenticationPrincipal AuthenticatedUser principal,
+        @PathVariable Long skillId,
+        @Valid @RequestBody SubmitSkillQuizRequest request
+    ) {
+        return skillAssessmentService.submitQuiz(principal.getId(), skillId, request);
     }
 }

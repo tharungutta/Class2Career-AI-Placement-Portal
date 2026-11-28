@@ -2,6 +2,7 @@ import { apiRequest, refreshCsrfToken } from './client'
 import type {
   AdminDashboardDto,
   ApplicationStatus,
+  AtsReportDto,
   CompanyProfileDto,
   LearningRoadmapDto,
   PlacementDriveDto,
@@ -10,6 +11,8 @@ import type {
   PostingType,
   RecruiterApplicantDto,
   SkillDto,
+  SkillQuizDto,
+  SkillQuizResultDto,
   StudentApplicationDto,
   StudentProfileDto,
   UserDto,
@@ -111,6 +114,26 @@ export const studentApi = {
   deleteResume: () =>
     apiRequest<StudentProfileDto>('/api/students/me/resume', {
       method: 'DELETE',
+    }),
+  getAtsReport: () => apiRequest<AtsReportDto>('/api/students/me/ats-report'),
+  runAtsCheck: () =>
+    apiRequest<AtsReportDto>('/api/students/me/ats-check', {
+      method: 'POST',
+    }),
+  uploadAndCheckAts: (file: File) => {
+    const form = new FormData()
+    form.append('file', file)
+    return apiRequest<AtsReportDto>('/api/students/me/ats-check/upload', {
+      method: 'POST',
+      body: form,
+    })
+  },
+  getSkillQuiz: (skillId: number) =>
+    apiRequest<SkillQuizDto>(`/api/students/me/skill-tests/${skillId}`),
+  submitSkillQuiz: (skillId: number, answers: number[]) =>
+    apiRequest<SkillQuizResultDto>(`/api/students/me/skill-tests/${skillId}/submit`, {
+      method: 'POST',
+      body: JSON.stringify({ answers }),
     }),
 }
 

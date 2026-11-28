@@ -14,6 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -40,6 +41,7 @@ public class StudentService {
     private final LearningGoalProgressRepository learningGoalProgressRepository;
     private final ApplicationRepository applicationRepository;
     private final SkillGapService skillGapService;
+    private final AtsAnalysisService atsAnalysisService;
 
     public StudentService(
         UserRepository userRepository,
@@ -51,7 +53,8 @@ public class StudentService {
         LearningResourceRepository learningResourceRepository,
         LearningGoalProgressRepository learningGoalProgressRepository,
         ApplicationRepository applicationRepository,
-        SkillGapService skillGapService
+        SkillGapService skillGapService,
+        AtsAnalysisService atsAnalysisService
     ) {
         this.userRepository = userRepository;
         this.studentProfileRepository = studentProfileRepository;
@@ -63,6 +66,7 @@ public class StudentService {
         this.learningGoalProgressRepository = learningGoalProgressRepository;
         this.applicationRepository = applicationRepository;
         this.skillGapService = skillGapService;
+        this.atsAnalysisService = atsAnalysisService;
     }
 
     @Transactional(readOnly = true)
@@ -78,6 +82,9 @@ public class StudentService {
 
         boolean hasPhoto = profile.getPhotoData() != null && profile.getPhotoData().length > 0;
         boolean hasResume = profile.getResumeData() != null && profile.getResumeData().length > 0;
+        boolean atsEligible = hasResume
+            && profile.getAtsScore() != null
+            && profile.getAtsScore().compareTo(BigDecimal.valueOf(AtsAnalysisService.PASSING_ATS_THRESHOLD)) > 0;
 
         return new StudentProfileDto(
             user.getId(),
@@ -93,6 +100,10 @@ public class StudentService {
             profile.getResumeFilename(),
             hasResume ? "/api/students/" + user.getId() + "/resume" : null,
             profile.getResumeUpdatedAt(),
+            profile.getAtsScore(),
+            profile.getAtsGrade(),
+            profile.getAtsAnalyzedAt(),
+            atsEligible,
             skills
         );
     }
@@ -137,20 +148,9 @@ public class StudentService {
 
     @Transactional
     public StudentProfileDto uploadResume(Long userId, MultipartFile file) {
-        if (file == null || file.isEmpty()) {
-            throw new BadRequestException("Select a PDF or Word resume file to upload");
-        }
-        if (file.getSize() > MAX_RESUME_BYTES) {
-            throw new BadRequestException("Resume file must be 5 MB or smaller");
-        }
+        validateResumeFile(file);
         String filename = sanitizeFilename(file.getOriginalFilename(), "resume.pdf");
         String contentType = file.getContentType() != null ? file.getContentType().toLowerCase() : "";
-        boolean extOk = filename.toLowerCase().endsWith(".pdf")
-            || filename.toLowerCase().endsWith(".doc")
-            || filename.toLowerCase().endsWith(".docx");
-        if (!ALLOWED_RESUME_TYPES.contains(contentType) && !extOk) {
-            throw new BadRequestException("Resume must be a PDF, DOC, or DOCX file");
-        }
 
         StudentProfile profile = studentProfileRepository.findByUserId(userId)
             .orElseThrow(() -> new ResourceNotFoundException("Student profile not found"));
@@ -166,6 +166,7 @@ public class StudentService {
         profile.setResumeFilename(filename);
         profile.setResumeUpdatedAt(Instant.now());
         studentProfileRepository.saveAndFlush(profile);
+        atsAnalysisService.evaluateAndPersist(profile);
         return getProfile(userId);
     }
 
@@ -177,6 +178,10 @@ public class StudentService {
         profile.setResumeContentType(null);
         profile.setResumeFilename(null);
         profile.setResumeUpdatedAt(null);
+        profile.setAtsScore(null);
+        profile.setAtsGrade(null);
+        profile.setAtsReportJson(null);
+        profile.setAtsAnalyzedAt(null);
         studentProfileRepository.saveAndFlush(profile);
         return getProfile(userId);
     }
@@ -233,7 +238,24 @@ public class StudentService {
         throw new ForbiddenException("Access denied");
     }
 
-    private static String sanitizeFilename(String original, String fallback) {
+    static void validateResumeFile(MultipartFile file) {
+        if (file == null || file.isEmpty()) {
+            throw new BadRequestException("Select a PDF or Word resume file to upload");
+        }
+        if (file.getSize() > MAX_RESUME_BYTES) {
+            throw new BadRequestException("Resume file must be 5 MB or smaller");
+        }
+        String filename = sanitizeFilename(file.getOriginalFilename(), "resume.pdf");
+        String contentType = file.getContentType() != null ? file.getContentType().toLowerCase() : "";
+        boolean extOk = filename.toLowerCase().endsWith(".pdf")
+            || filename.toLowerCase().endsWith(".doc")
+            || filename.toLowerCase().endsWith(".docx");
+        if (!ALLOWED_RESUME_TYPES.contains(contentType) && !extOk) {
+            throw new BadRequestException("Resume must be a PDF, DOC, or DOCX file");
+        }
+    }
+
+    static String sanitizeFilename(String original, String fallback) {
         if (original == null || original.isBlank()) {
             return fallback;
         }
@@ -395,6 +417,10 @@ public class StudentService {
             throw new BadRequestException("One or more selected skills do not exist in the catalog");
         }
 
+        Map<Long, StudentSkill> existing = studentSkillRepository.findByStudentProfileIdWithSkill(profile.getId())
+            .stream()
+            .collect(Collectors.toMap(ss -> ss.getSkill().getId(), ss -> ss));
+
         studentSkillRepository.deleteByStudentProfileId(profile.getId());
         studentSkillRepository.flush();
 
@@ -402,6 +428,11 @@ public class StudentService {
             StudentSkill ss = new StudentSkill();
             ss.setStudentProfile(profile);
             ss.setSkill(skill);
+            StudentSkill prev = existing.get(skill.getId());
+            if (prev != null) {
+                ss.setVerified(prev.isVerified());
+                ss.setLastQuizScore(prev.getLastQuizScore());
+            }
             studentSkillRepository.save(ss);
         }
     }

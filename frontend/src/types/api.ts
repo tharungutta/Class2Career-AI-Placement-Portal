@@ -32,7 +32,89 @@ export interface StudentProfileDto {
   resumeFilename: string | null
   resumeUrl: string | null
   resumeUpdatedAt: string | null
+  atsScore: number | null
+  atsGrade: string | null
+  atsAnalyzedAt: string | null
+  atsEligibleToApply: boolean
   skills: SkillDto[]
+}
+
+export interface AtsCategoryScoreDto {
+  key: string
+  label: string
+  score: number
+  maxScore: number
+  deductionsCount: number
+  status: 'GOOD' | 'WARN' | 'CRITICAL' | string
+}
+
+export interface AtsDeficitDto {
+  categoryKey: string
+  categoryLabel: string
+  title: string
+  suggestion: string
+  pointsDeducted: number
+  impact: string
+}
+
+export interface AtsReportDto {
+  score: number
+  grade: string
+  issuesFound: number
+  pointsDeducted: number
+  eligibleToApply: boolean
+  requiredScore: number
+  verdict: string
+  topFixes: string[]
+  categories: AtsCategoryScoreDto[]
+  deficits: AtsDeficitDto[]
+  matchedKeywords: string[]
+  recommendedKeywords: string[]
+  detectedSections: string[]
+  resumeFilename: string
+  wordCount: number
+  analyzedAt: string
+  extractedPreview: string
+}
+
+export interface SkillQuizQuestionDto {
+  id: number
+  prompt: string
+  options: string[]
+  topic: string
+}
+
+export interface SkillQuizDto {
+  skillId: number
+  skillName: string
+  category: string
+  totalQuestions: number
+  passingScore: number
+  alreadyVerified: boolean
+  bestScore: number | null
+  questions: SkillQuizQuestionDto[]
+}
+
+export interface SkillQuizQuestionFeedbackDto {
+  questionId: number
+  prompt: string
+  options: string[]
+  selectedIndex: number
+  correctIndex: number
+  correct: boolean
+  explanation: string
+}
+
+export interface SkillQuizResultDto {
+  skillId: number
+  skillName: string
+  score: number
+  totalQuestions: number
+  passingScore: number
+  passed: boolean
+  skillAdded: boolean
+  updatedProfile: StudentProfileDto
+  feedback: SkillQuizQuestionFeedbackDto[]
 }
 
 export interface SkillMatchDto {

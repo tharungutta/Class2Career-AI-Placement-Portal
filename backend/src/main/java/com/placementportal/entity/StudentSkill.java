@@ -22,6 +22,12 @@ public class StudentSkill {
     @JoinColumn(name = "skill_id", nullable = false)
     private Skill skill;
 
+    @Column(name = "verified", nullable = false)
+    private boolean verified;
+
+    @Column(name = "last_quiz_score")
+    private Integer lastQuizScore;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -35,5 +41,9 @@ public class StudentSkill {
     public void setStudentProfile(StudentProfile studentProfile) { this.studentProfile = studentProfile; }
     public Skill getSkill() { return skill; }
     public void setSkill(Skill skill) { this.skill = skill; }
+    public boolean isVerified() { return verified; }
+    public void setVerified(boolean verified) { this.verified = verified; }
+    public Integer getLastQuizScore() { return lastQuizScore; }
+    public void setLastQuizScore(Integer lastQuizScore) { this.lastQuizScore = lastQuizScore; }
     public Instant getCreatedAt() { return createdAt; }
 }

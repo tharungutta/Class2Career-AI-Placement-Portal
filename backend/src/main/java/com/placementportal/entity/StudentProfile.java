@@ -54,6 +54,18 @@ public class StudentProfile {
     @Column(name = "resume_updated_at")
     private Instant resumeUpdatedAt;
 
+    @Column(name = "ats_score", precision = 5, scale = 2)
+    private BigDecimal atsScore;
+
+    @Column(name = "ats_grade", length = 10)
+    private String atsGrade;
+
+    @Column(name = "ats_report_json", columnDefinition = "TEXT")
+    private String atsReportJson;
+
+    @Column(name = "ats_analyzed_at")
+    private Instant atsAnalyzedAt;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -97,6 +109,14 @@ public class StudentProfile {
     public void setResumeData(byte[] resumeData) { this.resumeData = resumeData; }
     public Instant getResumeUpdatedAt() { return resumeUpdatedAt; }
     public void setResumeUpdatedAt(Instant resumeUpdatedAt) { this.resumeUpdatedAt = resumeUpdatedAt; }
+    public BigDecimal getAtsScore() { return atsScore; }
+    public void setAtsScore(BigDecimal atsScore) { this.atsScore = atsScore; }
+    public String getAtsGrade() { return atsGrade; }
+    public void setAtsGrade(String atsGrade) { this.atsGrade = atsGrade; }
+    public String getAtsReportJson() { return atsReportJson; }
+    public void setAtsReportJson(String atsReportJson) { this.atsReportJson = atsReportJson; }
+    public Instant getAtsAnalyzedAt() { return atsAnalyzedAt; }
+    public void setAtsAnalyzedAt(Instant atsAnalyzedAt) { this.atsAnalyzedAt = atsAnalyzedAt; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }
 }

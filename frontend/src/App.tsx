@@ -10,6 +10,7 @@ import { OpportunityDetailPage } from '@/pages/public/OpportunityDetailPage'
 import { StudentDashboardPage } from '@/pages/student/StudentDashboardPage'
 import { StudentProfilePage } from '@/pages/student/StudentProfilePage'
 import { StudentApplicationsPage } from '@/pages/student/StudentApplicationsPage'
+import { AtsCheckerPage } from '@/pages/student/AtsCheckerPage'
 import { DrivesCalendarPage } from '@/pages/student/DrivesCalendarPage'
 import { RecruiterDashboardPage } from '@/pages/recruiter/RecruiterDashboardPage'
 import { CompanyProfilePage } from '@/pages/recruiter/CompanyProfilePage'
@@ -92,6 +93,14 @@ export function App() {
             element={
               <ProtectedRoute allowedRoles={['STUDENT']}>
                 <StudentApplicationsPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/student/ats-checker"
+            element={
+              <ProtectedRoute allowedRoles={['STUDENT']}>
+                <AtsCheckerPage />
               </ProtectedRoute>
             }
           />

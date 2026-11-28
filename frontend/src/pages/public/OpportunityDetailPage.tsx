@@ -4,6 +4,8 @@ import {
   ArrowLeft,
   Building2,
   CheckCircle2,
+  FileSearch,
+  Lock,
   MapPin,
   ShieldCheck,
   XCircle,
@@ -20,13 +22,14 @@ import { SpotlightCard } from '@/components/ui/SpotlightCard'
 import { ApplicationStatusBadge, PostingStatusBadge, PostingTypeLabel } from '@/components/ui/StatusBadge'
 import { ErrorBanner, LoadingState, SuccessBanner } from '@/components/ui/States'
 import { formatDateTime } from '@/lib/utils'
-import type { PostingDetailDto } from '@/types/api'
+import type { PostingDetailDto, StudentProfileDto } from '@/types/api'
 
 export function OpportunityDetailPage() {
   const { id } = useParams()
   const postingId = Number(id)
   const { user } = useAuth()
   const [detail, setDetail] = useState<PostingDetailDto | null>(null)
+  const [studentProfile, setStudentProfile] = useState<StudentProfileDto | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [actionMessage, setActionMessage] = useState<string | null>(null)
@@ -44,14 +47,18 @@ export function OpportunityDetailPage() {
     setLoading(true)
     setError(null)
     try {
-      const data = await postingApi.detail(postingId)
+      const [data, profileData] = await Promise.all([
+        postingApi.detail(postingId),
+        user?.role === 'STUDENT' ? studentApi.getProfile().catch(() => null) : Promise.resolve(null),
+      ])
       setDetail(data)
+      setStudentProfile(profileData)
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Unable to load opportunity details')
     } finally {
       setLoading(false)
     }
-  }, [postingId])
+  }, [postingId, user?.role])
 
   useEffect(() => {
     loadDetail()
@@ -343,23 +350,74 @@ export function OpportunityDetailPage() {
                         </div>
                       </div>
                     ) : detail.status === 'PUBLISHED' ? (
-                      <form onSubmit={handleApply} className="space-y-3">
-                        <label htmlFor="cover-note" className="block text-sm font-medium text-navy">
-                          Application note (optional)
-                        </label>
-                        <textarea
-                          id="cover-note"
-                          rows={3}
-                          maxLength={1000}
-                          value={coverNote}
-                          onChange={(e) => setCoverNote(e.target.value)}
-                          placeholder="Highlight relevant coursework, projects, or GitHub work"
-                          className="focus-ring w-full rounded-xl border hairline bg-surface-canvas p-3 text-sm text-navy"
-                        />
-                        <ShimmerButton type="submit" disabled={applying}>
-                          {applying ? 'Submitting...' : 'Apply to this opening'}
-                        </ShimmerButton>
-                      </form>
+                      <div className="space-y-4">
+                        <div
+                          className={
+                            studentProfile?.atsEligibleToApply
+                              ? 'flex flex-wrap items-center justify-between gap-3 rounded-xl border border-teal-border bg-teal-soft/50 p-3.5 text-xs'
+                              : 'flex flex-wrap items-center justify-between gap-3 rounded-xl border border-saffron-border bg-saffron-soft/75 p-3.5 text-xs'
+                          }
+                        >
+                          <div className="flex items-start gap-2.5">
+                            {studentProfile?.atsEligibleToApply ? (
+                              <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-teal" strokeWidth={1.75} />
+                            ) : (
+                              <Lock className="mt-0.5 h-4 w-4 shrink-0 text-saffron-deep" strokeWidth={1.75} />
+                            )}
+                            <div>
+                              <p className="font-medium text-navy">
+                                {studentProfile?.atsEligibleToApply
+                                  ? `ATS score verified: ${Number(studentProfile.atsScore).toFixed(1)}% (> 80% threshold)`
+                                  : studentProfile?.hasResume
+                                  ? `ATS score too low to apply (${
+                                      studentProfile.atsScore !== null
+                                        ? `${Number(studentProfile.atsScore).toFixed(1)}%`
+                                        : 'pending scan'
+                                    })`
+                                  : 'Resume & ATS check (> 80%) required before applying'}
+                              </p>
+                              <p className="mt-0.5 text-navy-secondary">
+                                {studentProfile?.atsEligibleToApply
+                                  ? 'Your resume meets the >80% ATS compatibility standard for company applications.'
+                                  : 'Only resumes scoring above 80% in the ATS Checker can submit applications. Check missing keywords and suggestions to boost your score.'}
+                              </p>
+                            </div>
+                          </div>
+                          <Link
+                            to="/student/ats-checker"
+                            className="focus-ring inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border hairline bg-surface-card px-3 font-medium text-navy hover:bg-surface-muted"
+                          >
+                            <FileSearch className="h-3.5 w-3.5 text-saffron-deep" strokeWidth={1.6} />
+                            ATS Checker
+                          </Link>
+                        </div>
+
+                        <form onSubmit={handleApply} className="space-y-3">
+                          <label htmlFor="cover-note" className="block text-sm font-medium text-navy">
+                            Application note (optional)
+                          </label>
+                          <textarea
+                            id="cover-note"
+                            rows={3}
+                            maxLength={1000}
+                            value={coverNote}
+                            onChange={(e) => setCoverNote(e.target.value)}
+                            disabled={!studentProfile?.atsEligibleToApply}
+                            placeholder="Highlight relevant coursework, projects, or GitHub work"
+                            className="focus-ring w-full rounded-xl border hairline bg-surface-canvas p-3 text-sm text-navy disabled:opacity-60"
+                          />
+                          <ShimmerButton
+                            type="submit"
+                            disabled={applying || !studentProfile?.atsEligibleToApply}
+                          >
+                            {applying
+                              ? 'Submitting...'
+                              : studentProfile?.atsEligibleToApply
+                              ? 'Apply to this opening'
+                              : 'Unlock at >80% ATS score'}
+                          </ShimmerButton>
+                        </form>
+                      </div>
                     ) : null}
                   </div>
                 )}

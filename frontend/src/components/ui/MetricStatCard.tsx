@@ -36,20 +36,22 @@ export function MetricStatCard({
       : 'bg-surface-muted text-navy border-navy/10'
 
   return (
-    <SpotlightCard className="p-5">
-      <div className="flex items-start justify-between gap-3">
-        <div>
+    <SpotlightCard className="h-full p-5">
+      <div className="flex h-full items-start justify-between gap-3">
+        <div className="min-w-0 flex-1">
           <p className="text-xs font-medium text-navy-muted">{label}</p>
-          <div className="mt-2">
+          <div className="mt-2 flex min-h-[2.25rem] items-baseline">
             {displayText !== undefined ? (
-              <p className="truncate text-lg font-medium text-navy">{displayText}</p>
+              <p className="truncate font-mono text-2xl font-medium leading-9 text-navy tabular-nums">
+                {displayText}
+              </p>
             ) : (
               <NumberTicker
                 value={value ?? 0}
                 decimals={decimals}
                 suffix={suffix}
                 className={cn(
-                  'text-3xl font-medium',
+                  'text-3xl font-medium leading-9',
                   accent === 'teal'
                     ? 'text-teal'
                     : accent === 'saffron'
@@ -59,7 +61,7 @@ export function MetricStatCard({
               />
             )}
           </div>
-          <p className="mt-1 font-mono text-xs text-navy-secondary tabular-nums">{caption}</p>
+          <p className="mt-1.5 font-mono text-xs text-navy-secondary tabular-nums">{caption}</p>
         </div>
         <span
           className={cn(

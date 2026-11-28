@@ -15,6 +15,7 @@ import com.placementportal.security.AuthenticatedUser;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -211,6 +212,19 @@ public class PostingService {
 
         if (applicationRepository.existsByStudentIdAndPostingId(studentId, postingId)) {
             throw new ConflictException("You have already applied to this opening");
+        }
+
+        StudentProfile profile = studentProfileRepository.findByUserId(studentId).orElse(null);
+        boolean hasResume = profile != null && profile.getResumeData() != null && profile.getResumeData().length > 0;
+        boolean atsEligible = hasResume
+            && profile.getAtsScore() != null
+            && profile.getAtsScore().compareTo(BigDecimal.valueOf(AtsAnalysisService.PASSING_ATS_THRESHOLD)) > 0;
+        if (!hasResume) {
+            throw new ForbiddenException("Upload your resume and score above 80% in the ATS Checker before applying.");
+        }
+        if (!atsEligible) {
+            String scoreLabel = profile.getAtsScore() != null ? profile.getAtsScore() + "%" : "not yet audited";
+            throw new ForbiddenException("An ATS score above 80% is required to apply (current: " + scoreLabel + "). Run the ATS Checker and address the suggested improvements.");
         }
 
         User student = userRepository.findById(studentId)
