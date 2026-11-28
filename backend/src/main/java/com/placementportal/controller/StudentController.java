@@ -116,7 +116,7 @@ public class StudentController {
     @GetMapping("/skill-tests/{skillId}")
     public SkillQuizDto getSkillQuiz(
         @AuthenticationPrincipal AuthenticatedUser principal,
-        @PathVariable Long skillId
+        @PathVariable("skillId") Long skillId
     ) {
         return skillAssessmentService.getQuizForSkill(principal.getId(), skillId);
     }
@@ -124,7 +124,7 @@ public class StudentController {
     @PostMapping("/skill-tests/{skillId}/submit")
     public SkillQuizResultDto submitSkillQuiz(
         @AuthenticationPrincipal AuthenticatedUser principal,
-        @PathVariable Long skillId,
+        @PathVariable("skillId") Long skillId,
         @Valid @RequestBody SubmitSkillQuizRequest request
     ) {
         return skillAssessmentService.submitQuiz(principal.getId(), skillId, request);
@@ -132,8 +132,8 @@ public class StudentController {
 
     @GetMapping("/ai-roadmap/{postingId}")
     public AiPrepRoadmapDto getAiDeadlineRoadmap(
-        @PathVariable Long postingId,
-        @RequestParam(required = false) Integer customDays
+        @PathVariable("postingId") Long postingId,
+        @RequestParam(value = "customDays", required = false) Integer customDays
     ) {
         return geminiRoadmapService.buildDeadlineRoadmap(postingId, customDays);
     }

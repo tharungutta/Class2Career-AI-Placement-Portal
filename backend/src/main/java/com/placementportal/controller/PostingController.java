@@ -24,10 +24,10 @@ public class PostingController {
 
     @GetMapping
     public List<PostingSummaryDto> listPublished(
-        @RequestParam(required = false) String keyword,
-        @RequestParam(required = false) PostingType type,
-        @RequestParam(required = false) String location,
-        @RequestParam(required = false) List<Long> skillIds,
+        @RequestParam(value = "keyword", required = false) String keyword,
+        @RequestParam(value = "type", required = false) PostingType type,
+        @RequestParam(value = "location", required = false) String location,
+        @RequestParam(value = "skillIds", required = false) List<Long> skillIds,
         @AuthenticationPrincipal AuthenticatedUser principal
     ) {
         return postingService.listPublishedPostings(keyword, type, location, skillIds, principal);
@@ -35,7 +35,7 @@ public class PostingController {
 
     @GetMapping("/{id}")
     public PostingDetailDto getDetail(
-        @PathVariable Long id,
+        @PathVariable("id") Long id,
         @AuthenticationPrincipal AuthenticatedUser principal
     ) {
         return postingService.getPostingDetail(id, principal);
@@ -43,7 +43,7 @@ public class PostingController {
 
     @PostMapping("/{id}/apply")
     public ResponseEntity<StudentApplicationDto> apply(
-        @PathVariable Long id,
+        @PathVariable("id") Long id,
         @Valid @RequestBody(required = false) ApplyRequest request,
         @AuthenticationPrincipal AuthenticatedUser principal
     ) {

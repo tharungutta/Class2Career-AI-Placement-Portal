@@ -27,7 +27,7 @@ public class StudentMediaController {
 
     @GetMapping("/{userId}/photo")
     public ResponseEntity<byte[]> getPhoto(
-        @PathVariable Long userId,
+        @PathVariable("userId") Long userId,
         @AuthenticationPrincipal AuthenticatedUser principal
     ) {
         StudentService.MediaPayload payload = studentService.loadAuthorizedPhoto(userId, principal);
@@ -39,7 +39,7 @@ public class StudentMediaController {
 
     @GetMapping("/{userId}/resume")
     public ResponseEntity<byte[]> getResume(
-        @PathVariable Long userId,
+        @PathVariable("userId") Long userId,
         @AuthenticationPrincipal AuthenticatedUser principal
     ) {
         StudentService.MediaPayload payload = studentService.loadAuthorizedResume(userId, principal);

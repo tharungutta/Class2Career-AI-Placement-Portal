@@ -71,14 +71,14 @@ public class GeminiRoadmapService {
         SkillRepository skillRepository,
         ObjectMapper objectMapper,
         @Value("${app.gemini.api-key:}") String geminiApiKey,
-        @Value("${app.gemini.model:gemini-2.0-flash}") String geminiModel
+        @Value("${app.gemini.model:gemini-3-flash-preview}") String geminiModel
     ) {
         this.jobPostingRepository = jobPostingRepository;
         this.postingSkillRepository = postingSkillRepository;
         this.skillRepository = skillRepository;
         this.objectMapper = objectMapper;
         this.geminiApiKey = geminiApiKey != null ? geminiApiKey.trim() : "";
-        this.geminiModel = (geminiModel != null && !geminiModel.isBlank()) ? geminiModel.trim() : "gemini-2.0-flash";
+        this.geminiModel = (geminiModel != null && !geminiModel.isBlank()) ? geminiModel.trim() : "gemini-3-flash-preview";
         this.httpClient = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(10))
             .build();
@@ -133,7 +133,7 @@ public class GeminiRoadmapService {
         List<JdSkillCandidate> jdCandidates
     ) throws Exception {
         String skillListText = jdCandidates.stream()
-            .map(c -> c.name() + " (" + c.category() + ")")
+            .map(JdSkillCandidate::name)
             .reduce((a, b) -> a + ", " + b)
             .orElse("Role-specific software fundamentals");
 
@@ -203,7 +203,7 @@ public class GeminiRoadmapService {
 
         HttpRequest req = HttpRequest.newBuilder()
             .uri(URI.create(url))
-            .timeout(Duration.ofSeconds(20))
+            .timeout(Duration.ofSeconds(30))
             .header("Content-Type", "application/json")
             .POST(HttpRequest.BodyPublishers.ofString(objectMapper.writeValueAsString(body)))
             .build();

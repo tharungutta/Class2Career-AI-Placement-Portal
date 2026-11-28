@@ -53,7 +53,7 @@ public class RecruiterController {
 
     @PutMapping("/postings/{id}")
     public PostingSummaryDto updatePosting(
-        @PathVariable Long id,
+        @PathVariable("id") Long id,
         @AuthenticationPrincipal AuthenticatedUser principal,
         @Valid @RequestBody PostingUpsertRequest request
     ) {
@@ -62,7 +62,7 @@ public class RecruiterController {
 
     @PostMapping("/postings/{id}/publish")
     public PostingSummaryDto publishPosting(
-        @PathVariable Long id,
+        @PathVariable("id") Long id,
         @AuthenticationPrincipal AuthenticatedUser principal
     ) {
         return recruiterService.publishPosting(principal.getId(), id);
@@ -70,7 +70,7 @@ public class RecruiterController {
 
     @PostMapping("/postings/{id}/close")
     public PostingSummaryDto closePosting(
-        @PathVariable Long id,
+        @PathVariable("id") Long id,
         @AuthenticationPrincipal AuthenticatedUser principal
     ) {
         return recruiterService.closePosting(principal.getId(), id);
@@ -78,7 +78,7 @@ public class RecruiterController {
 
     @GetMapping("/postings/{id}/applicants")
     public List<RecruiterApplicantDto> listApplicants(
-        @PathVariable Long id,
+        @PathVariable("id") Long id,
         @AuthenticationPrincipal AuthenticatedUser principal
     ) {
         return recruiterService.listApplicants(principal.getId(), id);
@@ -86,7 +86,7 @@ public class RecruiterController {
 
     @PatchMapping("/applications/{applicationId}/status")
     public RecruiterApplicantDto updateApplicationStatus(
-        @PathVariable Long applicationId,
+        @PathVariable("applicationId") Long applicationId,
         @AuthenticationPrincipal AuthenticatedUser principal,
         @Valid @RequestBody UpdateApplicationStatusRequest request
     ) {
@@ -109,7 +109,7 @@ public class RecruiterController {
 
     @DeleteMapping("/drives/{driveId}")
     public ResponseEntity<Void> deleteDrive(
-        @PathVariable Long driveId,
+        @PathVariable("driveId") Long driveId,
         @AuthenticationPrincipal AuthenticatedUser principal
     ) {
         driveService.deleteDrive(principal.getId(), driveId);
