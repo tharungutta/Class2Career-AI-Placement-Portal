@@ -34,6 +34,9 @@ public class CompanyProfile {
     @Column(name = "contact_email", length = 255)
     private String contactEmail;
 
+    @Column(nullable = false)
+    private boolean verified = true;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -63,6 +66,8 @@ public class CompanyProfile {
     public void setWebsite(String website) { this.website = website; }
     public String getLocation() { return location; }
     public void setLocation(String location) { this.location = location; }
+    public boolean isVerified() { return verified; }
+    public void setVerified(boolean verified) { this.verified = verified; }
     public String getDescription() { return description; }
     public void setDescription(String description) { this.description = description; }
     public String getContactEmail() { return contactEmail; }

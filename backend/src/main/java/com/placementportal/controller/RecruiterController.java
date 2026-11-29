@@ -76,6 +76,15 @@ public class RecruiterController {
         return recruiterService.closePosting(principal.getId(), id);
     }
 
+    @PostMapping("/postings/{id}/clone")
+    public ResponseEntity<PostingSummaryDto> clonePosting(
+        @PathVariable("id") Long id,
+        @AuthenticationPrincipal AuthenticatedUser principal
+    ) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+            .body(recruiterService.clonePosting(principal.getId(), id));
+    }
+
     @GetMapping("/postings/{id}/applicants")
     public List<RecruiterApplicantDto> listApplicants(
         @PathVariable("id") Long id,
@@ -91,6 +100,15 @@ public class RecruiterController {
         @Valid @RequestBody UpdateApplicationStatusRequest request
     ) {
         return recruiterService.updateApplicationStatus(principal.getId(), applicationId, request);
+    }
+
+    @PatchMapping("/applications/{applicationId}/evaluation")
+    public RecruiterApplicantDto saveEvaluation(
+        @PathVariable("applicationId") Long applicationId,
+        @AuthenticationPrincipal AuthenticatedUser principal,
+        @Valid @RequestBody SaveApplicationEvaluationRequest request
+    ) {
+        return recruiterService.saveEvaluation(principal.getId(), applicationId, request);
     }
 
     @GetMapping("/drives")

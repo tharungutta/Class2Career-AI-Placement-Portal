@@ -27,6 +27,9 @@ public interface ApplicationRepository extends JpaRepository<Application, Long> 
     @Query("SELECT a FROM Application a JOIN FETCH a.posting p JOIN FETCH a.student s WHERE p.status = :status")
     List<Application> findByPostingStatusWithPostingAndStudent(@Param("status") PostingStatus status);
 
+    @Query("SELECT a FROM Application a JOIN FETCH a.posting p JOIN FETCH a.student s ORDER BY a.appliedAt DESC")
+    List<Application> findAllWithPostingAndStudent();
+
     long countByPostingId(Long postingId);
     long countByStatus(ApplicationStatus status);
 

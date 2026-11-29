@@ -12,6 +12,8 @@ spring:
     locations: classpath:db/migration
 
 app:
+  recruiter:
+    require-approval: false
   google:
     client-id: "test-google-client-id"
   quiz:

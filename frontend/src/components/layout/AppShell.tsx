@@ -11,7 +11,9 @@ import {
   LogOut,
   Menu,
   PlusCircle,
+  UserCheck,
   UserCircle2,
+  Users,
   X,
   type LucideIcon,
 } from 'lucide-react'
@@ -102,6 +104,8 @@ export function AppShell({
     }
     return [
       { to: '/admin/dashboard', label: 'Placement overview', icon: LayoutDashboard },
+      { to: '/admin/students', label: 'Students', icon: Users },
+      { to: '/admin/recruiters', label: 'Recruiters', icon: UserCheck },
       { to: '/companies', label: 'Company directory', icon: Building2 },
       { to: '/drives', label: 'Drive calendar', icon: CalendarDays },
       { to: '/opportunities', label: 'Published openings', icon: Briefcase },

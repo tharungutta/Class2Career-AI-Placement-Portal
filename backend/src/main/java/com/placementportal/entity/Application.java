@@ -30,6 +30,18 @@ public class Application {
     @Column(name = "cover_note", length = 1000)
     private String coverNote;
 
+    @Column(name = "dsa_score")
+    private Integer dsaScore;
+
+    @Column(name = "system_design_score")
+    private Integer systemDesignScore;
+
+    @Column(name = "hr_score")
+    private Integer hrScore;
+
+    @Column(name = "evaluation_summary", length = 500)
+    private String evaluationSummary;
+
     @Column(name = "applied_at", nullable = false, updatable = false)
     private Instant appliedAt;
 
@@ -59,6 +71,14 @@ public class Application {
     public void setStatus(ApplicationStatus status) { this.status = status; }
     public String getCoverNote() { return coverNote; }
     public void setCoverNote(String coverNote) { this.coverNote = coverNote; }
+    public Integer getDsaScore() { return dsaScore; }
+    public void setDsaScore(Integer dsaScore) { this.dsaScore = dsaScore; }
+    public Integer getSystemDesignScore() { return systemDesignScore; }
+    public void setSystemDesignScore(Integer systemDesignScore) { this.systemDesignScore = systemDesignScore; }
+    public Integer getHrScore() { return hrScore; }
+    public void setHrScore(Integer hrScore) { this.hrScore = hrScore; }
+    public String getEvaluationSummary() { return evaluationSummary; }
+    public void setEvaluationSummary(String evaluationSummary) { this.evaluationSummary = evaluationSummary; }
     public Instant getAppliedAt() { return appliedAt; }
     public Instant getUpdatedAt() { return updatedAt; }
 }

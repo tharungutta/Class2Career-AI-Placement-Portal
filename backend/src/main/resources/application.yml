@@ -48,6 +48,8 @@ spring:
     connect-retries: 10
 
 app:
+  recruiter:
+    require-approval: ${RECRUITER_REQUIRE_APPROVAL:true}
   google:
     client-id: ${GOOGLE_CLIENT_ID:}
   quiz:

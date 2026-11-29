@@ -16,6 +16,7 @@ interface MetricStatCardProps {
   caption: string
   icon: LucideIcon
   accent?: 'teal' | 'saffron' | 'navy'
+  active?: boolean
 }
 
 export function MetricStatCard({
@@ -27,6 +28,7 @@ export function MetricStatCard({
   caption,
   icon: Icon,
   accent = 'teal',
+  active = false,
 }: MetricStatCardProps) {
   const iconWrap =
     accent === 'saffron'
@@ -35,8 +37,16 @@ export function MetricStatCard({
       ? 'bg-teal-soft text-teal border-teal-border'
       : 'bg-surface-muted text-navy border-navy/10'
 
+  const activeSurface = active
+    ? accent === 'saffron'
+      ? 'border-saffron-border bg-saffron-soft/30 shadow-md'
+      : accent === 'teal'
+      ? 'border-teal-border bg-teal-soft/30 shadow-md'
+      : 'border-navy/30 bg-surface-muted/45 shadow-md'
+    : undefined
+
   return (
-    <SpotlightCard className="h-full p-5">
+    <SpotlightCard className={cn('h-full p-5 transition-colors', activeSurface)}>
       <div className="flex h-full items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
           <p className="text-xs font-medium text-navy-muted">{label}</p>

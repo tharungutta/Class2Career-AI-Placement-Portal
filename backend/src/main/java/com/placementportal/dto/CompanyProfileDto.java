@@ -13,5 +13,6 @@ public record CompanyProfileDto(
     String description,
     String contactEmail,
     long publishedOpeningsCount,
-    List<String> activeRoles
+    List<String> activeRoles,
+    boolean verified
 ) {}

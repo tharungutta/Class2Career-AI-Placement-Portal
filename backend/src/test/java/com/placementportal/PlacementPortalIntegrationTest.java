@@ -373,6 +373,79 @@ class PlacementPortalIntegrationTest {
             .andExpect(jsonPath("$.commonMissingSkills[0].missingApplicationCount").value(1))
             .andReturn();
 
+        mockMvc.perform(get("/api/admin/students").cookie(adminSession.authCookie()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$[0].email").value("student@college.test"))
+            .andExpect(jsonPath("$[0].hasResume").value(true));
+
+        mockMvc.perform(get("/api/admin/recruiters").cookie(adminSession.authCookie()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.length()").value(2));
+
+        mockMvc.perform(get("/api/admin/openings").cookie(adminSession.authCookie()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$[0].id").value(postingId));
+
+        mockMvc.perform(get("/api/admin/applications").param("status", "SHORTLISTED").cookie(adminSession.authCookie()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$[0].status").value("SHORTLISTED"))
+            .andExpect(jsonPath("$[0].studentEmail").value("student@college.test"));
+
+        mockMvc.perform(get("/api/admin/department-report").cookie(adminSession.authCookie()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$[0].department").value("Computer Science"));
+
+        mockMvc.perform(post("/api/admin/openings/" + postingId + "/broadcast")
+                .cookie(adminSession.authCookie(), adminSession.xsrfCookie())
+                .header("X-XSRF-TOKEN", adminSession.xsrfToken()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.postingId").value(postingId));
+
+        // Recruiter saves interview evaluation scorecard and clones posting
+        mockMvc.perform(patch("/api/recruiter/applications/" + applicationId + "/evaluation")
+                .cookie(recruiter1.authCookie(), recruiter1.xsrfCookie())
+                .header("X-XSRF-TOKEN", recruiter1.xsrfToken())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"dsaScore\":9,\"systemDesignScore\":8,\"hrScore\":9,\"evaluationSummary\":\"Strong round\"}"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.dsaScore").value(9));
+
+        mockMvc.perform(post("/api/recruiter/postings/" + postingId + "/clone")
+                .cookie(recruiter1.authCookie(), recruiter1.xsrfCookie())
+                .header("X-XSRF-TOKEN", recruiter1.xsrfToken()))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.status").value("DRAFT"));
+
+        // Recruiter approval gate blocks unverified recruiter from publishing until Admin approves
+        Long rec2Id = userRepository.findByEmailIgnoreCase("rec2@company.test").orElseThrow().getId();
+        mockMvc.perform(patch("/api/admin/recruiters/" + rec2Id + "/verify")
+                .param("verified", "false")
+                .cookie(adminSession.authCookie(), adminSession.xsrfCookie())
+                .header("X-XSRF-TOKEN", adminSession.xsrfToken()))
+            .andExpect(status().isNoContent());
+
+        mockMvc.perform(post("/api/recruiter/postings")
+                .cookie(recruiter2.authCookie(), recruiter2.xsrfCookie())
+                .header("X-XSRF-TOKEN", recruiter2.xsrfToken())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {
+                      "title": "Blocked Role",
+                      "postingType": "JOB",
+                      "location": "Remote",
+                      "description": "Should require admin approval first.",
+                      "requiredSkillIds": [1],
+                      "publishImmediately": true
+                    }
+                    """))
+            .andExpect(status().isForbidden());
+
+        mockMvc.perform(patch("/api/admin/recruiters/" + rec2Id + "/verify")
+                .param("verified", "true")
+                .cookie(adminSession.authCookie(), adminSession.xsrfCookie())
+                .header("X-XSRF-TOKEN", adminSession.xsrfToken()))
+            .andExpect(status().isNoContent());
+
         assertThat(adminRes.getResponse().getContentAsString()).contains("Git");
 
         // Media access checks (student owner & applied recruiter allowed, other recruiter forbidden)

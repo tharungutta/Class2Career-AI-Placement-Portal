@@ -1,16 +1,17 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { PlusCircle } from 'lucide-react'
+import { ClockAlert, Copy, PlusCircle } from 'lucide-react'
 import { recruiterApi } from '@/api/endpoints'
 import { ApiError } from '@/api/client'
 import { AppShell } from '@/components/layout/AppShell'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { PostingStatusBadge, PostingTypeLabel } from '@/components/ui/StatusBadge'
 import { EmptyState, ErrorBanner, LoadingState, SuccessBanner } from '@/components/ui/States'
-import type { PostingSummaryDto } from '@/types/api'
+import type { CompanyProfileDto, PostingSummaryDto } from '@/types/api'
 
 export function RecruiterPostingsPage() {
   const [postings, setPostings] = useState<PostingSummaryDto[]>([])
+  const [company, setCompany] = useState<CompanyProfileDto | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [message, setMessage] = useState<string | null>(null)
@@ -21,8 +22,12 @@ export function RecruiterPostingsPage() {
     setLoading(true)
     setError(null)
     try {
-      const data = await recruiterApi.listPostings()
+      const [data, comp] = await Promise.all([
+        recruiterApi.listPostings(),
+        recruiterApi.getCompany().catch(() => null),
+      ])
       setPostings(data)
+      setCompany(comp)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to load postings')
     } finally {
@@ -63,6 +68,18 @@ export function RecruiterPostingsPage() {
     }
   }
 
+  const handleClone = async (posting: PostingSummaryDto) => {
+    setError(null)
+    setMessage(null)
+    try {
+      const cloned = await recruiterApi.clonePosting(posting.id)
+      setPostings((prev) => [cloned, ...prev])
+      setMessage(`Cloned "${posting.title}" as a draft ("${cloned.title}").`)
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Unable to clone posting')
+    }
+  }
+
   return (
     <AppShell
       title="Job postings"
@@ -78,6 +95,17 @@ export function RecruiterPostingsPage() {
       }
     >
       <div className="space-y-4">
+        {company && !company.verified && (
+          <div className="flex items-start gap-2.5 rounded-2xl border border-amber-200 bg-amber-50/80 px-4 py-3 text-xs text-amber-900">
+            <ClockAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
+            <div>
+              <p className="font-medium">Account awaiting Admin verification</p>
+              <p className="mt-0.5 text-amber-800/90">
+                You can prepare draft postings anytime. Public publishing unlocks once the campus Placement Officer verifies your company profile.
+              </p>
+            </div>
+          </div>
+        )}
         {message && <SuccessBanner message={message} />}
         {error && <ErrorBanner message={error} onRetry={load} />}
 
@@ -147,6 +175,15 @@ export function RecruiterPostingsPage() {
                           >
                             Edit
                           </Link>
+                          <button
+                            type="button"
+                            onClick={() => handleClone(posting)}
+                            title="Clone as draft for a new drive"
+                            className="focus-ring inline-flex items-center gap-1 rounded-full border hairline bg-surface-canvas px-3 py-1 text-xs font-medium text-navy hover:bg-surface-muted"
+                          >
+                            <Copy className="h-3 w-3" />
+                            Clone
+                          </button>
                           {posting.status !== 'PUBLISHED' && (
                             <button
                               type="button"

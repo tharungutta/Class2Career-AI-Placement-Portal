@@ -1,10 +1,15 @@
 import { apiRequest, getCookie, refreshCsrfToken } from './client'
 import type {
+  AdminApplicationRecordDto,
+  AdminBroadcastResultDto,
   AdminDashboardDto,
+  AdminRecruiterSummaryDto,
+  AdminStudentSummaryDto,
   AiPrepRoadmapDto,
   ApplicationStatus,
   AtsReportDto,
   CompanyProfileDto,
+  DepartmentReportRowDto,
   LearningRoadmapDto,
   NotificationSummaryDto,
   PlacementDriveDto,
@@ -286,6 +291,10 @@ export const recruiterApi = {
     apiRequest<PostingSummaryDto>(`/api/recruiter/postings/${id}/close`, {
       method: 'POST',
     }),
+  clonePosting: (id: number) =>
+    apiRequest<PostingSummaryDto>(`/api/recruiter/postings/${id}/clone`, {
+      method: 'POST',
+    }),
   listApplicants: (postingId: number) =>
     apiRequest<RecruiterApplicantDto[]>(`/api/recruiter/postings/${postingId}/applicants`),
   updateApplicationStatus: (
@@ -296,6 +305,19 @@ export const recruiterApi = {
     apiRequest<RecruiterApplicantDto>(`/api/recruiter/applications/${applicationId}/status`, {
       method: 'PATCH',
       body: JSON.stringify({ status, note: note || '' }),
+    }),
+  saveEvaluation: (
+    applicationId: number,
+    payload: {
+      dsaScore: number | null
+      systemDesignScore: number | null
+      hrScore: number | null
+      evaluationSummary: string | null
+    }
+  ) =>
+    apiRequest<RecruiterApplicantDto>(`/api/recruiter/applications/${applicationId}/evaluation`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
     }),
   listDrives: () => apiRequest<PlacementDriveDto[]>('/api/recruiter/drives'),
   createDrive: (payload: {
@@ -317,6 +339,22 @@ export const recruiterApi = {
 
 export const adminApi = {
   dashboard: () => apiRequest<AdminDashboardDto>('/api/admin/dashboard'),
+  students: () => apiRequest<AdminStudentSummaryDto[]>('/api/admin/students'),
+  recruiters: () => apiRequest<AdminRecruiterSummaryDto[]>('/api/admin/recruiters'),
+  verifyRecruiter: (userId: number, verified: boolean) =>
+    apiRequest<void>(`/api/admin/recruiters/${userId}/verify?verified=${verified}`, {
+      method: 'PATCH',
+    }),
+  openings: () => apiRequest<PostingSummaryDto[]>('/api/admin/openings'),
+  broadcastOpening: (postingId: number) =>
+    apiRequest<AdminBroadcastResultDto>(`/api/admin/openings/${postingId}/broadcast`, {
+      method: 'POST',
+    }),
+  applications: (status?: ApplicationStatus) =>
+    apiRequest<AdminApplicationRecordDto[]>(
+      status ? `/api/admin/applications?status=${status}` : '/api/admin/applications'
+    ),
+  departmentReport: () => apiRequest<DepartmentReportRowDto[]>('/api/admin/department-report'),
 }
 
 export const companyApi = {

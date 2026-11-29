@@ -302,6 +302,7 @@ export interface RecruiterApplicantDto {
   department: string | null
   graduationYear: number | null
   cgpa: number | null
+  atsScore: number | null
   hasPhoto: boolean
   photoUrl: string | null
   hasResume: boolean
@@ -310,6 +311,10 @@ export interface RecruiterApplicantDto {
   studentSkills: SkillDto[]
   status: ApplicationStatus
   coverNote: string | null
+  dsaScore: number | null
+  systemDesignScore: number | null
+  hrScore: number | null
+  evaluationSummary: string | null
   appliedAt: string
   updatedAt: string
   skillMatch: SkillMatchDto
@@ -329,6 +334,7 @@ export interface CompanyProfileDto {
   contactEmail: string | null
   publishedOpeningsCount: number
   activeRoles: string[]
+  verified: boolean
 }
 
 export interface CommonMissingSkillDto {
@@ -411,4 +417,88 @@ export interface NotificationDto {
 export interface NotificationSummaryDto {
   unreadCount: number
   items: NotificationDto[]
+}
+
+export interface AdminStudentSummaryDto {
+  userId: number
+  fullName: string
+  email: string
+  department: string | null
+  graduationYear: number | null
+  cgpa: number | null
+  atsScore: number | null
+  atsGrade: string | null
+  hasPhoto: boolean
+  photoUrl: string | null
+  hasResume: boolean
+  resumeFilename: string | null
+  resumeUrl: string | null
+  skills: SkillDto[]
+  applicationsCount: number
+  shortlistedCount: number
+  selectedCount: number
+  registeredAt: string
+}
+
+export interface AdminRecruiterPostingRefDto {
+  id: number
+  title: string
+  postingType: PostingType
+  status: PostingStatus
+  location: string
+  applicantCount: number
+  applicationDeadline: string | null
+}
+
+export interface AdminRecruiterSummaryDto {
+  userId: number
+  fullName: string
+  email: string
+  companyName: string
+  industry: string | null
+  location: string | null
+  website: string | null
+  contactEmail: string | null
+  verified: boolean
+  postings: AdminRecruiterPostingRefDto[]
+  registeredAt: string
+}
+
+export interface DepartmentReportRowDto {
+  department: string
+  totalStudents: number
+  appliedStudents: number
+  shortlistedCount: number
+  selectedCount: number
+  averageCgpa: number
+  averageAtsScore: number
+  topCompensation: string
+}
+
+export interface AdminBroadcastResultDto {
+  postingId: number
+  postingTitle: string
+  notifiedCount: number
+}
+
+export interface AdminApplicationRecordDto {
+  applicationId: number
+  postingId: number
+  postingTitle: string
+  companyName: string
+  postingType: PostingType
+  studentUserId: number
+  studentName: string
+  studentEmail: string
+  department: string | null
+  graduationYear: number | null
+  cgpa: number | null
+  hasPhoto: boolean
+  photoUrl: string | null
+  hasResume: boolean
+  resumeUrl: string | null
+  status: ApplicationStatus
+  appliedAt: string
+  updatedAt: string
+  latestNote: string | null
 }

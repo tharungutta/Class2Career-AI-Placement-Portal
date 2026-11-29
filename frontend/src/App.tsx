@@ -59,6 +59,12 @@ const RecruiterDrivesPage = lazy(() =>
 const AdminDashboardPage = lazy(() =>
   import('@/pages/admin/AdminDashboardPage').then((m) => ({ default: m.AdminDashboardPage }))
 )
+const AdminStudentsPage = lazy(() =>
+  import('@/pages/admin/AdminStudentsPage').then((m) => ({ default: m.AdminStudentsPage }))
+)
+const AdminRecruitersPage = lazy(() =>
+  import('@/pages/admin/AdminRecruitersPage').then((m) => ({ default: m.AdminRecruitersPage }))
+)
 const CompanyDirectoryPage = lazy(() =>
   import('@/pages/admin/CompanyDirectoryPage').then((m) => ({ default: m.CompanyDirectoryPage }))
 )
@@ -229,6 +235,22 @@ export function App() {
               element={
                 <ProtectedRoute allowedRoles={['ADMIN']}>
                   <AdminDashboardPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/students"
+              element={
+                <ProtectedRoute allowedRoles={['ADMIN']}>
+                  <AdminStudentsPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/recruiters"
+              element={
+                <ProtectedRoute allowedRoles={['ADMIN']}>
+                  <AdminRecruitersPage />
                 </ProtectedRoute>
               }
             />

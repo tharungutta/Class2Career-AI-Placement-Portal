@@ -20,6 +20,8 @@ import com.placementportal.security.AuthenticatedUser;
 import com.placementportal.security.GoogleTokenVerifier;
 import com.placementportal.security.JwtService;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseCookie;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -38,6 +40,7 @@ public class AuthService {
     private final JwtService jwtService;
     private final AppSecurityProperties securityProperties;
     private final GoogleTokenVerifier googleTokenVerifier;
+    private final boolean requireRecruiterApproval;
 
     public AuthService(
         UserRepository userRepository,
@@ -48,6 +51,29 @@ public class AuthService {
         AppSecurityProperties securityProperties,
         GoogleTokenVerifier googleTokenVerifier
     ) {
+        this(
+            userRepository,
+            studentProfileRepository,
+            companyProfileRepository,
+            passwordEncoder,
+            jwtService,
+            securityProperties,
+            googleTokenVerifier,
+            true
+        );
+    }
+
+    @Autowired
+    public AuthService(
+        UserRepository userRepository,
+        StudentProfileRepository studentProfileRepository,
+        CompanyProfileRepository companyProfileRepository,
+        PasswordEncoder passwordEncoder,
+        JwtService jwtService,
+        AppSecurityProperties securityProperties,
+        GoogleTokenVerifier googleTokenVerifier,
+        @Value("${app.recruiter.require-approval:true}") boolean requireRecruiterApproval
+    ) {
         this.userRepository = userRepository;
         this.studentProfileRepository = studentProfileRepository;
         this.companyProfileRepository = companyProfileRepository;
@@ -55,6 +81,7 @@ public class AuthService {
         this.jwtService = jwtService;
         this.securityProperties = securityProperties;
         this.googleTokenVerifier = googleTokenVerifier;
+        this.requireRecruiterApproval = requireRecruiterApproval;
     }
 
     @Transactional
@@ -89,6 +116,7 @@ public class AuthService {
             company.setRecruiter(user);
             company.setCompanyName(request.companyName().trim());
             company.setContactEmail(normalizedEmail);
+            company.setVerified(!requireRecruiterApproval);
             companyProfileRepository.save(company);
         }
 
@@ -140,6 +168,7 @@ public class AuthService {
                     : googleUser.fullName() + " Hiring";
                 company.setCompanyName(safeCompany);
                 company.setContactEmail(normalizedEmail);
+                company.setVerified(!requireRecruiterApproval);
                 companyProfileRepository.save(company);
             }
         }

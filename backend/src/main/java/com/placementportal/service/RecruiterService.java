@@ -142,6 +142,9 @@ public class RecruiterService {
         applyPostingFields(posting, request, company);
 
         if (request.publishImmediately()) {
+            if (!company.isVerified()) {
+                throw new ForbiddenException("Your recruiter account is pending Admin verification before postings can be published publicly.");
+            }
             posting.setStatus(PostingStatus.PUBLISHED);
             posting.setPublishedAt(Instant.now());
         } else {
@@ -173,6 +176,10 @@ public class RecruiterService {
     @Transactional
     public PostingSummaryDto publishPosting(Long recruiterId, Long postingId) {
         JobPosting posting = loadOwnedPosting(recruiterId, postingId);
+        CompanyProfile company = posting.getCompanyProfile();
+        if (company != null && !company.isVerified()) {
+            throw new ForbiddenException("Your recruiter account is pending Admin verification before postings can be published publicly.");
+        }
         posting.setStatus(PostingStatus.PUBLISHED);
         if (posting.getPublishedAt() == null) {
             posting.setPublishedAt(Instant.now());
@@ -182,6 +189,40 @@ public class RecruiterService {
         List<Skill> skills = postingSkillRepository.findByPostingIdWithSkill(postingId)
             .stream().map(PostingSkill::getSkill).toList();
         return toSummaryDto(posting, skills, applicationRepository.countByPostingId(postingId));
+    }
+
+    @Transactional
+    public PostingSummaryDto clonePosting(Long recruiterId, Long postingId) {
+        JobPosting source = loadOwnedPosting(recruiterId, postingId);
+        List<Skill> sourceSkills = postingSkillRepository.findByPostingIdWithSkill(postingId)
+            .stream().map(PostingSkill::getSkill).toList();
+
+        JobPosting copy = new JobPosting();
+        copy.setRecruiter(source.getRecruiter());
+        copy.setCompanyProfile(source.getCompanyProfile());
+        copy.setCompanyName(source.getCompanyName());
+        String baseTitle = source.getTitle().endsWith(" (Copy)")
+            ? source.getTitle()
+            : source.getTitle() + " (Copy)";
+        copy.setTitle(baseTitle.length() > 160 ? baseTitle.substring(0, 160) : baseTitle);
+        copy.setPostingType(source.getPostingType());
+        copy.setLocation(source.getLocation());
+        copy.setCompensation(source.getCompensation());
+        copy.setDescription(source.getDescription());
+        copy.setMinCgpa(source.getMinCgpa());
+        copy.setEligibleDepartments(source.getEligibleDepartments());
+        copy.setEligibleGraduationYear(source.getEligibleGraduationYear());
+        copy.setApplicationDeadline(java.time.LocalDate.now().plusDays(14));
+        copy.setStatus(PostingStatus.DRAFT);
+        copy = jobPostingRepository.save(copy);
+
+        for (Skill skill : sourceSkills) {
+            PostingSkill ps = new PostingSkill();
+            ps.setPosting(copy);
+            ps.setSkill(skill);
+            postingSkillRepository.save(ps);
+        }
+        return toSummaryDto(copy, sourceSkills, 0L);
     }
 
     @Transactional
@@ -247,6 +288,7 @@ public class RecruiterService {
                     profile != null ? profile.getDepartment() : null,
                     profile != null ? profile.getGraduationYear() : null,
                     profile != null ? profile.getCgpa() : null,
+                    profile != null ? profile.getAtsScore() : null,
                     hasPhoto,
                     hasPhoto ? "/api/students/" + studentId + "/photo?v=" + profile.getUpdatedAt().toEpochMilli() : null,
                     hasResume,
@@ -255,6 +297,10 @@ public class RecruiterService {
                     studentSkills.stream().map(SkillService::toDto).toList(),
                     app.getStatus(),
                     app.getCoverNote(),
+                    app.getDsaScore(),
+                    app.getSystemDesignScore(),
+                    app.getHrScore(),
+                    app.getEvaluationSummary(),
                     app.getAppliedAt(),
                     app.getUpdatedAt(),
                     skillMatch,
@@ -331,6 +377,7 @@ public class RecruiterService {
             profile != null ? profile.getDepartment() : null,
             profile != null ? profile.getGraduationYear() : null,
             profile != null ? profile.getCgpa() : null,
+            profile != null ? profile.getAtsScore() : null,
             hasPhoto,
             hasPhoto ? "/api/students/" + studentId + "/photo?v=" + profile.getUpdatedAt().toEpochMilli() : null,
             hasResume,
@@ -339,6 +386,73 @@ public class RecruiterService {
             studentSkills.stream().map(SkillService::toDto).toList(),
             app.getStatus(),
             app.getCoverNote(),
+            app.getDsaScore(),
+            app.getSystemDesignScore(),
+            app.getHrScore(),
+            app.getEvaluationSummary(),
+            app.getAppliedAt(),
+            app.getUpdatedAt(),
+            skillGapService.computeSkillMatch(requiredSkills, studentSkillIds),
+            skillGapService.evaluateEligibility(posting, profile),
+            fullHistory
+        );
+    }
+
+    @Transactional
+    public RecruiterApplicantDto saveEvaluation(
+        Long recruiterId,
+        Long applicationId,
+        SaveApplicationEvaluationRequest request
+    ) {
+        Application app = applicationRepository.findById(applicationId)
+            .orElseThrow(() -> new ResourceNotFoundException("Application not found"));
+        JobPosting posting = app.getPosting();
+        if (!posting.getRecruiter().getId().equals(recruiterId)) {
+            throw new ForbiddenException("You do not have permission to evaluate applicants for another recruiter's posting");
+        }
+        app.setDsaScore(request.dsaScore());
+        app.setSystemDesignScore(request.systemDesignScore());
+        app.setHrScore(request.hrScore());
+        app.setEvaluationSummary(trimOrNull(request.evaluationSummary()));
+        app = applicationRepository.save(app);
+
+        Long studentId = app.getStudent().getId();
+        StudentProfile profile = studentProfileRepository.findByUserId(studentId).orElse(null);
+        List<Skill> studentSkills = profile == null
+            ? List.of()
+            : studentSkillRepository.findByStudentProfileIdWithSkill(profile.getId())
+                .stream().map(StudentSkill::getSkill).toList();
+        Set<Long> studentSkillIds = studentSkills.stream().map(Skill::getId).collect(Collectors.toSet());
+        List<Skill> requiredSkills = postingSkillRepository.findByPostingIdWithSkill(posting.getId())
+            .stream().map(PostingSkill::getSkill).toList();
+        List<ApplicationStatusHistoryDto> fullHistory = historyRepository
+            .findByApplicationIdWithActor(app.getId())
+            .stream().map(ApplicationService::toHistoryDto).toList();
+
+        boolean hasPhoto = profile != null && profile.getPhotoData() != null && profile.getPhotoData().length > 0;
+        boolean hasResume = profile != null && profile.getResumeData() != null && profile.getResumeData().length > 0;
+
+        return new RecruiterApplicantDto(
+            app.getId(),
+            studentId,
+            app.getStudent().getFullName(),
+            app.getStudent().getEmail(),
+            profile != null ? profile.getDepartment() : null,
+            profile != null ? profile.getGraduationYear() : null,
+            profile != null ? profile.getCgpa() : null,
+            profile != null ? profile.getAtsScore() : null,
+            hasPhoto,
+            hasPhoto ? "/api/students/" + studentId + "/photo?v=" + profile.getUpdatedAt().toEpochMilli() : null,
+            hasResume,
+            profile != null ? profile.getResumeFilename() : null,
+            hasResume ? "/api/students/" + studentId + "/resume" : null,
+            studentSkills.stream().map(SkillService::toDto).toList(),
+            app.getStatus(),
+            app.getCoverNote(),
+            app.getDsaScore(),
+            app.getSystemDesignScore(),
+            app.getHrScore(),
+            app.getEvaluationSummary(),
             app.getAppliedAt(),
             app.getUpdatedAt(),
             skillGapService.computeSkillMatch(requiredSkills, studentSkillIds),
@@ -449,7 +563,8 @@ public class RecruiterService {
             company.getDescription(),
             company.getContactEmail(),
             publishedOpeningsCount,
-            activeRoles
+            activeRoles,
+            company.isVerified()
         );
     }
 
