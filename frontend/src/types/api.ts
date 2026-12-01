@@ -57,6 +57,15 @@ export interface AtsDeficitDto {
   impact: string
 }
 
+export interface AtsRagSourceDto {
+  sourceType: string
+  title: string
+  relevancePercent: number
+  excerpt: string
+  matchedTerms: string[]
+  missingTerms: string[]
+}
+
 export interface AtsReportDto {
   score: number
   grade: string
@@ -75,6 +84,9 @@ export interface AtsReportDto {
   wordCount: number
   analyzedAt: string
   extractedPreview: string
+  ragEngine: string
+  ragSummary: string
+  ragSources: AtsRagSourceDto[]
 }
 
 export interface SkillQuizQuestionDto {
@@ -240,6 +252,8 @@ export interface StudentApplicationDto {
   appliedAt: string
   updatedAt: string
   history: ApplicationStatusHistoryDto[]
+  hiringRounds?: string[]
+  currentRoundIndex?: number
 }
 
 export interface PostingSummaryDto {
@@ -262,6 +276,7 @@ export interface PostingSummaryDto {
   createdAt: string
   skillMatch: SkillMatchDto | null
   eligibility: EligibilityResultDto | null
+  hiringRounds?: string[]
 }
 
 export interface PostingDetailDto {
@@ -292,6 +307,7 @@ export interface PostingDetailDto {
   roadmap: LearningRoadmapDto | null
   alreadyApplied: boolean
   myApplication: StudentApplicationDto | null
+  hiringRounds?: string[]
 }
 
 export interface RecruiterApplicantDto {
@@ -320,6 +336,8 @@ export interface RecruiterApplicantDto {
   skillMatch: SkillMatchDto
   eligibility: EligibilityResultDto
   history: ApplicationStatusHistoryDto[]
+  hiringRounds?: string[]
+  currentRoundIndex?: number
 }
 
 export interface CompanyProfileDto {
@@ -344,6 +362,44 @@ export interface CommonMissingSkillDto {
   missingApplicationCount: number
 }
 
+export interface AdminDailyTrendDto {
+  dateLabel: string
+  applicationsCount: number
+  shortlistedCount: number
+  selectedCount: number
+}
+
+export interface AdminCompanyHiringStatDto {
+  companyName: string
+  publishedOpenings: number
+  totalApplications: number
+  shortlistedCount: number
+  selectedCount: number
+}
+
+export interface AdminSkillSupplyDemandDto {
+  skillId: number
+  skillName: string
+  category: string
+  demandingPostingsCount: number
+  verifiedStudentsCount: number
+}
+
+export interface RecruiterPostingAnalyticsDto {
+  postingId: number
+  postingTitle: string
+  postingType: PostingType
+  status: PostingStatus
+  totalApplicants: number
+  appliedCount: number
+  shortlistedCount: number
+  selectedCount: number
+  rejectedCount: number
+  avgSkillMatchPercent: number
+  eligibleCount: number
+  eligibilityPassPercent: number
+}
+
 export interface AdminDashboardDto {
   publishedOpenings: number
   totalPostings: number
@@ -356,6 +412,9 @@ export interface AdminDashboardDto {
   jobCount: number
   internshipCount: number
   commonMissingSkills: CommonMissingSkillDto[]
+  dailyApplicationTrend: AdminDailyTrendDto[]
+  topHiringCompanies: AdminCompanyHiringStatDto[]
+  skillDemandSupply: AdminSkillSupplyDemandDto[]
 }
 
 export interface PlacementDriveDto {
@@ -501,4 +560,68 @@ export interface AdminApplicationRecordDto {
   appliedAt: string
   updatedAt: string
   latestNote: string | null
+}
+
+export interface ProctoringEventDto {
+  eventType: string
+  detail: string
+  timestamp: string
+  snapshotDataUrl?: string | null
+}
+
+export interface AdminProctoringLogDto {
+  attemptId: number
+  studentId: number
+  studentName: string
+  studentEmail: string
+  skillId: number
+  skillName: string
+  score: number
+  totalQuestions: number
+  percentage: number
+  passed: boolean
+  violationCount: number
+  autoSubmittedReason: string | null
+  proctoringEvents: ProctoringEventDto[]
+  adminOverrideVerified: boolean
+  overrideNote: string | null
+  attemptedAt: string
+}
+
+export interface PlacementPolicyDto {
+  lockAfterSelection: boolean
+  maxCoreOffers: number
+  maxDreamOffers: number
+  dreamCtcThresholdLpa: number
+  upgradeMultiplier: number
+  updatedAt: string
+}
+
+export interface StudentPolicyStatusDto {
+  policy: PlacementPolicyDto
+  selectedOffersCount: number
+  highestSelectedCtcLpa: number | null
+  applicationsLockedForStandardRoles: boolean
+  minNextEligibleCtcLpa: number
+  summaryMessage: string
+}
+
+export interface AlumniInsightDto {
+  id: number
+  recruiterId: number
+  authorName: string
+  graduationYear: number | null
+  currentRole: string
+  insightType: string
+  roundDetails: string
+  resumeTips: string | null
+  referralAvailable: boolean
+  createdAt: string
+}
+
+export interface DriveReminderResultDto {
+  upcomingDrivesCount: number
+  closingPostingsCount: number
+  notificationsSent: number
+  digestMessage: string
 }

@@ -4,7 +4,9 @@ import {
   ArrowLeft,
   Building2,
   CalendarClock,
+  CalendarPlus,
   CheckCircle2,
+  Download,
   ExternalLink,
   Eye,
   FileSearch,
@@ -15,7 +17,7 @@ import {
   X,
   XCircle,
 } from 'lucide-react'
-import { postingApi, studentApi } from '@/api/endpoints'
+import { policyApi, postingApi, studentApi } from '@/api/endpoints'
 import { ApiError } from '@/api/client'
 import { useAuth } from '@/context/AuthContext'
 import { AppShell } from '@/components/layout/AppShell'
@@ -29,8 +31,9 @@ import { ShimmerButton } from '@/components/ui/ShimmerButton'
 import { SpotlightCard } from '@/components/ui/SpotlightCard'
 import { EligibilityBadge, PostingStatusBadge, PostingTypeLabel } from '@/components/ui/StatusBadge'
 import { ErrorBanner, LoadingState, SuccessBanner } from '@/components/ui/States'
+import { buildPostingDeadlineGoogleUrl, downloadPostingDeadlineIcs } from '@/lib/calendar'
 import { cn, formatDate } from '@/lib/utils'
-import type { PostingDetailDto, StudentProfileDto } from '@/types/api'
+import type { PostingDetailDto, StudentPolicyStatusDto, StudentProfileDto } from '@/types/api'
 
 export function OpportunityDetailPage() {
   const { id } = useParams()
@@ -38,6 +41,7 @@ export function OpportunityDetailPage() {
   const { user } = useAuth()
   const [detail, setDetail] = useState<PostingDetailDto | null>(null)
   const [studentProfile, setStudentProfile] = useState<StudentProfileDto | null>(null)
+  const [policyStatus, setPolicyStatus] = useState<StudentPolicyStatusDto | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [actionMessage, setActionMessage] = useState<string | null>(null)
@@ -58,12 +62,14 @@ export function OpportunityDetailPage() {
     setLoading(true)
     setError(null)
     try {
-      const [data, profileData] = await Promise.all([
+      const [data, profileData, policyData] = await Promise.all([
         postingApi.detail(postingId),
         user?.role === 'STUDENT' ? studentApi.getProfile().catch(() => null) : Promise.resolve(null),
+        user?.role === 'STUDENT' ? policyApi.myStatus().catch(() => null) : Promise.resolve(null),
       ])
       setDetail(data)
       setStudentProfile(profileData)
+      setPolicyStatus(policyData)
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Unable to load opportunity details')
     } finally {
@@ -338,10 +344,64 @@ export function OpportunityDetailPage() {
                   )}
                 </div>
 
+                {detail.applicationDeadline && (detail.daysRemaining ?? 0) >= 0 && (
+                  <div className="mt-3 flex flex-wrap items-center gap-2">
+                    {(() => {
+                      const gcal = buildPostingDeadlineGoogleUrl(detail)
+                      return gcal ? (
+                        <a
+                          href={gcal}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="focus-ring inline-flex h-8 items-center gap-1.5 rounded-full border border-teal-border bg-teal-soft px-3 text-[11px] font-medium text-teal hover:bg-teal hover:text-white"
+                        >
+                          <CalendarPlus className="h-3.5 w-3.5" />
+                          Sync deadline to Google Calendar
+                        </a>
+                      ) : null
+                    })()}
+                    <button
+                      type="button"
+                      onClick={() => downloadPostingDeadlineIcs(detail)}
+                      className="focus-ring inline-flex h-8 items-center gap-1.5 rounded-full border hairline bg-surface-canvas px-3 text-[11px] font-medium text-navy hover:bg-surface-muted"
+                    >
+                      <Download className="h-3.5 w-3.5" />
+                      Download deadline .ics
+                    </button>
+                  </div>
+                )}
+
+                {policyStatus && policyStatus.selectedOffersCount > 0 && (
+                  <div className="mt-3 rounded-2xl border border-saffron-border bg-saffron-soft/75 px-3.5 py-2.5 text-xs text-saffron-deep">
+                    <strong>Placement Policy Status:</strong> {policyStatus.summaryMessage}
+                  </div>
+                )}
+
                 <h2 className="mt-4 text-base font-medium text-navy">Role overview</h2>
                 <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-navy-secondary">
                   {detail.description}
                 </p>
+
+                {detail.hiringRounds && detail.hiringRounds.length > 0 && (
+                  <div className="mt-4 rounded-xl border hairline bg-surface-canvas p-4">
+                    <p className="text-xs font-semibold uppercase tracking-wider text-navy-muted">
+                      Hiring Process ({detail.hiringRounds.length} Rounds)
+                    </p>
+                    <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                      {detail.hiringRounds.map((roundName, idx) => (
+                        <span
+                          key={`${roundName}-${idx}`}
+                          className="inline-flex items-center gap-1.5 rounded-full border hairline bg-surface-card px-3 py-1 text-xs font-medium text-navy"
+                        >
+                          <span className="flex h-4 w-4 items-center justify-center rounded-full bg-teal-soft font-mono text-[10px] font-semibold text-teal">
+                            {idx + 1}
+                          </span>
+                          {roundName}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
 
                 <div className="mt-5 rounded-xl border hairline bg-surface-canvas p-4">
                   <div className="flex items-center gap-2 text-sm font-medium text-navy">

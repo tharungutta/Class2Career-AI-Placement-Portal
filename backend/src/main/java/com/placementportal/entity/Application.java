@@ -42,6 +42,9 @@ public class Application {
     @Column(name = "evaluation_summary", length = 500)
     private String evaluationSummary;
 
+    @Column(name = "current_round_index", nullable = false)
+    private int currentRoundIndex;
+
     @Column(name = "applied_at", nullable = false, updatable = false)
     private Instant appliedAt;
 
@@ -79,6 +82,8 @@ public class Application {
     public void setHrScore(Integer hrScore) { this.hrScore = hrScore; }
     public String getEvaluationSummary() { return evaluationSummary; }
     public void setEvaluationSummary(String evaluationSummary) { this.evaluationSummary = evaluationSummary; }
+    public int getCurrentRoundIndex() { return currentRoundIndex; }
+    public void setCurrentRoundIndex(int currentRoundIndex) { this.currentRoundIndex = currentRoundIndex; }
     public Instant getAppliedAt() { return appliedAt; }
     public Instant getUpdatedAt() { return updatedAt; }
 }

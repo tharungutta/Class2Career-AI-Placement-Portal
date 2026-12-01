@@ -32,6 +32,30 @@ public class PostingService {
     private final ApplicationStatusHistoryRepository historyRepository;
     private final UserRepository userRepository;
     private final SkillGapService skillGapService;
+    private final PlacementPolicyService placementPolicyService;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public PostingService(
+        JobPostingRepository jobPostingRepository,
+        PostingSkillRepository postingSkillRepository,
+        StudentProfileRepository studentProfileRepository,
+        StudentSkillRepository studentSkillRepository,
+        ApplicationRepository applicationRepository,
+        ApplicationStatusHistoryRepository historyRepository,
+        UserRepository userRepository,
+        SkillGapService skillGapService,
+        PlacementPolicyService placementPolicyService
+    ) {
+        this.jobPostingRepository = jobPostingRepository;
+        this.postingSkillRepository = postingSkillRepository;
+        this.studentProfileRepository = studentProfileRepository;
+        this.studentSkillRepository = studentSkillRepository;
+        this.applicationRepository = applicationRepository;
+        this.historyRepository = historyRepository;
+        this.userRepository = userRepository;
+        this.skillGapService = skillGapService;
+        this.placementPolicyService = placementPolicyService;
+    }
 
     public PostingService(
         JobPostingRepository jobPostingRepository,
@@ -43,14 +67,17 @@ public class PostingService {
         UserRepository userRepository,
         SkillGapService skillGapService
     ) {
-        this.jobPostingRepository = jobPostingRepository;
-        this.postingSkillRepository = postingSkillRepository;
-        this.studentProfileRepository = studentProfileRepository;
-        this.studentSkillRepository = studentSkillRepository;
-        this.applicationRepository = applicationRepository;
-        this.historyRepository = historyRepository;
-        this.userRepository = userRepository;
-        this.skillGapService = skillGapService;
+        this(
+            jobPostingRepository,
+            postingSkillRepository,
+            studentProfileRepository,
+            studentSkillRepository,
+            applicationRepository,
+            historyRepository,
+            userRepository,
+            skillGapService,
+            null
+        );
     }
 
     @Transactional(readOnly = true)
@@ -132,7 +159,8 @@ public class PostingService {
                     p.getPublishedAt(),
                     p.getCreatedAt(),
                     skillMatch,
-                    eligibility
+                    eligibility,
+                    parseHiringRounds(p.getHiringRoundsJson())
                 );
             })
             .toList();
@@ -208,7 +236,8 @@ public class PostingService {
             eligibility,
             roadmap,
             alreadyApplied,
-            myApplication
+            myApplication,
+            parseHiringRounds(posting.getHiringRoundsJson())
         );
     }
 
@@ -240,6 +269,10 @@ public class PostingService {
         if (!atsEligible) {
             String scoreLabel = profile.getAtsScore() != null ? profile.getAtsScore() + "%" : "not yet audited";
             throw new ForbiddenException("An ATS score above 80% is required to apply (current: " + scoreLabel + "). Run the ATS Checker and address the suggested improvements.");
+        }
+
+        if (placementPolicyService != null) {
+            placementPolicyService.assertStudentCanApply(studentId, posting);
         }
 
         User student = userRepository.findById(studentId)
@@ -349,11 +382,50 @@ public class PostingService {
                     p.getPublishedAt(),
                     p.getCreatedAt(),
                     skillMatch,
-                    eligibility
+                    eligibility,
+                    parseHiringRounds(p.getHiringRoundsJson())
                 );
             })
             .sorted((a, b) -> b.applicationDeadline().compareTo(a.applicationDeadline()))
             .toList();
+    }
+
+    private static final com.fasterxml.jackson.databind.ObjectMapper ROUNDS_MAPPER =
+        new com.fasterxml.jackson.databind.ObjectMapper();
+
+    public static List<String> parseHiringRounds(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return List.of();
+        }
+        try {
+            List<String> list = ROUNDS_MAPPER.readValue(
+                raw,
+                new com.fasterxml.jackson.core.type.TypeReference<List<String>>() {}
+            );
+            return list == null
+                ? List.of()
+                : list.stream().filter(s -> s != null && !s.isBlank()).map(String::trim).toList();
+        } catch (Exception e) {
+            return List.of();
+        }
+    }
+
+    public static String serializeHiringRounds(List<String> rounds) {
+        if (rounds == null || rounds.isEmpty()) {
+            return null;
+        }
+        List<String> clean = rounds.stream()
+            .filter(s -> s != null && !s.isBlank())
+            .map(String::trim)
+            .toList();
+        if (clean.isEmpty()) {
+            return null;
+        }
+        try {
+            return ROUNDS_MAPPER.writeValueAsString(clean);
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     public static boolean isExpired(JobPosting posting) {

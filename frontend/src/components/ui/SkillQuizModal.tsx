@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { motion, useReducedMotion } from 'motion/react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import {
+  AlertTriangle,
   Award,
   Bookmark,
   Camera,
@@ -12,26 +13,73 @@ import {
   Circle,
   Clock,
   ExternalLink,
+  Laptop,
   Maximize2,
   Mic,
   MicOff,
   RotateCcw,
+  ScanFace,
   Send,
   ShieldAlert,
   ShieldCheck,
+  Smartphone,
   Sparkles,
+  Users,
   X,
   XCircle,
 } from 'lucide-react'
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Cell,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts'
 import { studentApi } from '@/api/endpoints'
 import { ApiError } from '@/api/client'
 import { AnimatedCircularProgressBar } from '@/components/ui/AnimatedCircularProgressBar'
+import { AnimatedTabs } from '@/components/ui/AnimatedTabs'
 import { BlurText } from '@/components/ui/BlurText'
+import { NumberTicker } from '@/components/ui/NumberTicker'
 import { ShimmerButton } from '@/components/ui/ShimmerButton'
 import { SpotlightCard } from '@/components/ui/SpotlightCard'
 import { ErrorBanner, LoadingState } from '@/components/ui/States'
-import { cn } from '@/lib/utils'
-import type { SkillDto, SkillQuizDto, SkillQuizResultDto, StudentProfileDto } from '@/types/api'
+import { cn, isMobileQuizBlocked } from '@/lib/utils'
+import type {
+  ProctoringEventDto,
+  SkillDto,
+  SkillQuizDto,
+  SkillQuizResultDto,
+  StudentProfileDto,
+} from '@/types/api'
+
+function getFullscreenElement(): Element | null {
+  const doc = document as Document & { webkitFullscreenElement?: Element | null }
+  return document.fullscreenElement ?? doc.webkitFullscreenElement ?? null
+}
+
+async function enterFullscreenStrict(el: HTMLElement | null): Promise<boolean> {
+  const targets = [el, document.documentElement].filter((t): t is HTMLElement => Boolean(t))
+  for (const target of targets) {
+    try {
+      const anyTarget = target as HTMLElement & { webkitRequestFullscreen?: () => Promise<void> | void }
+      if (typeof target.requestFullscreen === 'function') {
+        await target.requestFullscreen()
+      } else if (typeof anyTarget.webkitRequestFullscreen === 'function') {
+        await anyTarget.webkitRequestFullscreen()
+      }
+      if (getFullscreenElement()) {
+        return true
+      }
+    } catch {
+      // Try next fallback element
+    }
+  }
+  return Boolean(getFullscreenElement())
+}
 
 interface SkillQuizModalProps {
   skill: SkillDto | null
@@ -77,6 +125,80 @@ export function SkillQuizModal({ skill, onClose, onProfileUpdated }: SkillQuizMo
   const [micAvailable, setMicAvailable] = useState(false)
   const [micMuted, setMicMuted] = useState(false)
   const [audioLevel, setAudioLevel] = useState(0)
+  const [mobileBlocked, setMobileBlocked] = useState<boolean>(() => isMobileQuizBlocked())
+  const [fullscreenRetryNeeded, setFullscreenRetryNeeded] = useState(false)
+  const [reportTab, setReportTab] = useState<'SUMMARY' | 'CONCEPTS' | 'REVIEW'>('SUMMARY')
+  const [timeTakenSeconds, setTimeTakenSeconds] = useState(0)
+  const [aiStatusLabel, setAiStatusLabel] = useState('AI Vision Warming Up...')
+  const [warningPopup, setWarningPopup] = useState<{
+    kind: 'OUT_OF_SCREEN' | 'MULTI_PERSON' | 'MOBILE_PHONE'
+    title: string
+    message: string
+    strikeText: string
+  } | null>(null)
+  const proctoringEventsRef = useRef<ProctoringEventDto[]>([])
+  const examStartAtRef = useRef<number | null>(null)
+  const overlayCanvasRef = useRef<HTMLCanvasElement | null>(null)
+  const aiModelRef = useRef<{
+    detect: (input: HTMLVideoElement, maxNumBoxes?: number, minScore?: number) => Promise<Array<{ class: string; score: number; bbox: [number, number, number, number] }>>
+  } | null>(null)
+  const strikesRef = useRef({ outOfScreen: 0, multiPerson: 0, mobilePhone: 0 })
+  const lastStrikeAtRef = useRef({ outOfScreen: 0, multiPerson: 0, mobilePhone: 0 })
+
+  const snapshotCountRef = useRef(0)
+
+  const announceProctorWarning = useCallback((spokenText: string) => {
+    try {
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        window.speechSynthesis.cancel()
+        const utterance = new SpeechSynthesisUtterance(spokenText)
+        utterance.rate = 1.0
+        utterance.pitch = 1.0
+        window.speechSynthesis.speak(utterance)
+      }
+    } catch {
+      // Ignore if speech synthesis blocked by browser policy
+    }
+  }, [])
+
+  const captureEvidenceSnapshot = useCallback((): string | null => {
+    if (snapshotCountRef.current >= 3) return null
+    const video = videoRef.current
+    if (!video || video.readyState < 2 || video.videoWidth === 0) return null
+    try {
+      const cap = document.createElement('canvas')
+      cap.width = 240
+      cap.height = 135
+      const cctx = cap.getContext('2d')
+      if (!cctx) return null
+      cctx.drawImage(video, 0, 0, cap.width, cap.height)
+      if (overlayCanvasRef.current) {
+        cctx.drawImage(overlayCanvasRef.current, 0, 0, cap.width, cap.height)
+      }
+      snapshotCountRef.current += 1
+      return cap.toDataURL('image/jpeg', 0.5)
+    } catch {
+      return null
+    }
+  }, [])
+
+  const recordProctoringEvent = useCallback(
+    (eventType: string, detail: string, includeSnapshot = false) => {
+      const snapshotDataUrl = includeSnapshot ? captureEvidenceSnapshot() : null
+      proctoringEventsRef.current = [
+        ...proctoringEventsRef.current,
+        { eventType, detail, timestamp: new Date().toISOString(), snapshotDataUrl },
+      ]
+    },
+    [captureEvidenceSnapshot]
+  )
+
+  useEffect(() => {
+    const syncViewport = () => setMobileBlocked(isMobileQuizBlocked())
+    syncViewport()
+    window.addEventListener('resize', syncViewport)
+    return () => window.removeEventListener('resize', syncViewport)
+  }, [])
 
   const containerRef = useRef<HTMLDivElement | null>(null)
   const videoRef = useRef<HTMLVideoElement | null>(null)
@@ -132,7 +254,7 @@ export function SkillQuizModal({ skill, onClose, onProfileUpdated }: SkillQuizMo
   }, [])
 
   const exitFullscreenSafe = useCallback(() => {
-    if (document.fullscreenElement) {
+    if (getFullscreenElement()) {
       document.exitFullscreen().catch(() => {})
     }
   }, [])
@@ -143,6 +265,17 @@ export function SkillQuizModal({ skill, onClose, onProfileUpdated }: SkillQuizMo
       if (!activeQuiz || autoSubmitTriggeredRef.current) return
       autoSubmitTriggeredRef.current = true
       strictArmedRef.current = false
+      setWarningPopup(null)
+
+      const elapsed = examStartAtRef.current
+        ? Math.max(1, Math.min(EXAM_DURATION_SECONDS, Math.round((Date.now() - examStartAtRef.current) / 1000)))
+        : 0
+      setTimeTakenSeconds(elapsed)
+
+      if (autoReason) {
+        recordProctoringEvent('AUTO_SUBMITTED', autoReason, true)
+        announceProctorWarning(`Assessment auto submitted. ${autoReason}`)
+      }
 
       setSubmitting(true)
       setError(null)
@@ -153,11 +286,13 @@ export function SkillQuizModal({ skill, onClose, onProfileUpdated }: SkillQuizMo
           activeQuiz.skillId,
           latestAnswers,
           activeQuiz.quizSessionToken,
-          autoReason
+          autoReason,
+          proctoringEventsRef.current
         )
         stopProctoringMedia()
         exitFullscreenSafe()
         setExamStarted(false)
+        setReportTab('SUMMARY')
         setResult(res)
         setCooldownLeft(res.cooldownSecondsRemaining ?? 0)
         onProfileUpdated(res.updatedProfile, res.passed ? res.skillName : undefined)
@@ -169,7 +304,7 @@ export function SkillQuizModal({ skill, onClose, onProfileUpdated }: SkillQuizMo
         setSubmitting(false)
       }
     },
-    [stopProctoringMedia, exitFullscreenSafe, onProfileUpdated]
+    [stopProctoringMedia, exitFullscreenSafe, onProfileUpdated, recordProctoringEvent]
   )
 
   const fetchQuizSession = useCallback(async (targetSkill: SkillDto) => {
@@ -203,6 +338,12 @@ export function SkillQuizModal({ skill, onClose, onProfileUpdated }: SkillQuizMo
       setResult(null)
       setError(null)
       setExamStarted(false)
+      return
+    }
+    if (isMobileQuizBlocked()) {
+      setMobileBlocked(true)
+      stopProctoringMedia()
+      exitFullscreenSafe()
       return
     }
     fetchQuizSession(skill)
@@ -242,34 +383,46 @@ export function SkillQuizModal({ skill, onClose, onProfileUpdated }: SkillQuizMo
     if (!examStarted || result) return
 
     const onFullscreenChange = () => {
-      const active = Boolean(document.fullscreenElement)
+      const active = Boolean(getFullscreenElement())
       setIsFullscreen(active)
-      if (!active && enteredFullscreenRef.current && strictArmedRef.current) {
+      if (!active && strictArmedRef.current) {
+        recordProctoringEvent('FULLSCREEN_EXIT', 'Exited fullscreen mode')
         submitAssessment('Exited fullscreen mode during assessment — exam auto-submitted.')
       }
     }
 
     const onVisibilityChange = () => {
       if (document.hidden && strictArmedRef.current) {
+        recordProctoringEvent('TAB_SWITCH', 'Switched browser tab')
         submitAssessment('Tab switch detected during assessment — exam auto-submitted.')
       }
     }
 
     const onWindowBlur = () => {
       if (strictArmedRef.current) {
+        recordProctoringEvent('WINDOW_BLUR', 'Window or popup focus lost')
         submitAssessment('Popup or external window focus detected — exam auto-submitted.')
       }
     }
 
     document.addEventListener('fullscreenchange', onFullscreenChange)
+    document.addEventListener('webkitfullscreenchange', onFullscreenChange)
     document.addEventListener('visibilitychange', onVisibilityChange)
     window.addEventListener('blur', onWindowBlur)
+    const fsWatchdog = window.setInterval(() => {
+      if (strictArmedRef.current && enteredFullscreenRef.current && !getFullscreenElement()) {
+        recordProctoringEvent('FULLSCREEN_EXIT', 'Fullscreen watchdog detected exit')
+        submitAssessment('Exited fullscreen mode during assessment — exam auto-submitted.')
+      }
+    }, 600)
     return () => {
+      window.clearInterval(fsWatchdog)
       document.removeEventListener('fullscreenchange', onFullscreenChange)
+      document.removeEventListener('webkitfullscreenchange', onFullscreenChange)
       document.removeEventListener('visibilitychange', onVisibilityChange)
       window.removeEventListener('blur', onWindowBlur)
     }
-  }, [examStarted, result, submitAssessment])
+  }, [examStarted, result, submitAssessment, recordProctoringEvent])
 
   // Bind webcam stream to <video> whenever active
   useEffect(() => {
@@ -391,47 +544,213 @@ export function SkillQuizModal({ skill, onClose, onProfileUpdated }: SkillQuizMo
       // Keep mic active even if visualizer context fails
     }
 
-    // Periodic Camera Obstruction / Cover Detector (darkness or uniform flat covered frame)
-    const canvas = document.createElement('canvas')
-    canvas.width = 64
-    canvas.height = 36
-    const ctx2d = canvas.getContext('2d', { willReadFrequently: true })
-    cameraCheckRef.current = window.setInterval(() => {
+    // Lazy-load TensorFlow COCO-SSD AI detector for Face/Person & Mobile Phone detection
+    if (!aiModelRef.current) {
+      Promise.all([import('@tensorflow/tfjs'), import('@tensorflow-models/coco-ssd')])
+        .then(async ([tf, cocoSsd]) => {
+          await tf.ready()
+          const model = await cocoSsd.load({ base: 'lite_mobilenet_v2' })
+          aiModelRef.current = model
+          setAiStatusLabel('AI Face Tracking Active')
+        })
+        .catch(() => {
+          setAiStatusLabel('AI Heuristic Guard Active')
+        })
+    } else {
+      setAiStatusLabel('AI Face Tracking Active')
+    }
+
+    // AI Face/Presence + Multiple People + Mobile Phone Vision Monitor & Live Overlay Canvas
+    const sampleCanvas = document.createElement('canvas')
+    sampleCanvas.width = 64
+    sampleCanvas.height = 36
+    const ctx2d = sampleCanvas.getContext('2d', { willReadFrequently: true })
+    let scanPhase = 0
+    let busyDetect = false
+
+    cameraCheckRef.current = window.setInterval(async () => {
       const video = videoRef.current
-      if (!video || !ctx2d || video.readyState < 2) return
+      if (!video || video.readyState < 2 || busyDetect) return
       if (!vTrack.enabled || vTrack.muted || vTrack.readyState !== 'live') {
         if (strictArmedRef.current) {
+          recordProctoringEvent('CAMERA_BLOCKED', 'Camera feed disabled or disconnected')
           submitAssessment('Camera blocked or disabled — assessment auto-submitted.')
         }
         return
       }
-      ctx2d.drawImage(video, 0, 0, canvas.width, canvas.height)
-      const pixels = ctx2d.getImageData(0, 0, canvas.width, canvas.height).data
-      const count = canvas.width * canvas.height
-      let sum = 0
-      let sumSq = 0
-      for (let i = 0; i < pixels.length; i += 4) {
-        const lum = 0.299 * pixels[i] + 0.587 * pixels[i + 1] + 0.114 * pixels[i + 2]
-        sum += lum
-        sumSq += lum * lum
-      }
-      const mean = sum / count
-      const variance = Math.max(0, sumSq / count - mean * mean)
-      const stdDev = Math.sqrt(variance)
 
-      if (mean < 14 || stdDev < 3.5) {
-        darkFramesCountRef.current += 1
-        setCameraWarning(
-          'Camera seems covered or obstructed — keep face visible or test will auto-submit.'
-        )
-        if (strictArmedRef.current && darkFramesCountRef.current >= 2) {
-          submitAssessment('Camera was blocked or covered during exam — assessment auto-submitted.')
+      busyDetect = true
+      try {
+        let darkFrame = false
+        if (ctx2d) {
+          ctx2d.drawImage(video, 0, 0, sampleCanvas.width, sampleCanvas.height)
+          const pixels = ctx2d.getImageData(0, 0, sampleCanvas.width, sampleCanvas.height).data
+          const count = sampleCanvas.width * sampleCanvas.height
+          let sum = 0
+          let sumSq = 0
+          for (let i = 0; i < pixels.length; i += 4) {
+            const lum = 0.299 * pixels[i] + 0.587 * pixels[i + 1] + 0.114 * pixels[i + 2]
+            sum += lum
+            sumSq += lum * lum
+          }
+          const mean = sum / count
+          const stdDev = Math.sqrt(Math.max(0, sumSq / count - mean * mean))
+          darkFrame = mean < 14 || stdDev < 3.5
         }
-      } else {
+
+        const predictions = aiModelRef.current
+          ? await aiModelRef.current.detect(video, 8, 0.38).catch(() => [])
+          : []
+        const persons = predictions.filter((p) => p.class === 'person' && p.score >= 0.42)
+        const phones = predictions.filter((p) => (p.class === 'cell phone' || p.class === 'remote') && p.score >= 0.40)
+
+        // Draw animated AI face tracking reticle & bounding boxes over camera preview
+        const overlay = overlayCanvasRef.current
+        if (overlay && video.videoWidth > 0 && video.videoHeight > 0) {
+          overlay.width = video.videoWidth
+          overlay.height = video.videoHeight
+          const octx = overlay.getContext('2d')
+          if (octx) {
+            octx.clearRect(0, 0, overlay.width, overlay.height)
+            scanPhase = (scanPhase + 18) % overlay.height
+
+            // Subtle sweeping horizontal AI scanner line
+            const scanGrad = octx.createLinearGradient(0, scanPhase - 12, 0, scanPhase + 12)
+            scanGrad.addColorStop(0, 'rgba(16, 185, 129, 0)')
+            scanGrad.addColorStop(0.5, phones.length > 0 || persons.length !== 1 ? 'rgba(245, 158, 11, 0.45)' : 'rgba(16, 185, 129, 0.42)')
+            scanGrad.addColorStop(1, 'rgba(16, 185, 129, 0)')
+            octx.fillStyle = scanGrad
+            octx.fillRect(0, Math.max(0, scanPhase - 12), overlay.width, 24)
+
+            persons.forEach((p, idx) => {
+              const [bx, by, bw, bh] = p.bbox
+              // Upper region inside person bbox tracks face/head area cleanly
+              const fx = bx + bw * 0.18
+              const fy = by + bh * 0.04
+              const fw = bw * 0.64
+              const fh = Math.min(bh * 0.46, fw * 1.18)
+              const color = idx === 0 && persons.length === 1 ? '#10B981' : '#EF4444'
+              const corner = Math.max(10, Math.min(22, fw * 0.22))
+
+              octx.strokeStyle = color
+              octx.lineWidth = 2.5
+              // 4 corner tracking brackets around face
+              octx.beginPath()
+              octx.moveTo(fx, fy + corner); octx.lineTo(fx, fy); octx.lineTo(fx + corner, fy)
+              octx.moveTo(fx + fw - corner, fy); octx.lineTo(fx + fw, fy); octx.lineTo(fx + fw, fy + corner)
+              octx.moveTo(fx, fy + fh - corner); octx.lineTo(fx, fy + fh); octx.lineTo(fx + corner, fy + fh)
+              octx.moveTo(fx + fw - corner, fy + fh); octx.lineTo(fx + fw, fy + fh); octx.lineTo(fx + fw, fy + fh - corner)
+              octx.stroke()
+
+              // Center face reticle dot
+              octx.fillStyle = color
+              octx.beginPath()
+              octx.arc(fx + fw / 2, fy + fh / 2, 2.5, 0, Math.PI * 2)
+              octx.fill()
+
+              octx.font = '600 12px ui-monospace, monospace'
+              const label = idx === 0 ? `FACE TRACKED ${Math.round(p.score * 100)}%` : `EXTRA MEMBER`
+              octx.fillText(label, fx, Math.max(16, fy - 6))
+            })
+
+            phones.forEach((ph) => {
+              const [px, py, pw, phh] = ph.bbox
+              octx.strokeStyle = '#EF4444'
+              octx.lineWidth = 3
+              octx.strokeRect(px, py, pw, phh)
+              octx.fillStyle = '#EF4444'
+              octx.font = '700 13px ui-monospace, monospace'
+              octx.fillText(`MOBILE DETECTED`, px, Math.max(18, py - 6))
+            })
+          }
+        }
+
+        if (!strictArmedRef.current) return
+        const now = Date.now()
+        const STRIKE_GAP_MS = 4000
+
+        // 1. Mobile Phone Rule (1st warning -> "Do not use mobile", 2nd -> Auto-submit)
+        if (phones.length > 0) {
+          setCameraWarning('Mobile phone detected on screen! Put your phone away immediately.')
+          setAiStatusLabel('Mobile Phone Detected')
+          if (now - lastStrikeAtRef.current.mobilePhone >= STRIKE_GAP_MS) {
+            lastStrikeAtRef.current.mobilePhone = now
+            strikesRef.current.mobilePhone += 1
+            const count = strikesRef.current.mobilePhone
+            recordProctoringEvent('MOBILE_DETECTED', `Mobile phone detected on screen (strike ${count}/2)`, true)
+            if (count >= 2) {
+              submitAssessment('Mobile phone detected twice on screen — exam auto-submitted.')
+              return
+            }
+            announceProctorWarning('Warning! Mobile phone detected. Do not use a mobile phone during the exam.')
+            setWarningPopup({
+              kind: 'MOBILE_PHONE',
+              title: 'Do Not Use Mobile Phone',
+              message: 'A mobile device appeared in your camera frame. Remove any phone from the exam desk — a second detection will auto-submit your test.',
+              strikeText: 'Warning 1 of 2 · Next detection auto-submits',
+            })
+          }
+          return
+        }
+
+        // 2. Multiple Members Rule (>=2 persons: 1st & 2nd warning, 3rd -> Auto-submit)
+        if (persons.length >= 2) {
+          setCameraWarning('More than one person detected in the frame.')
+          setAiStatusLabel('Multiple People Detected')
+          if (now - lastStrikeAtRef.current.multiPerson >= STRIKE_GAP_MS) {
+            lastStrikeAtRef.current.multiPerson = now
+            strikesRef.current.multiPerson += 1
+            const count = strikesRef.current.multiPerson
+            recordProctoringEvent('MULTI_PERSON_DETECTED', `${persons.length} people on screen (strike ${count}/3)`, true)
+            if (count >= 3) {
+              submitAssessment('More members detected on screen 3 times — exam auto-submitted.')
+              return
+            }
+            announceProctorWarning(`Warning ${count} of 3! Someone else detected on screen. Please remain alone.`)
+            setWarningPopup({
+              kind: 'MULTI_PERSON',
+              title: 'Another Person Detected on Screen',
+              message: 'Someone else appeared in your camera view. Ensure you are completely alone during the proctored test.',
+              strikeText: `Warning ${count} of 3 · Auto-submits on 3rd occurrence`,
+            })
+          }
+          return
+        }
+
+        // 3. Out of Screen / Camera Obstructed Rule (0 persons when AI model active, or dark frame)
+        const modelLoaded = Boolean(aiModelRef.current)
+        const noStudentVisible = darkFrame || (modelLoaded && persons.length === 0)
+        if (noStudentVisible) {
+          setCameraWarning('Please be in the screen — your face must remain clearly visible.')
+          setAiStatusLabel('Student Out of Screen')
+          if (now - lastStrikeAtRef.current.outOfScreen >= STRIKE_GAP_MS) {
+            lastStrikeAtRef.current.outOfScreen = now
+            strikesRef.current.outOfScreen += 1
+            const count = strikesRef.current.outOfScreen
+            recordProctoringEvent('OUT_OF_SCREEN', `Student face out of frame (strike ${count}/3)`, true)
+            if (count >= 3) {
+              submitAssessment('Out of screen 3 times during assessment — exam auto-submitted.')
+              return
+            }
+            announceProctorWarning(`Warning ${count} of 3! Please be on the screen.`)
+            setWarningPopup({
+              kind: 'OUT_OF_SCREEN',
+              title: 'Please Stay in the Screen',
+              message: 'Your face was not detected in front of the camera. Stay centered and well-lit inside the exam frame.',
+              strikeText: `Warning ${count} of 3 · Auto-submits on 3rd occurrence`,
+            })
+          }
+          return
+        }
+
+        // All clear — student face cleanly tracked!
         darkFramesCountRef.current = 0
         setCameraWarning(null)
+        setAiStatusLabel(modelLoaded ? 'AI Face Tracked' : 'Camera Verified')
+      } finally {
+        busyDetect = false
       }
-    }, 1500)
+    }, 950)
 
     return true
   }
@@ -440,39 +759,56 @@ export function SkillQuizModal({ skill, onClose, onProfileUpdated }: SkillQuizMo
     if (cooldownLeft > 0 || startingExam) return
     setStartingExam(true)
     setError(null)
+    setFullscreenRetryNeeded(false)
     autoSubmitTriggeredRef.current = false
     strictArmedRef.current = false
-    enteredFullscreenRef.current = false
 
-    // Trigger fullscreen synchronously in user gesture BEFORE async getUserMedia
-    if (containerRef.current?.requestFullscreen && !document.fullscreenElement) {
-      try {
-        await containerRef.current.requestFullscreen()
-        enteredFullscreenRef.current = true
-        setIsFullscreen(true)
-      } catch {
-        enteredFullscreenRef.current = false
+    const hasActiveStream = Boolean(
+      streamRef.current &&
+      streamRef.current.getVideoTracks().some((t) => t.readyState === 'live') &&
+      streamRef.current.getAudioTracks().some((t) => t.readyState === 'live')
+    )
+
+    if (!hasActiveStream) {
+      const mediaOk = await startProctoringMedia()
+      if (!mediaOk) {
+        exitFullscreenSafe()
+        setStartingExam(false)
+        return
       }
-    } else if (document.fullscreenElement) {
-      enteredFullscreenRef.current = true
-      setIsFullscreen(true)
     }
 
-    const mediaOk = await startProctoringMedia()
-    if (!mediaOk) {
-      exitFullscreenSafe()
+    const fsOk = await enterFullscreenStrict(containerRef.current)
+    if (!fsOk) {
+      enteredFullscreenRef.current = false
+      setIsFullscreen(false)
+      setFullscreenRetryNeeded(true)
       setStartingExam(false)
       return
     }
 
+    enteredFullscreenRef.current = true
+    setIsFullscreen(true)
+    strikesRef.current = { outOfScreen: 0, multiPerson: 0, mobilePhone: 0 }
+    lastStrikeAtRef.current = { outOfScreen: 0, multiPerson: 0, mobilePhone: 0 }
+    snapshotCountRef.current = 0
+    examStartAtRef.current = Date.now()
+    setWarningPopup(null)
+    proctoringEventsRef.current = [
+      {
+        eventType: 'EXAM_STARTED',
+        detail: 'Entered strict fullscreen with live AI camera & microphone monitoring',
+        timestamp: new Date().toISOString(),
+      },
+    ]
     setExamSecondsLeft(EXAM_DURATION_SECONDS)
     setExamStarted(true)
     setStartingExam(false)
 
-    // Brief 1.5s settle delay after permission/fullscreen transition before arming strict triggers
+    // Brief settle delay after fullscreen transition before arming strict exit triggers
     armTimerRef.current = window.setTimeout(() => {
       strictArmedRef.current = true
-    }, 1500)
+    }, 900)
   }
 
   const toggleMicrophone = () => {
@@ -489,6 +825,24 @@ export function SkillQuizModal({ skill, onClose, onProfileUpdated }: SkillQuizMo
       }
     }
   }
+
+  const topicBreakdown = useMemo(() => {
+    if (!result?.feedback?.length) return []
+    const byTopic = new Map<string, { topic: string; correct: number; total: number }>()
+    for (const item of result.feedback) {
+      const key = item.topic || 'Core Concepts'
+      const cur = byTopic.get(key) ?? { topic: key, correct: 0, total: 0 }
+      cur.total += 1
+      if (item.correct) cur.correct += 1
+      byTopic.set(key, cur)
+    }
+    return Array.from(byTopic.values())
+      .map((entry) => ({
+        ...entry,
+        accuracy: Math.round((entry.correct * 100) / Math.max(1, entry.total)),
+      }))
+      .sort((a, b) => a.accuracy - b.accuracy)
+  }, [result])
 
   const handleCloseModal = () => {
     stopProctoringMedia()
@@ -567,6 +921,34 @@ export function SkillQuizModal({ skill, onClose, onProfileUpdated }: SkillQuizMo
 
   const timerUrgent = examSecondsLeft <= 60
   const timerWarn = examSecondsLeft > 60 && examSecondsLeft <= 120
+
+  if (mobileBlocked) {
+    return (
+      <div
+        className="fixed inset-0 z-50 flex items-center justify-center bg-surface-canvas/95 p-4 backdrop-blur-sm"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="mobile-quiz-blocked-title"
+      >
+        <SpotlightCard className="w-full max-w-md p-6 text-center shadow-xl">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border border-amber-200 bg-amber-50 text-amber-800">
+            <Laptop className="h-7 w-7" strokeWidth={1.75} />
+          </div>
+          <h2 id="mobile-quiz-blocked-title" className="mt-4 text-lg font-semibold text-navy">
+            Laptop required
+          </h2>
+          <p className="mt-2 text-xs leading-relaxed text-navy-secondary">
+            The <span className="font-medium text-navy">{skill.name}</span> 20-MCQ proctored skill test is blocked on mobile devices because it requires a laptop or desktop browser with fullscreen and camera monitoring.
+          </p>
+          <div className="mt-5 flex justify-center">
+            <ShimmerButton type="button" onClick={handleCloseModal}>
+              Back to profile
+            </ShimmerButton>
+          </div>
+        </SpotlightCard>
+      </div>
+    )
+  }
 
   return (
     <div
@@ -668,41 +1050,79 @@ export function SkillQuizModal({ skill, onClose, onProfileUpdated }: SkillQuizMo
             className="mx-auto max-w-5xl space-y-5 overflow-y-auto pb-8 lg:h-full lg:pr-1"
           >
             {result.autoSubmittedReason && (
-              <div className="flex items-start gap-2.5 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs font-medium text-amber-900">
-                <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" strokeWidth={1.8} />
+              <div className="flex items-start gap-3 rounded-2xl border border-rose-300 bg-rose-50 px-4 py-3.5 text-xs font-medium text-rose-950 shadow-sm">
+                <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-rose-600" strokeWidth={1.9} />
                 <div>
-                  <span className="font-semibold">Auto-submitted:</span> {result.autoSubmittedReason}
+                  <p className="text-sm font-semibold text-rose-900">
+                    Assessment Auto-Submitted Due to Proctoring Violation
+                  </p>
+                  <p className="mt-0.5 text-xs text-rose-800">{result.autoSubmittedReason}</p>
                 </div>
               </div>
             )}
 
-            <SpotlightCard className="p-6 sm:p-8">
+            <SpotlightCard className="p-6 sm:p-7">
               <div className="flex flex-col items-center gap-6 text-center sm:flex-row sm:text-left">
                 <AnimatedCircularProgressBar
                   value={result.percentage}
                   matchedCount={result.score}
                   requiredCount={result.totalQuestions}
-                  size={140}
+                  size={136}
                 />
-                <div className="flex-1 space-y-2.5">
-                  <div className="inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1 text-xs font-medium">
-                    {result.passed ? (
-                      <span className="inline-flex items-center gap-1.5 text-green-700">
-                        <Award className="h-4 w-4" strokeWidth={1.75} />
-                        Passed ({result.percentage}%) · {result.skillName} verified on your profile!
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1.5 text-saffron-deep">
-                        <XCircle className="h-4 w-4" strokeWidth={1.75} />
-                        Scored {result.score}/{result.totalQuestions} ({result.percentage}%) — Need &ge; 75% ({result.passingScore}/{result.totalQuestions})
-                      </span>
-                    )}
+                <div className="flex-1 space-y-3">
+                  <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-start">
+                    <span
+                      className={cn(
+                        'inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1 text-xs font-medium',
+                        result.passed
+                          ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                          : 'border-saffron-border bg-saffron-soft text-saffron-deep'
+                      )}
+                    >
+                      {result.passed ? <Award className="h-4 w-4" /> : <XCircle className="h-4 w-4" />}
+                      {result.passed
+                        ? `Passed (${result.percentage}%) · ${result.skillName} Verified!`
+                        : `Not Passed (${result.percentage}%) · Need >= 75%`}
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 rounded-full border hairline bg-surface-canvas px-3 py-1 font-mono text-xs text-navy tabular-nums">
+                      <Clock className="h-3.5 w-3.5 text-teal" />
+                      Time taken: {formatCountdown(timeTakenSeconds)}
+                    </span>
                   </div>
-                  <p className="text-sm text-navy-secondary">
-                    {result.passed
-                      ? `Your ${result.skillName} credential is verified and active across recruiter eligibility and match scores.`
-                      : `Review the missed concepts and curated V2 learning resources below. Your next retake serves 20 brand-new questions.`}
-                  </p>
+
+                  {/* 4 Complete Report KPI Cards */}
+                  <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                    <div className="rounded-xl border hairline bg-surface-canvas px-3 py-2">
+                      <p className="text-[10px] uppercase tracking-wider text-navy-muted">Final Score</p>
+                      <p className="mt-0.5 font-mono text-base font-semibold text-navy tabular-nums">
+                        <NumberTicker value={result.score} />/{result.totalQuestions}
+                      </p>
+                    </div>
+                    <div className="rounded-xl border hairline bg-surface-canvas px-3 py-2">
+                      <p className="text-[10px] uppercase tracking-wider text-navy-muted">Avg Pace</p>
+                      <p className="mt-0.5 font-mono text-base font-semibold text-teal tabular-nums">
+                        {Math.max(1, Math.round(timeTakenSeconds / Math.max(1, result.totalQuestions)))}s / Q
+                      </p>
+                    </div>
+                    <div className="rounded-xl border hairline bg-surface-canvas px-3 py-2">
+                      <p className="text-[10px] uppercase tracking-wider text-navy-muted">Lagging Topics</p>
+                      <p className="mt-0.5 font-mono text-base font-semibold text-saffron-deep tabular-nums">
+                        {topicBreakdown.filter((t) => t.accuracy < 75).length}
+                      </p>
+                    </div>
+                    <div className="rounded-xl border hairline bg-surface-canvas px-3 py-2">
+                      <p className="text-[10px] uppercase tracking-wider text-navy-muted">AI Proctor</p>
+                      <p
+                        className={cn(
+                          'mt-0.5 text-xs font-semibold',
+                          result.autoSubmittedReason ? 'text-rose-700' : 'text-emerald-700'
+                        )}
+                      >
+                        {result.autoSubmittedReason ? 'Flagged / Auto' : 'Verified Clean'}
+                      </p>
+                    </div>
+                  </div>
+
                   <div className="flex flex-wrap justify-center gap-2.5 pt-1 sm:justify-start">
                     {!result.passed && (
                       <button
@@ -732,21 +1152,151 @@ export function SkillQuizModal({ skill, onClose, onProfileUpdated }: SkillQuizMo
               </div>
             </SpotlightCard>
 
-            {result.missedTopics.length > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <AnimatedTabs
+                layoutGroupId="quiz-report-tabs"
+                value={reportTab}
+                onChange={setReportTab}
+                tabs={[
+                  { value: 'SUMMARY', label: 'Concept Performance Report' },
+                  { value: 'CONCEPTS', label: `Lagging Concepts & Study Plan (${result.missedTopics.length})` },
+                  { value: 'REVIEW', label: `Answer Review (${result.totalQuestions})` },
+                ]}
+              />
+            </div>
+
+            {reportTab === 'SUMMARY' && (
+              <div className="grid gap-5 lg:grid-cols-12">
+                <SpotlightCard className="p-6 lg:col-span-7">
+                  <h3 className="text-sm font-semibold text-navy">
+                    Topic-by-Topic Accuracy Breakdown
+                  </h3>
+                  <p className="mt-1 text-xs text-navy-muted">
+                    Concepts below 75% accuracy appear in amber so you know exactly what to revise next.
+                  </p>
+                  <div className="mt-4 h-64 w-full">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <BarChart
+                        data={topicBreakdown}
+                        layout="vertical"
+                        margin={{ top: 4, right: 18, left: 8, bottom: 4 }}
+                      >
+                        <CartesianGrid strokeDasharray="3 3" stroke="rgba(15, 27, 45, 0.08)" />
+                        <XAxis type="number" domain={[0, 100]} tick={{ fontSize: 11, fill: '#66758B' }} />
+                        <YAxis
+                          type="category"
+                          dataKey="topic"
+                          width={125}
+                          tick={{ fontSize: 11, fill: '#0F1B2D' }}
+                        />
+                        <Tooltip
+                          formatter={(val: number) => [`${val}% accuracy`, 'Score']}
+                          contentStyle={{
+                            backgroundColor: '#FFFFFF',
+                            borderColor: 'rgba(15, 27, 45, 0.12)',
+                            borderRadius: '10px',
+                            fontSize: '12px',
+                          }}
+                        />
+                        <Bar dataKey="accuracy" radius={[0, 6, 6, 0]}>
+                          {topicBreakdown.map((entry) => (
+                            <Cell
+                              key={entry.topic}
+                              fill={entry.accuracy >= 75 ? '#0F766E' : '#D97706'}
+                            />
+                          ))}
+                        </Bar>
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
+                </SpotlightCard>
+
+                <SpotlightCard className="space-y-4 p-6 lg:col-span-5">
+                  <div>
+                    <h3 className="text-sm font-semibold text-navy">Exam Strength &amp; Lag Diagnostic</h3>
+                    <p className="mt-1 text-xs text-navy-secondary">
+                      Answered {result.feedback.filter((f) => f.selectedIndex >= 0).length} of {result.totalQuestions} questions in{' '}
+                      <span className="font-mono font-semibold text-navy">{formatCountdown(timeTakenSeconds)}</span>.
+                    </p>
+                  </div>
+
+                  <div>
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-teal">
+                      Mastered Concepts (&gt;= 75%)
+                    </p>
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      {topicBreakdown.filter((t) => t.accuracy >= 75).length === 0 ? (
+                        <span className="text-xs text-navy-muted">None cleared &gt;=75% yet.</span>
+                      ) : (
+                        topicBreakdown
+                          .filter((t) => t.accuracy >= 75)
+                          .map((t) => (
+                            <span
+                              key={t.topic}
+                              className="rounded-full border border-teal-border bg-teal-soft px-2.5 py-0.5 text-[11px] font-medium text-teal"
+                            >
+                              {t.topic} ({t.correct}/{t.total})
+                            </span>
+                          ))
+                      )}
+                    </div>
+                  </div>
+
+                  <div>
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-saffron-deep">
+                      Concepts Where You Lag (&lt; 75%)
+                    </p>
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      {topicBreakdown.filter((t) => t.accuracy < 75).length === 0 ? (
+                        <span className="text-xs text-emerald-700">Zero lagging concepts!</span>
+                      ) : (
+                        topicBreakdown
+                          .filter((t) => t.accuracy < 75)
+                          .map((t) => (
+                            <span
+                              key={t.topic}
+                              className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-medium text-amber-800"
+                            >
+                              {t.topic} ({t.correct}/{t.total} · {t.accuracy}%)
+                            </span>
+                          ))
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="rounded-2xl border hairline bg-surface-canvas p-3.5 text-xs">
+                    <p className="font-semibold text-navy">AI Proctoring Integrity Log</p>
+                    <p className="mt-1 text-navy-secondary">
+                      {proctoringEventsRef.current.length <= 1
+                        ? 'No out-of-screen, multi-person, mobile phone, or focus warnings recorded.'
+                        : `${proctoringEventsRef.current.length - 1} integrity event(s) logged and audited with the Placement Cell.`}
+                    </p>
+                  </div>
+                </SpotlightCard>
+              </div>
+            )}
+
+            {reportTab === 'CONCEPTS' && (
               <SpotlightCard className="p-6">
                 <h3 className="text-sm font-semibold text-navy">
                   Missed concepts &amp; guided V2 study resources
                 </h3>
-                <div className="mt-3 flex flex-wrap gap-2">
-                  {result.missedTopics.map((topic) => (
-                    <span
-                      key={topic}
-                      className="rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-medium text-amber-800"
-                    >
-                      {topic}
-                    </span>
-                  ))}
-                </div>
+                {result.missedTopics.length === 0 ? (
+                  <p className="mt-2 text-xs text-emerald-700">
+                    Perfect concept coverage! Zero weak topics flagged in this attempt.
+                  </p>
+                ) : (
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {result.missedTopics.map((topic) => (
+                      <span
+                        key={topic}
+                        className="rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-medium text-amber-800"
+                      >
+                        {topic}
+                      </span>
+                    ))}
+                  </div>
+                )}
 
                 {result.recommendedResources.length > 0 && (
                   <div className="mt-4 grid gap-3 sm:grid-cols-2">
@@ -782,53 +1332,55 @@ export function SkillQuizModal({ skill, onClose, onProfileUpdated }: SkillQuizMo
               </SpotlightCard>
             )}
 
-            <SpotlightCard className="p-6">
-              <h3 className="text-sm font-semibold text-navy">
-                Detailed answer review ({result.score}/{result.totalQuestions} correct)
-              </h3>
-              <div className="mt-4 space-y-2.5">
-                {result.feedback.map((item) => (
-                  <div
-                    key={item.questionId}
-                    className={cn(
-                      'rounded-2xl border p-4 text-xs',
-                      item.correct
-                        ? 'border-emerald-200 bg-emerald-50/45'
-                        : 'border-amber-200 bg-amber-50/70'
-                    )}
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <span className="inline-block rounded-full border hairline bg-white/70 px-2 py-0.5 text-[10px] font-medium text-navy-muted">
-                          {item.topic}
-                        </span>
-                        <p className="mt-1.5 font-medium text-navy">
-                          {item.questionId}. {item.prompt}
-                        </p>
-                      </div>
-                      {item.correct ? (
-                        <CheckCircle2 className="h-4 w-4 shrink-0 text-green-600" strokeWidth={1.8} />
-                      ) : (
-                        <XCircle className="h-4 w-4 shrink-0 text-amber-700" strokeWidth={1.8} />
+            {reportTab === 'REVIEW' && (
+              <SpotlightCard className="p-6">
+                <h3 className="text-sm font-semibold text-navy">
+                  Detailed answer review ({result.score}/{result.totalQuestions} correct)
+                </h3>
+                <div className="mt-4 space-y-2.5">
+                  {result.feedback.map((item) => (
+                    <div
+                      key={item.questionId}
+                      className={cn(
+                        'rounded-2xl border p-4 text-xs',
+                        item.correct
+                          ? 'border-emerald-200 bg-emerald-50/45'
+                          : 'border-amber-200 bg-amber-50/70'
                       )}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <span className="inline-block rounded-full border hairline bg-white/70 px-2 py-0.5 text-[10px] font-medium text-navy-muted">
+                            {item.topic}
+                          </span>
+                          <p className="mt-1.5 font-medium text-navy">
+                            {item.questionId}. {item.prompt}
+                          </p>
+                        </div>
+                        {item.correct ? (
+                          <CheckCircle2 className="h-4 w-4 shrink-0 text-green-600" strokeWidth={1.8} />
+                        ) : (
+                          <XCircle className="h-4 w-4 shrink-0 text-amber-700" strokeWidth={1.8} />
+                        )}
+                      </div>
+                      <p className="mt-1.5 text-navy-secondary">
+                        Your answer:{' '}
+                        <span className="font-medium text-navy">
+                          {item.selectedIndex >= 0
+                            ? `${LETTERS[item.selectedIndex]}. ${item.options[item.selectedIndex]}`
+                            : 'Unanswered'}
+                        </span>{' '}
+                        · Correct answer:{' '}
+                        <span className="font-medium text-green-700">
+                          {LETTERS[item.correctIndex]}. {item.options[item.correctIndex]}
+                        </span>
+                      </p>
+                      <p className="mt-1 text-navy-muted">{item.explanation}</p>
                     </div>
-                    <p className="mt-1.5 text-navy-secondary">
-                      Your answer:{' '}
-                      <span className="font-medium text-navy">
-                        {item.selectedIndex >= 0
-                          ? `${LETTERS[item.selectedIndex]}. ${item.options[item.selectedIndex]}`
-                          : 'Unanswered'}
-                      </span>{' '}
-                      · Correct answer:{' '}
-                      <span className="font-medium text-green-700">
-                        {LETTERS[item.correctIndex]}. {item.options[item.correctIndex]}
-                      </span>
-                    </p>
-                    <p className="mt-1 text-navy-muted">{item.explanation}</p>
-                  </div>
-                ))}
-              </div>
-            </SpotlightCard>
+                  ))}
+                </div>
+              </SpotlightCard>
+            )}
           </motion.div>
         ) : !examStarted && quiz ? (
           <div className="flex h-full items-center justify-center">
@@ -878,6 +1430,13 @@ export function SkillQuizModal({ skill, onClose, onProfileUpdated }: SkillQuizMo
                 </div>
               )}
 
+              {fullscreenRetryNeeded && (
+                <div className="mt-4 flex items-center gap-2.5 rounded-2xl border border-teal-border bg-teal-soft px-4 py-3 text-xs font-medium text-teal">
+                  <Maximize2 className="h-4 w-4 shrink-0" strokeWidth={1.7} />
+                  Camera &amp; microphone verified! Click the button below once to lock Fullscreen and begin your 10-minute exam.
+                </div>
+              )}
+
               <div className="mt-6 flex flex-wrap items-center justify-end gap-3 border-t hairline pt-5">
                 <button
                   type="button"
@@ -896,6 +1455,8 @@ export function SkillQuizModal({ skill, onClose, onProfileUpdated }: SkillQuizMo
                     ? `Wait ${cooldownLeft}s to start`
                     : startingExam
                     ? 'Starting Camera & Mic...'
+                    : fullscreenRetryNeeded
+                    ? 'Lock Fullscreen & Begin Exam'
                     : 'Enter Fullscreen & Start 10-Min Exam'}
                 </ShimmerButton>
               </div>
@@ -1054,13 +1615,29 @@ export function SkillQuizModal({ skill, onClose, onProfileUpdated }: SkillQuizMo
 
                 <div className="mt-3 overflow-hidden rounded-2xl border hairline bg-navy/95 aspect-video flex items-center justify-center relative">
                   {cameraReady ? (
-                    <video
-                      ref={videoRef}
-                      autoPlay
-                      muted
-                      playsInline
-                      className="h-full w-full object-cover"
-                    />
+                    <>
+                      <video
+                        ref={videoRef}
+                        autoPlay
+                        muted
+                        playsInline
+                        className="h-full w-full object-cover"
+                      />
+                      <canvas
+                        ref={overlayCanvasRef}
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-0 h-full w-full object-cover"
+                      />
+                      {!reducedMotion && (
+                        <motion.div
+                          aria-hidden="true"
+                          initial={{ top: '6%' }}
+                          animate={{ top: ['6%', '88%', '6%'] }}
+                          transition={{ duration: 2.8, repeat: Infinity, ease: 'easeInOut' }}
+                          className="pointer-events-none absolute inset-x-3 h-[2px] bg-gradient-to-r from-transparent via-emerald-400/80 to-transparent shadow-[0_0_8px_rgba(16,185,129,0.85)]"
+                        />
+                      )}
+                    </>
                   ) : (
                     <div className="p-4 text-center text-xs text-white/75">
                       <CameraOff className="mx-auto mb-1.5 h-5 w-5 opacity-70" />
@@ -1069,14 +1646,14 @@ export function SkillQuizModal({ skill, onClose, onProfileUpdated }: SkillQuizMo
                   )}
                   <span
                     className={cn(
-                      'absolute left-2.5 top-2.5 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium backdrop-blur-sm',
+                      'absolute left-2.5 top-2.5 inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-medium backdrop-blur-sm',
                       cameraReady && !cameraWarning
-                        ? 'bg-emerald-950/75 text-emerald-200'
-                        : 'bg-red-950/80 text-red-200'
+                        ? 'bg-emerald-950/80 text-emerald-200'
+                        : 'bg-red-950/85 text-red-200'
                     )}
                   >
-                    <Camera className="h-3 w-3" />
-                    {cameraWarning ? 'Check camera' : 'Cam On'}
+                    <ScanFace className="h-3 w-3" />
+                    {aiStatusLabel}
                   </span>
                 </div>
 
@@ -1301,6 +1878,51 @@ export function SkillQuizModal({ skill, onClose, onProfileUpdated }: SkillQuizMo
           </div>
         ) : null}
       </div>
+
+      <AnimatePresence>
+        {warningPopup && examStarted && !result && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[60] flex items-center justify-center bg-navy/60 p-4 backdrop-blur-xs"
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="proctor-warning-title"
+          >
+            <motion.div
+              initial={{ scale: 0.92, y: 12 }}
+              animate={{ scale: 1, y: 0 }}
+              exit={{ scale: 0.95, opacity: 0 }}
+              className="w-full max-w-md rounded-3xl border border-rose-200 bg-surface-card p-6 text-center shadow-2xl"
+            >
+              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border border-rose-200 bg-rose-50 text-rose-600">
+                {warningPopup.kind === 'MOBILE_PHONE' ? (
+                  <Smartphone className="h-7 w-7" />
+                ) : warningPopup.kind === 'MULTI_PERSON' ? (
+                  <Users className="h-7 w-7" />
+                ) : (
+                  <AlertTriangle className="h-7 w-7" />
+                )}
+              </div>
+              <span className="mt-3 inline-block rounded-full border border-rose-200 bg-rose-50 px-3 py-0.5 font-mono text-[11px] font-semibold text-rose-700">
+                {warningPopup.strikeText}
+              </span>
+              <h3 id="proctor-warning-title" className="mt-2.5 text-lg font-semibold text-navy">
+                {warningPopup.title}
+              </h3>
+              <p className="mt-2 text-xs leading-relaxed text-navy-secondary">
+                {warningPopup.message}
+              </p>
+              <div className="mt-5 flex justify-center">
+                <ShimmerButton type="button" onClick={() => setWarningPopup(null)}>
+                  Acknowledge &amp; Resume Exam
+                </ShimmerButton>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   )
 }

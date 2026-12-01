@@ -20,5 +20,8 @@ public record AtsReportDto(
     String resumeFilename,
     int wordCount,
     Instant analyzedAt,
-    String extractedPreview
+    String extractedPreview,
+    String ragEngine,
+    String ragSummary,
+    List<AtsRagSourceDto> ragSources
 ) {}

@@ -36,6 +36,74 @@ function buildSteps(app: StudentApplicationDto): StageStep[] {
   const selectedEvt = findEvent('SELECTED')
   const rejectedEvt = findEvent('REJECTED')
 
+  const customRounds = app.hiringRounds && app.hiringRounds.length > 0 ? app.hiringRounds : null
+  if (customRounds) {
+    const idx = Math.max(0, Math.min(app.currentRoundIndex ?? 0, customRounds.length - 1))
+    const roundSteps: StageStep[] = [
+      {
+        key: 'applied',
+        label: 'Applied',
+        state: 'completed',
+        dateText: formatDate(appliedEvt?.changedAt ?? app.appliedAt),
+      },
+    ]
+
+    customRounds.forEach((roundName, rIdx) => {
+      if (app.status === 'SELECTED') {
+        const isLast = rIdx === customRounds.length - 1
+        roundSteps.push({
+          key: `round-${rIdx}`,
+          label: `Round ${rIdx + 1}: ${roundName}`,
+          state: 'completed',
+          pillLabel: isLast ? 'Selected' : undefined,
+          dateText: isLast ? formatDate(selectedEvt?.changedAt ?? app.updatedAt) : undefined,
+          note: isLast ? selectedEvt?.note : undefined,
+        })
+      } else if (app.status === 'REJECTED') {
+        if (rIdx < idx) {
+          roundSteps.push({
+            key: `round-${rIdx}`,
+            label: `Round ${rIdx + 1}: ${roundName}`,
+            state: 'completed',
+          })
+        } else if (rIdx === idx) {
+          roundSteps.push({
+            key: `round-${rIdx}`,
+            label: `Round ${rIdx + 1}: ${roundName}`,
+            state: 'rejected',
+            pillLabel: 'Rejected',
+            dateText: formatDate(rejectedEvt?.changedAt ?? app.updatedAt),
+            note: rejectedEvt?.note,
+          })
+        } else {
+          roundSteps.push({
+            key: `round-${rIdx}`,
+            label: `Round ${rIdx + 1}: ${roundName}`,
+            state: 'pending',
+          })
+        }
+      } else if (app.status === 'SHORTLISTED') {
+        roundSteps.push({
+          key: `round-${rIdx}`,
+          label: `Round ${rIdx + 1}: ${roundName}`,
+          state: rIdx < idx ? 'completed' : rIdx === idx ? 'active' : 'pending',
+          pillLabel: rIdx === idx ? 'Current round' : undefined,
+          dateText: rIdx === idx ? formatDate(app.updatedAt) : undefined,
+          note: rIdx === idx ? shortlistedEvt?.note : undefined,
+        })
+      } else {
+        // APPLIED
+        roundSteps.push({
+          key: `round-${rIdx}`,
+          label: `Round ${rIdx + 1}: ${roundName}`,
+          state: rIdx === 0 ? 'active' : 'pending',
+          pillLabel: rIdx === 0 ? 'In review' : undefined,
+        })
+      }
+    })
+    return roundSteps
+  }
+
   if (app.status === 'REJECTED') {
     const steps: StageStep[] = [
       {

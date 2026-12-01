@@ -1,10 +1,15 @@
 package com.placementportal.controller;
 
+import com.placementportal.dto.AlumniInsightDto;
 import com.placementportal.dto.CompanyProfileDto;
+import com.placementportal.dto.CreateAlumniInsightRequest;
+import com.placementportal.security.AuthenticatedUser;
 import com.placementportal.service.CompanyService;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
@@ -21,5 +26,20 @@ public class CompanyController {
     @GetMapping
     public List<CompanyProfileDto> listCompanies() {
         return companyService.listCompanyDirectory();
+    }
+
+    @GetMapping("/{recruiterId}/insights")
+    public List<AlumniInsightDto> listCompanyInsights(@PathVariable("recruiterId") Long recruiterId) {
+        return companyService.listCompanyInsights(recruiterId);
+    }
+
+    @PostMapping("/{recruiterId}/insights")
+    public ResponseEntity<AlumniInsightDto> createCompanyInsight(
+        @PathVariable("recruiterId") Long recruiterId,
+        @AuthenticationPrincipal AuthenticatedUser principal,
+        @Valid @RequestBody CreateAlumniInsightRequest request
+    ) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+            .body(companyService.createInsight(recruiterId, principal.getId(), request));
     }
 }

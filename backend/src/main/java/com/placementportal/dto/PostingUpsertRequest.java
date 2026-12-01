@@ -43,5 +43,7 @@ public record PostingUpsertRequest(
 
     List<Long> requiredSkillIds,
 
+    List<String> hiringRounds,
+
     boolean publishImmediately
 ) {}

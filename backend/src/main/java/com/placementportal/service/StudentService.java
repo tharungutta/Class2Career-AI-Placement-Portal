@@ -357,7 +357,8 @@ public class StudentService {
                     posting.getPublishedAt(),
                     posting.getCreatedAt(),
                     skillMatch,
-                    eligibility
+                    eligibility,
+                    PostingService.parseHiringRounds(posting.getHiringRoundsJson())
                 );
             })
             .sorted((a, b) -> {

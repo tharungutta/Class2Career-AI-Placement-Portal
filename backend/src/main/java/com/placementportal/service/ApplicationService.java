@@ -64,7 +64,9 @@ public class ApplicationService {
             app.getCoverNote(),
             app.getAppliedAt(),
             app.getUpdatedAt(),
-            history.stream().map(ApplicationService::toHistoryDto).toList()
+            history.stream().map(ApplicationService::toHistoryDto).toList(),
+            PostingService.parseHiringRounds(posting.getHiringRoundsJson()),
+            app.getCurrentRoundIndex()
         );
     }
 

@@ -162,6 +162,7 @@ class PlacementPortalIntegrationTest {
                       "eligibleDepartments": ["Computer Science"],
                       "eligibleGraduationYear": 2026,
                       "requiredSkillIds": [1, 2, 3, 4],
+                      "hiringRounds": ["Resume Screening", "Online OA", "Technical Round 1", "System Design", "HR Final"],
                       "publishImmediately": true
                     }
                     """))
@@ -284,6 +285,13 @@ class PlacementPortalIntegrationTest {
             .andExpect(jsonPath("$.resumeFilename").value("tharun-resume.pdf"))
             .andExpect(jsonPath("$.atsEligibleToApply").value(true));
 
+        mockMvc.perform(get("/api/students/me/ats-report")
+                .cookie(student.authCookie()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.ragEngine").isString())
+            .andExpect(jsonPath("$.ragSummary").isString())
+            .andExpect(jsonPath("$.ragSources.length()").isNotEmpty());
+
         // Before applying, the student sees the posting in both opportunities and recommendations
         mockMvc.perform(get("/api/postings")
                 .cookie(student.authCookie()))
@@ -344,7 +352,7 @@ class PlacementPortalIntegrationTest {
                 .content("{\"status\":\"SHORTLISTED\"}"))
             .andExpect(status().isForbidden());
 
-        // Recruiter 1 shortlists -> 200 and history recorded
+        // Recruiter 1 shortlists -> 200 and history recorded; advances custom hiring round
         mockMvc.perform(patch("/api/recruiter/applications/" + applicationId + "/status")
                 .cookie(recruiter1.authCookie(), recruiter1.xsrfCookie())
                 .header("X-XSRF-TOKEN", recruiter1.xsrfToken())
@@ -352,14 +360,26 @@ class PlacementPortalIntegrationTest {
                 .content("{\"status\":\"SHORTLISTED\",\"note\":\"Strong Java & MySQL baseline\"}"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.status").value("SHORTLISTED"))
+            .andExpect(jsonPath("$.hiringRounds.length()").value(5))
+            .andExpect(jsonPath("$.currentRoundIndex").value(1))
             .andExpect(jsonPath("$.history.length()").value(2));
 
-        // Student sees SHORTLISTED and history
+        mockMvc.perform(patch("/api/recruiter/applications/" + applicationId + "/status")
+                .cookie(recruiter1.authCookie(), recruiter1.xsrfCookie())
+                .header("X-XSRF-TOKEN", recruiter1.xsrfToken())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"status\":\"SHORTLISTED\",\"note\":\"Cleared Online OA\",\"currentRoundIndex\":2}"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.currentRoundIndex").value(2));
+
+        // Student sees SHORTLISTED, custom 5 rounds, and updated currentRoundIndex
         mockMvc.perform(get("/api/applications/me")
                 .cookie(student.authCookie()))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$[0].status").value("SHORTLISTED"))
-            .andExpect(jsonPath("$[0].history.length()").value(2));
+            .andExpect(jsonPath("$[0].hiringRounds.length()").value(5))
+            .andExpect(jsonPath("$[0].currentRoundIndex").value(2))
+            .andExpect(jsonPath("$[0].history.length()").value(3));
 
         // Admin dashboard reflects counts & Git missing once
         Session adminSession = login("officer@test.edu", "AdminPass!2026");
@@ -371,7 +391,15 @@ class PlacementPortalIntegrationTest {
             .andExpect(jsonPath("$.shortlistedCount").value(1))
             .andExpect(jsonPath("$.commonMissingSkills[0].skillName").value("Git"))
             .andExpect(jsonPath("$.commonMissingSkills[0].missingApplicationCount").value(1))
+            .andExpect(jsonPath("$.dailyApplicationTrend.length()").value(1))
+            .andExpect(jsonPath("$.topHiringCompanies[0].companyName").value("Northstar Labs"))
+            .andExpect(jsonPath("$.skillDemandSupply.length()").isNotEmpty())
             .andReturn();
+
+        mockMvc.perform(get("/api/recruiter/analytics").cookie(recruiter1.authCookie()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$[0].postingId").value(postingId))
+            .andExpect(jsonPath("$[0].shortlistedCount").value(1));
 
         mockMvc.perform(get("/api/admin/students").cookie(adminSession.authCookie()))
             .andExpect(status().isOk())
@@ -446,6 +474,47 @@ class PlacementPortalIntegrationTest {
                 .header("X-XSRF-TOKEN", adminSession.xsrfToken()))
             .andExpect(status().isNoContent());
 
+        // Alumni Referral & Mentorship Network on Partner Company
+        Long rec1Id = userRepository.findByEmailIgnoreCase("rec1@company.test").orElseThrow().getId();
+        mockMvc.perform(post("/api/companies/" + rec1Id + "/insights")
+                .cookie(student.authCookie(), student.xsrfCookie())
+                .header("X-XSRF-TOKEN", student.xsrfToken())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {
+                      "graduationYear": 2025,
+                      "currentRole": "Backend SDE",
+                      "insightType": "INTERVIEW_EXPERIENCE",
+                      "roundDetails": "DSA + Spring Boot concurrency round.",
+                      "resumeTips": "Highlight measurable latency benchmarks.",
+                      "referralAvailable": true
+                    }
+                    """))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.referralAvailable").value(true));
+
+        mockMvc.perform(get("/api/companies/" + rec1Id + "/insights"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$[0].currentRole").value("Backend SDE"));
+
+        // Admin Proctoring Logs, Placement Policy Engine, and Automated Drive Reminders
+        mockMvc.perform(get("/api/admin/proctoring-logs").cookie(adminSession.authCookie()))
+            .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/admin/policy").cookie(adminSession.authCookie()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.lockAfterSelection").value(true));
+
+        mockMvc.perform(get("/api/policy").cookie(student.authCookie()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.policy.maxCoreOffers").value(1));
+
+        mockMvc.perform(post("/api/admin/drives/send-reminders")
+                .cookie(adminSession.authCookie(), adminSession.xsrfCookie())
+                .header("X-XSRF-TOKEN", adminSession.xsrfToken()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.digestMessage").isString());
+
         assertThat(adminRes.getResponse().getContentAsString()).contains("Git");
 
         // Media access checks (student owner & applied recruiter allowed, other recruiter forbidden)
@@ -485,12 +554,12 @@ class PlacementPortalIntegrationTest {
             .andExpect(jsonPath("$.length()").value(1))
             .andExpect(jsonPath("$[0].title").value("Technical Assessment"));
 
-        // Student received unread notifications for both status change and newly scheduled drive
+        // Student received unread notifications for shortlist, round advancement, and newly scheduled drive
         mockMvc.perform(get("/api/notifications")
                 .cookie(student.authCookie()))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.unreadCount").value(2))
-            .andExpect(jsonPath("$.items.length()").value(2));
+            .andExpect(jsonPath("$.unreadCount").value(3))
+            .andExpect(jsonPath("$.items.length()").value(3));
 
         mockMvc.perform(post("/api/notifications/read-all")
                 .cookie(student.authCookie(), student.xsrfCookie())

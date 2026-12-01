@@ -59,6 +59,9 @@ public class JobPosting {
     @Column(name = "application_deadline")
     private LocalDate applicationDeadline;
 
+    @Column(name = "hiring_rounds_json", columnDefinition = "TEXT")
+    private String hiringRoundsJson;
+
     @Column(name = "published_at")
     private Instant publishedAt;
 
@@ -110,6 +113,8 @@ public class JobPosting {
     public void setEligibleGraduationYear(Integer eligibleGraduationYear) { this.eligibleGraduationYear = eligibleGraduationYear; }
     public LocalDate getApplicationDeadline() { return applicationDeadline; }
     public void setApplicationDeadline(LocalDate applicationDeadline) { this.applicationDeadline = applicationDeadline; }
+    public String getHiringRoundsJson() { return hiringRoundsJson; }
+    public void setHiringRoundsJson(String hiringRoundsJson) { this.hiringRoundsJson = hiringRoundsJson; }
     public Instant getPublishedAt() { return publishedAt; }
     public void setPublishedAt(Instant publishedAt) { this.publishedAt = publishedAt; }
     public Instant getClosedAt() { return closedAt; }

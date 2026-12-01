@@ -1,14 +1,16 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { AnimatePresence } from 'motion/react'
+import { AnimatePresence, motion } from 'motion/react'
 import {
   Camera,
   Check,
+  CheckCircle2,
   Clock,
   ExternalLink,
   FileSearch,
   FileText,
   History,
+  Laptop,
   Lock,
   RotateCcw,
   ShieldCheck,
@@ -27,7 +29,7 @@ import { ShimmerButton } from '@/components/ui/ShimmerButton'
 import { SkillQuizModal } from '@/components/ui/SkillQuizModal'
 import { SpotlightCard } from '@/components/ui/SpotlightCard'
 import { ErrorBanner, LoadingState, SuccessBanner } from '@/components/ui/States'
-import { cn, formatDateTime } from '@/lib/utils'
+import { cn, formatDateTime, isMobileQuizBlocked } from '@/lib/utils'
 import type { SkillAttemptHistoryGroupDto, SkillDto, StudentProfileDto } from '@/types/api'
 
 export function StudentProfilePage() {
@@ -42,6 +44,8 @@ export function StudentProfilePage() {
   const [skillHistory, setSkillHistory] = useState<SkillAttemptHistoryGroupDto[]>([])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
+  const [savedFeedback, setSavedFeedback] = useState(false)
+  const [mobileQuizBlocked, setMobileQuizBlocked] = useState<boolean>(() => isMobileQuizBlocked())
   const [uploadingPhoto, setUploadingPhoto] = useState(false)
   const [uploadingResume, setUploadingResume] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -51,6 +55,19 @@ export function StudentProfilePage() {
 
   const photoInputRef = useRef<HTMLInputElement | null>(null)
   const resumeInputRef = useRef<HTMLInputElement | null>(null)
+  const savedTimerRef = useRef<number | null>(null)
+
+  useEffect(() => {
+    const syncViewport = () => setMobileQuizBlocked(isMobileQuizBlocked())
+    syncViewport()
+    window.addEventListener('resize', syncViewport)
+    return () => {
+      window.removeEventListener('resize', syncViewport)
+      if (savedTimerRef.current !== null) {
+        window.clearTimeout(savedTimerRef.current)
+      }
+    }
+  }, [])
 
   const syncProfile = (p: StudentProfileDto) => {
     setProfile(p)
@@ -180,6 +197,8 @@ export function StudentProfilePage() {
     setSuccess(null)
     if (selectedSkillIds.includes(skill.id)) {
       setSkillToRemove(skill)
+    } else if (mobileQuizBlocked) {
+      setError('Laptop required: 20-MCQ proctored skill tests cannot be opened on mobile devices.')
     } else {
       setActiveQuizSkill(skill)
     }
@@ -229,6 +248,13 @@ export function StudentProfilePage() {
       syncProfile(updated)
       window.dispatchEvent(new Event('pp-profile-updated'))
       setSuccess('Profile and skills saved. Opportunity match scores have been recalculated.')
+      setSavedFeedback(true)
+      if (savedTimerRef.current !== null) {
+        window.clearTimeout(savedTimerRef.current)
+      }
+      savedTimerRef.current = window.setTimeout(() => {
+        setSavedFeedback(false)
+      }, 3600)
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Unable to save profile')
     } finally {
@@ -510,6 +536,25 @@ export function StudentProfilePage() {
                   </span>
                 </div>
 
+                {mobileQuizBlocked && (
+                  <div
+                    role="status"
+                    className="mt-4 flex items-start gap-3 rounded-2xl border border-amber-300 bg-amber-50/90 p-3.5 text-amber-950"
+                  >
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-800">
+                      <Laptop className="h-4.5 w-4.5" strokeWidth={1.8} />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-xs font-semibold text-amber-950">
+                        Laptop required for Skill Catalog MCQ tests
+                      </p>
+                      <p className="mt-0.5 text-xs leading-relaxed text-amber-900">
+                        20-MCQ proctored skill tests are blocked on mobile screens. Open Class to Career on a laptop or desktop browser to launch and verify new skills.
+                      </p>
+                    </div>
+                  </div>
+                )}
+
                 <div className="mt-5 space-y-5">
                   {Object.entries(groupedSkills).map(([category, list]) => (
                     <div key={category}>
@@ -517,28 +562,46 @@ export function StudentProfilePage() {
                       <div className="mt-2 flex flex-wrap gap-2">
                         {list.map((skill) => {
                           const active = selectedSkillIds.includes(skill.id)
+                          const blockedUnverified = !active && mobileQuizBlocked
                           return (
                             <button
                               key={skill.id}
                               type="button"
+                              disabled={blockedUnverified}
+                              title={
+                                blockedUnverified
+                                  ? 'Laptop required to take 20-MCQ skill tests'
+                                  : undefined
+                              }
                               onClick={() => handleSkillClick(skill)}
                               aria-pressed={active}
                               className={cn(
                                 'focus-ring inline-flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-xs font-medium transition-colors',
                                 active
                                   ? 'border-teal bg-teal-soft text-teal shadow-sm'
+                                  : blockedUnverified
+                                  ? 'cursor-not-allowed border-amber-200 bg-amber-50/50 text-navy-muted opacity-75'
                                   : 'hairline bg-surface-canvas text-navy-secondary hover:border-saffron/50 hover:bg-surface-muted hover:text-navy'
                               )}
                             >
                               {active ? (
                                 <Check className="h-3.5 w-3.5" strokeWidth={2} />
+                              ) : blockedUnverified ? (
+                                <Laptop className="h-3.5 w-3.5 text-amber-700" strokeWidth={1.75} />
                               ) : (
                                 <Sparkles className="h-3 w-3 text-saffron-deep" strokeWidth={1.75} />
                               )}
                               {skill.name}
                               {!active && (
-                                <span className="ml-0.5 rounded-full bg-surface-muted px-2 py-0.5 font-mono text-[10px] text-navy-muted">
-                                  20 MCQ
+                                <span
+                                  className={cn(
+                                    'ml-0.5 rounded-full px-2 py-0.5 font-mono text-[10px]',
+                                    blockedUnverified
+                                      ? 'bg-amber-100 text-amber-800'
+                                      : 'bg-surface-muted text-navy-muted'
+                                  )}
+                                >
+                                  {blockedUnverified ? 'Laptop req.' : '20 MCQ'}
                                 </span>
                               )}
                             </button>
@@ -551,9 +614,55 @@ export function StudentProfilePage() {
               </SpotlightCard>
             </InViewFade>
 
-            <div className="flex items-center justify-end">
-              <ShimmerButton type="submit" disabled={saving}>
-                {saving ? 'Saving...' : 'Save academic details'}
+            <div className="flex flex-wrap items-center justify-end gap-3">
+              <AnimatePresence>
+                {savedFeedback && (
+                  <motion.div
+                    role="status"
+                    aria-live="polite"
+                    initial={{ opacity: 0, scale: 0.92, y: 6 }}
+                    animate={{ opacity: 1, scale: 1, y: 0 }}
+                    exit={{ opacity: 0, scale: 0.95, y: -4 }}
+                    transition={{ type: 'spring', stiffness: 360, damping: 24 }}
+                    className="inline-flex items-center gap-2.5 rounded-full border border-teal-border bg-teal-soft px-4 py-2 text-xs font-medium text-teal shadow-sm"
+                  >
+                    <motion.span
+                      initial={{ scale: 0, rotate: -45 }}
+                      animate={{ scale: 1, rotate: 0 }}
+                      transition={{ type: 'spring', stiffness: 460, damping: 18, delay: 0.05 }}
+                      className="flex h-5 w-5 items-center justify-center rounded-full bg-teal text-white"
+                    >
+                      <Check className="h-3 w-3" strokeWidth={2.6} />
+                    </motion.span>
+                    <span>Saved successfully · Match scores refreshed</span>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+
+              <ShimmerButton
+                type="submit"
+                disabled={saving}
+                className={cn(
+                  'transition-all duration-300',
+                  savedFeedback && '!bg-teal ring-2 ring-teal/25'
+                )}
+              >
+                {saving ? (
+                  'Saving...'
+                ) : savedFeedback ? (
+                  <motion.span
+                    key="saved"
+                    initial={{ scale: 0.88, opacity: 0 }}
+                    animate={{ scale: 1, opacity: 1 }}
+                    transition={{ type: 'spring', stiffness: 380, damping: 20 }}
+                    className="inline-flex items-center gap-1.5"
+                  >
+                    <CheckCircle2 className="h-4 w-4" strokeWidth={2.2} />
+                    Saved successfully
+                  </motion.span>
+                ) : (
+                  'Save academic details'
+                )}
               </ShimmerButton>
             </div>
           </form>
@@ -613,14 +722,24 @@ export function StudentProfilePage() {
                           {!group.verified && catalogSkill && (
                             <button
                               type="button"
-                              disabled={group.cooldownSecondsRemaining > 0}
-                              onClick={() => setActiveQuizSkill(catalogSkill)}
+                              disabled={mobileQuizBlocked || group.cooldownSecondsRemaining > 0}
+                              onClick={() =>
+                                mobileQuizBlocked
+                                  ? setError('Laptop required: 20-MCQ proctored skill tests cannot be opened on mobile devices.')
+                                  : setActiveQuizSkill(catalogSkill)
+                              }
                               className="focus-ring inline-flex h-8 items-center gap-1.5 rounded-full border border-saffron-border bg-saffron-soft px-3.5 text-xs font-medium text-saffron-deep hover:bg-saffron/20 disabled:cursor-not-allowed disabled:opacity-55"
                             >
-                              <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.7} />
-                              {group.cooldownSecondsRemaining > 0
-                                ? `Wait ${group.cooldownSecondsRemaining}s`
-                                : 'Retake (20 new MCQs)'}
+                              {mobileQuizBlocked ? (
+                                <Laptop className="h-3.5 w-3.5" strokeWidth={1.7} />
+                              ) : (
+                                <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.7} />
+                              )}
+                              {mobileQuizBlocked
+                                ? 'Laptop required'
+                                : group.cooldownSecondsRemaining > 0
+                                  ? `Wait ${group.cooldownSecondsRemaining}s`
+                                  : 'Retake (20 new MCQs)'}
                             </button>
                           )}
                         </div>

@@ -42,6 +42,11 @@ public class RecruiterController {
         return recruiterService.listOwnedPostings(principal.getId());
     }
 
+    @GetMapping("/analytics")
+    public List<RecruiterPostingAnalyticsDto> getPostingAnalytics(@AuthenticationPrincipal AuthenticatedUser principal) {
+        return recruiterService.getPostingAnalytics(principal.getId());
+    }
+
     @PostMapping("/postings")
     public ResponseEntity<PostingSummaryDto> createPosting(
         @AuthenticationPrincipal AuthenticatedUser principal,

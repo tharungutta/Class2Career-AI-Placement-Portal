@@ -13,5 +13,8 @@ public record AdminDashboardDto(
     long upcomingDrivesCount,
     long jobCount,
     long internshipCount,
-    List<CommonMissingSkillDto> commonMissingSkills
+    List<CommonMissingSkillDto> commonMissingSkills,
+    List<AdminDailyTrendDto> dailyApplicationTrend,
+    List<AdminCompanyHiringStatDto> topHiringCompanies,
+    List<AdminSkillSupplyDemandDto> skillDemandSupply
 ) {}

@@ -38,6 +38,21 @@ public class SkillTestAttempt {
     @Column(name = "cooldown_until")
     private Instant cooldownUntil;
 
+    @Column(name = "auto_submitted_reason", length = 300)
+    private String autoSubmittedReason;
+
+    @Column(name = "proctoring_events_json", columnDefinition = "TEXT")
+    private String proctoringEventsJson;
+
+    @Column(name = "admin_override_verified", nullable = false)
+    private boolean adminOverrideVerified;
+
+    @Column(name = "override_note", length = 300)
+    private String overrideNote;
+
+    @Column(name = "violation_count", nullable = false)
+    private int violationCount;
+
     @Column(name = "attempted_at", nullable = false, updatable = false)
     private Instant attemptedAt;
 
@@ -65,5 +80,15 @@ public class SkillTestAttempt {
     public void setMissedTopicsJson(String missedTopicsJson) { this.missedTopicsJson = missedTopicsJson; }
     public Instant getCooldownUntil() { return cooldownUntil; }
     public void setCooldownUntil(Instant cooldownUntil) { this.cooldownUntil = cooldownUntil; }
+    public String getAutoSubmittedReason() { return autoSubmittedReason; }
+    public void setAutoSubmittedReason(String autoSubmittedReason) { this.autoSubmittedReason = autoSubmittedReason; }
+    public String getProctoringEventsJson() { return proctoringEventsJson; }
+    public void setProctoringEventsJson(String proctoringEventsJson) { this.proctoringEventsJson = proctoringEventsJson; }
+    public boolean isAdminOverrideVerified() { return adminOverrideVerified; }
+    public void setAdminOverrideVerified(boolean adminOverrideVerified) { this.adminOverrideVerified = adminOverrideVerified; }
+    public String getOverrideNote() { return overrideNote; }
+    public void setOverrideNote(String overrideNote) { this.overrideNote = overrideNote; }
+    public int getViolationCount() { return violationCount; }
+    public void setViolationCount(int violationCount) { this.violationCount = violationCount; }
     public Instant getAttemptedAt() { return attemptedAt; }
 }

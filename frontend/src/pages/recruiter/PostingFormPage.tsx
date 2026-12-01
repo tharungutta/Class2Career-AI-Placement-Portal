@@ -1,7 +1,18 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, Check } from 'lucide-react'
+import { ArrowLeft, Check, ListOrdered } from 'lucide-react'
 import { postingApi, recruiterApi, skillApi } from '@/api/endpoints'
+
+const DEFAULT_ROUND_TEMPLATES = [
+  'Resume & ATS Screening',
+  'Online Coding / Aptitude Assessment',
+  'Technical Interview 1',
+  'System Design / Technical Round 2',
+  'HR & Final Offer Discussion',
+  'Director / Bar-Raiser Round',
+  'Team Matching',
+  'Offer Rollout',
+]
 import { ApiError } from '@/api/client'
 import { AppShell } from '@/components/layout/AppShell'
 import { ErrorBanner, LoadingState } from '@/components/ui/States'
@@ -26,6 +37,12 @@ export function PostingFormPage() {
   const [eligibleGraduationYear, setEligibleGraduationYear] = useState('')
   const [applicationDeadline, setApplicationDeadline] = useState('')
   const [selectedSkillIds, setSelectedSkillIds] = useState<number[]>([])
+  const [roundsCount, setRoundsCount] = useState(3)
+  const [hiringRounds, setHiringRounds] = useState<string[]>([
+    'Resume Screening',
+    'Technical Interview',
+    'HR & Final Offer',
+  ])
   const [publishImmediately, setPublishImmediately] = useState(true)
   const [catalog, setCatalog] = useState<SkillDto[]>([])
   const [loading, setLoading] = useState(true)
@@ -52,6 +69,10 @@ export function PostingFormPage() {
         )
         setApplicationDeadline(detail.applicationDeadline ?? '')
         setSelectedSkillIds(detail.requiredSkills.map((s) => s.id))
+        if (detail.hiringRounds && detail.hiringRounds.length > 0) {
+          setRoundsCount(detail.hiringRounds.length)
+          setHiringRounds(detail.hiringRounds)
+        }
       }
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Unable to load form data')
@@ -63,6 +84,14 @@ export function PostingFormPage() {
   useEffect(() => {
     load()
   }, [load])
+
+  const handleRoundsCountChange = (count: number) => {
+    const safe = Math.max(1, Math.min(8, count))
+    setRoundsCount(safe)
+    setHiringRounds((prev) =>
+      Array.from({ length: safe }, (_, idx) => prev[idx] || DEFAULT_ROUND_TEMPLATES[idx] || `Round ${idx + 1}`)
+    )
+  }
 
   const toggleSkill = (skillId: number) => {
     setSelectedSkillIds((prev) =>
@@ -92,6 +121,7 @@ export function PostingFormPage() {
         : null,
       applicationDeadline: applicationDeadline.trim() || null,
       requiredSkillIds: selectedSkillIds,
+      hiringRounds: hiringRounds.map((r, i) => r.trim() || `Round ${i + 1}`),
       publishImmediately,
     }
 
@@ -254,6 +284,63 @@ export function PostingFormPage() {
                   </button>
                 )
               })}
+            </div>
+          </SpotlightCard>
+
+          <SpotlightCard className="p-6 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <div className="flex items-center gap-2">
+                  <ListOrdered className="h-4 w-4 text-teal" strokeWidth={1.7} />
+                  <h2 className="text-base font-medium text-navy">
+                    Hiring process &amp; interview rounds
+                  </h2>
+                </div>
+                <p className="mt-1 text-xs text-navy-secondary">
+                  Choose how many selection rounds this role has and name each stage — students see these exact steps live on their Application Status tracker.
+                </p>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <label htmlFor="rounds-count" className="text-xs font-medium text-navy">
+                  Number of rounds
+                </label>
+                <select
+                  id="rounds-count"
+                  value={roundsCount}
+                  onChange={(e) => handleRoundsCountChange(Number(e.target.value))}
+                  className="focus-ring h-9 rounded-xl border hairline bg-surface-canvas px-3 text-xs font-semibold text-navy tabular-nums"
+                >
+                  {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
+                    <option key={n} value={n}>
+                      {n} {n === 1 ? 'Round' : 'Rounds'}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {hiringRounds.map((roundName, idx) => (
+                <div key={idx}>
+                  <label htmlFor={`round-name-${idx}`} className="block text-xs font-medium text-navy">
+                    Round {idx + 1} name
+                  </label>
+                  <input
+                    id={`round-name-${idx}`}
+                    type="text"
+                    required
+                    maxLength={80}
+                    value={roundName}
+                    onChange={(e) => {
+                      const val = e.target.value
+                      setHiringRounds((prev) => prev.map((r, rIdx) => (rIdx === idx ? val : r)))
+                    }}
+                    placeholder={DEFAULT_ROUND_TEMPLATES[idx] || `Round ${idx + 1}`}
+                    className="focus-ring mt-1 h-9 w-full rounded-xl border hairline bg-surface-canvas px-3 text-xs text-navy"
+                  />
+                </div>
+              ))}
             </div>
           </SpotlightCard>
 

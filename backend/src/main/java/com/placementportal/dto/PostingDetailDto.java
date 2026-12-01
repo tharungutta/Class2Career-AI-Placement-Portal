@@ -35,5 +35,6 @@ public record PostingDetailDto(
     EligibilityResultDto eligibility,
     LearningRoadmapDto roadmap,
     boolean alreadyApplied,
-    StudentApplicationDto myApplication
+    StudentApplicationDto myApplication,
+    List<String> hiringRounds
 ) {}

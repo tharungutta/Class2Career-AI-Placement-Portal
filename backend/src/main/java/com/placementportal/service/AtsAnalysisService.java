@@ -1,10 +1,13 @@
 package com.placementportal.service;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.placementportal.dto.AtsCategoryScoreDto;
 import com.placementportal.dto.AtsDeficitDto;
+import com.placementportal.dto.AtsRagSourceDto;
 import com.placementportal.dto.AtsReportDto;
+import com.placementportal.entity.CompanyAlumniInsight;
 import com.placementportal.entity.JobPosting;
 import com.placementportal.entity.PostingSkill;
 import com.placementportal.entity.Skill;
@@ -12,6 +15,7 @@ import com.placementportal.entity.StudentProfile;
 import com.placementportal.enums.PostingStatus;
 import com.placementportal.exception.BadRequestException;
 import com.placementportal.exception.ResourceNotFoundException;
+import com.placementportal.repository.CompanyAlumniInsightRepository;
 import com.placementportal.repository.JobPostingRepository;
 import com.placementportal.repository.PostingSkillRepository;
 import com.placementportal.repository.SkillRepository;
@@ -19,6 +23,8 @@ import com.placementportal.repository.StudentProfileRepository;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.text.PDFTextStripper;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -27,7 +33,12 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.*;
 import java.util.regex.Matcher;
@@ -59,7 +70,33 @@ public class AtsAnalysisService {
     private final SkillRepository skillRepository;
     private final JobPostingRepository jobPostingRepository;
     private final PostingSkillRepository postingSkillRepository;
+    private final CompanyAlumniInsightRepository alumniInsightRepository;
     private final ObjectMapper objectMapper;
+    private final String geminiApiKey;
+    private final String geminiModel;
+    private final HttpClient httpClient;
+
+    @Autowired
+    public AtsAnalysisService(
+        StudentProfileRepository studentProfileRepository,
+        SkillRepository skillRepository,
+        JobPostingRepository jobPostingRepository,
+        PostingSkillRepository postingSkillRepository,
+        CompanyAlumniInsightRepository alumniInsightRepository,
+        ObjectMapper objectMapper,
+        @Value("${app.gemini.api-key:}") String geminiApiKey,
+        @Value("${app.gemini.model:gemini-3-flash-preview}") String geminiModel
+    ) {
+        this.studentProfileRepository = studentProfileRepository;
+        this.skillRepository = skillRepository;
+        this.jobPostingRepository = jobPostingRepository;
+        this.postingSkillRepository = postingSkillRepository;
+        this.alumniInsightRepository = alumniInsightRepository;
+        this.objectMapper = objectMapper;
+        this.geminiApiKey = geminiApiKey != null ? geminiApiKey.trim() : "";
+        this.geminiModel = (geminiModel != null && !geminiModel.isBlank()) ? geminiModel.trim() : "gemini-3-flash-preview";
+        this.httpClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
+    }
 
     public AtsAnalysisService(
         StudentProfileRepository studentProfileRepository,
@@ -68,11 +105,7 @@ public class AtsAnalysisService {
         PostingSkillRepository postingSkillRepository,
         ObjectMapper objectMapper
     ) {
-        this.studentProfileRepository = studentProfileRepository;
-        this.skillRepository = skillRepository;
-        this.jobPostingRepository = jobPostingRepository;
-        this.postingSkillRepository = postingSkillRepository;
-        this.objectMapper = objectMapper;
+        this(studentProfileRepository, skillRepository, jobPostingRepository, postingSkillRepository, null, objectMapper, "", "gemini-3-flash-preview");
     }
 
     @Transactional(readOnly = true)
@@ -424,6 +457,27 @@ public class AtsAnalysisService {
             verdict = "Major ATS gaps detected (" + finalScore + "%). Add structured sections, quantified project outcomes, and technical keywords before applying.";
         }
 
+        List<AtsRagSourceDto> ragSources = retrieveRagSources(lower, catalogSkills, matchedKeywords);
+        List<String> groundedRecommendations = buildGroundedRecommendations(ragSources, matchedKeywords, recommendedKeywords);
+
+        // Ground role-specific keyword deficits strictly against top retrieved active postings
+        List<AtsRagSourceDto> topJobSources = ragSources.stream()
+            .filter(s -> "JOB_POSTING".equals(s.sourceType()) && !s.missingTerms().isEmpty())
+            .limit(2)
+            .toList();
+        if (!topJobSources.isEmpty() && !groundedRecommendations.isEmpty() && finalScore < 94.0) {
+            AtsRagSourceDto topJob = topJobSources.get(0);
+            String topMissing = String.join(", ", topJob.missingTerms().stream().limit(4).toList());
+            deficits.add(new AtsDeficitDto(
+                "keywords",
+                "Role-Grounded Stack Alignment",
+                "Missing stack keywords required by matching campus role \"" + topJob.title() + "\": " + topMissing + ".",
+                "Incorporate verified projects or bullet points demonstrating " + topMissing + " to raise shortlist match for " + topJob.title() + ".",
+                0.0,
+                "Role Match"
+            ));
+        }
+
         List<String> topFixes = deficits.stream()
             .sorted((a, b) -> Double.compare(b.pointsDeducted(), a.pointsDeducted()))
             .map(AtsDeficitDto::suggestion)
@@ -431,9 +485,14 @@ public class AtsAnalysisService {
             .limit(4)
             .toList();
 
-        String preview = normalized.isEmpty()
-            ? "No selectable text could be parsed from the file. Upload a text-selectable PDF or DOCX export."
-            : (normalized.length() > 900 ? normalized.substring(0, 900) + "..." : normalized);
+        RagSynthesisResult ragSynthesis = synthesizeRagAudit(finalScore, eligible, normalized, ragSources, topFixes);
+        if (ragSynthesis.priorityFixes() != null && !ragSynthesis.priorityFixes().isEmpty()) {
+            topFixes = ragSynthesis.priorityFixes();
+        }
+        String enrichedVerdict = (ragSynthesis.summary() != null && !ragSynthesis.summary().isBlank())
+            ? ragSynthesis.summary()
+            : verdict;
+        String preview = normalized.length() > 380 ? normalized.substring(0, 380) + "..." : normalized;
 
         return new AtsReportDto(
             finalScore,
@@ -442,19 +501,226 @@ public class AtsAnalysisService {
             pointsDeducted,
             eligible,
             PASSING_ATS_THRESHOLD,
-            verdict,
+            enrichedVerdict,
             topFixes,
             categories,
             deficits,
             matchedKeywords.stream().distinct().toList(),
-            recommendedKeywords.stream().distinct().limit(10).toList(),
+            groundedRecommendations,
             detectedSections,
             filename,
             wordCount,
             Instant.now(),
-            preview
+            preview,
+            ragSynthesis.engine(),
+            ragSynthesis.summary(),
+            ragSources
         );
     }
+
+    private List<AtsRagSourceDto> retrieveRagSources(
+        String lowerResume,
+        List<Skill> catalogSkills,
+        List<String> matchedKeywords
+    ) {
+        List<RagCorpusDoc> docs = new ArrayList<>();
+        List<JobPosting> published = jobPostingRepository.findByStatusOrderByPublishedAtDescCreatedAtDesc(PostingStatus.PUBLISHED);
+        Map<Long, List<Skill>> skillsByPosting = new HashMap<>();
+        if (!published.isEmpty()) {
+            List<Long> ids = published.stream().map(JobPosting::getId).toList();
+            for (PostingSkill ps : postingSkillRepository.findByPostingIdInWithSkill(ids)) {
+                skillsByPosting.computeIfAbsent(ps.getPosting().getId(), k -> new ArrayList<>()).add(ps.getSkill());
+            }
+            for (JobPosting jp : published) {
+                List<String> reqNames = skillsByPosting.getOrDefault(jp.getId(), List.of()).stream()
+                    .map(Skill::getName)
+                    .toList();
+                String desc = jp.getDescription() != null ? jp.getDescription() : "";
+                String excerpt = reqNames.isEmpty()
+                    ? (desc.length() > 160 ? desc.substring(0, 157) + "..." : desc)
+                    : "Requires " + String.join(", ", reqNames) + ". " + (desc.length() > 120 ? desc.substring(0, 117) + "..." : desc);
+                docs.add(new RagCorpusDoc("JOB_POSTING", jp.getCompanyName() + " · " + jp.getTitle(), excerpt, reqNames, desc.toLowerCase(Locale.ROOT)));
+            }
+        }
+
+        if (alumniInsightRepository != null) {
+            List<CompanyAlumniInsight> alumni = alumniInsightRepository.findAll();
+            for (CompanyAlumniInsight ins : alumni.stream().limit(8).toList()) {
+                if (ins.getResumeTips() != null && !ins.getResumeTips().isBlank()) {
+                    docs.add(new RagCorpusDoc(
+                        "ALUMNI_TIP",
+                        ins.getAuthorName() + " (" + ins.getCurrentRole() + ")",
+                        ins.getResumeTips(),
+                        List.of("Git", "Spring Boot", "MySQL", "React", "Docker"),
+                        (ins.getResumeTips() + " " + ins.getRoundDetails()).toLowerCase(Locale.ROOT)
+                    ));
+                }
+            }
+        }
+
+        // Skill Catalog category standards + Campus Engineering ATS Rubric chunks
+        Map<String, List<String>> byCategory = new LinkedHashMap<>();
+        for (Skill s : catalogSkills) {
+            byCategory.computeIfAbsent(s.getCategory(), k -> new ArrayList<>()).add(s.getName());
+        }
+        for (var entry : byCategory.entrySet()) {
+            docs.add(new RagCorpusDoc(
+                "SKILL_STANDARD",
+                "Catalog Standard · " + entry.getKey(),
+                "Core verified skills indexed for this track: " + String.join(", ", entry.getValue()) + ".",
+                entry.getValue(),
+                entry.getKey().toLowerCase(Locale.ROOT)
+            ));
+        }
+
+        docs.add(new RagCorpusDoc(
+            "ATS_RUBRIC",
+            "Campus Engineering ATS Quantification Rubric",
+            "Top-tier shortlists require selectable plain-text sections (Education, Projects, Skills, Experience), strong action verbs (built, engineered, optimized), and measurable outcomes (%, ms, latency, scale).",
+            List.of("Git", "Docker", "JUnit 5", "MySQL", "REST APIs"),
+            "quantified impact metrics action verbs selectable text"
+        ));
+
+        Set<String> resumeTokens = tokenize(lowerResume);
+        List<AtsRagSourceDto> scored = new ArrayList<>();
+        for (RagCorpusDoc doc : docs) {
+            List<String> docMatched = new ArrayList<>();
+            List<String> docMissing = new ArrayList<>();
+            for (String term : doc.keyTerms()) {
+                boolean present = containsKeyword(lowerResume, term.toLowerCase(Locale.ROOT))
+                    || matchedKeywords.stream().anyMatch(m -> m.equalsIgnoreCase(term));
+                if (present) docMatched.add(term);
+                else docMissing.add(term);
+            }
+            Set<String> docTokens = tokenize(doc.searchableLower() + " " + String.join(" ", doc.keyTerms()).toLowerCase(Locale.ROOT));
+            long overlap = docTokens.stream().filter(resumeTokens::contains).count();
+            int termPct = doc.keyTerms().isEmpty() ? 50 : (int) Math.round((docMatched.size() * 100.0) / doc.keyTerms().size());
+            int tokenBoost = docTokens.isEmpty() ? 0 : (int) Math.min(35, Math.round((overlap * 100.0) / Math.max(4, docTokens.size())));
+            int relevance = Math.max(25, Math.min(99, (int) Math.round(termPct * 0.65 + tokenBoost * 0.35 + (doc.sourceType().equals("JOB_POSTING") ? 12 : 0))));
+            scored.add(new AtsRagSourceDto(doc.sourceType(), doc.title(), relevance, doc.excerpt(), docMatched, docMissing));
+        }
+
+        return scored.stream()
+            .sorted((a, b) -> Integer.compare(b.relevancePercent(), a.relevancePercent()))
+            .limit(5)
+            .toList();
+    }
+
+    private List<String> buildGroundedRecommendations(
+        List<AtsRagSourceDto> ragSources,
+        List<String> matchedKeywords,
+        List<String> fallbackRecommendations
+    ) {
+        LinkedHashSet<String> out = new LinkedHashSet<>();
+        for (AtsRagSourceDto src : ragSources) {
+            for (String miss : src.missingTerms()) {
+                if (matchedKeywords.stream().noneMatch(m -> m.equalsIgnoreCase(miss))) {
+                    out.add(miss);
+                    if (out.size() >= 10) return List.copyOf(out);
+                }
+            }
+        }
+        for (String fb : fallbackRecommendations) {
+            out.add(fb);
+            if (out.size() >= 10) break;
+        }
+        return List.copyOf(out);
+    }
+
+    private RagSynthesisResult synthesizeRagAudit(
+        double finalScore,
+        boolean eligible,
+        String resumeText,
+        List<AtsRagSourceDto> sources,
+        List<String> topFixes
+    ) {
+        if (!geminiApiKey.isBlank() && !sources.isEmpty()) {
+            try {
+                StringBuilder contextBlock = new StringBuilder();
+                for (int i = 0; i < sources.size(); i++) {
+                    AtsRagSourceDto s = sources.get(i);
+                    contextBlock.append("[").append(i + 1).append("] (").append(s.sourceType()).append(") ")
+                        .append(s.title()).append(" | Matched: ").append(String.join(", ", s.matchedTerms()))
+                        .append(" | Missing: ").append(String.join(", ", s.missingTerms()))
+                        .append(" | Excerpt: ").append(s.excerpt()).append("\n");
+                }
+                String resumeSnippet = resumeText.length() > 2600 ? resumeText.substring(0, 2600) : resumeText;
+                String prompt = """
+                    You are a strict RAG ATS resume evaluator. Inspect EVERY section of the resume (Contact, Summary, Education/CGPA, Experience, Projects & metrics, Skills, Certifications, Achievements, Formatting) strictly grounded in RETRIEVED_CONTEXT.
+                    Respond ONLY in JSON with keys:
+                    summary (2-3 crisp sentences evaluating full resume readiness %.1f%% against retrieved roles and alumni rubrics),
+                    priorityFixes (array of 4 specific, actionable resume improvement instructions referencing exact missing keywords or weak sections found in the resume).
+                    RETRIEVED_CONTEXT:
+                    %s
+                    FULL_RESUME_TEXT:
+                    %s
+                    """.formatted(finalScore, contextBlock, resumeSnippet);
+
+                Map<String, Object> body = Map.of(
+                    "contents", List.of(Map.of("parts", List.of(Map.of("text", prompt)))),
+                    "generationConfig", Map.of("responseMimeType", "application/json", "temperature", 0.2)
+                );
+                String url = "https://generativelanguage.googleapis.com/v1beta/models/" + geminiModel + ":generateContent?key=" + geminiApiKey;
+                HttpRequest req = HttpRequest.newBuilder()
+                    .uri(URI.create(url))
+                    .header("Content-Type", "application/json")
+                    .timeout(Duration.ofSeconds(12))
+                    .POST(HttpRequest.BodyPublishers.ofString(objectMapper.writeValueAsString(body)))
+                    .build();
+                HttpResponse<String> resp = httpClient.send(req, HttpResponse.BodyHandlers.ofString());
+                if (resp.statusCode() >= 200 && resp.statusCode() < 300) {
+                    JsonNode root = objectMapper.readTree(resp.body());
+                    String text = root.path("candidates").path(0).path("content").path("parts").path(0).path("text").asText("").trim();
+                    if (!text.isBlank()) {
+                        JsonNode parsed = objectMapper.readTree(text);
+                        String summary = parsed.path("summary").asText("").trim();
+                        List<String> fixes = new ArrayList<>();
+                        if (parsed.path("priorityFixes").isArray()) {
+                            for (JsonNode fn : parsed.path("priorityFixes")) {
+                                String f = fn.asText("").trim();
+                                if (!f.isBlank()) fixes.add(f);
+                            }
+                        }
+                        if (!summary.isBlank()) {
+                            return new RagSynthesisResult(
+                                "Strict Gemini RAG · Grounded Live Index",
+                                summary,
+                                fixes.isEmpty() ? topFixes : fixes.stream().limit(4).toList()
+                            );
+                        }
+                    }
+                }
+            } catch (Exception ignored) {
+                // Fall back to deterministic RAG synthesis strictly over retrieved chunks
+            }
+        }
+
+        List<String> citedTitles = sources.stream().limit(3).map(AtsRagSourceDto::title).toList();
+        List<String> missingFromSources = sources.stream()
+            .flatMap(s -> s.missingTerms().stream())
+            .distinct()
+            .limit(4)
+            .toList();
+        String grounded = "ATS Score " + finalScore + "% — Grounded against " + sources.size() + " live campus benchmarks ("
+            + String.join(", ", citedTitles) + "). "
+            + (eligible
+                ? "Company applications are unlocked (>80%); refine any remaining role keywords to maximize shortlists."
+                : "Retrieved job postings prioritize adding " + (missingFromSources.isEmpty() ? "quantified project metrics" : String.join(", ", missingFromSources))
+                  + (topFixes.isEmpty() ? "." : " — top action: " + topFixes.get(0)));
+        return new RagSynthesisResult("Strict Retrieval-Augmented Generation · Live DB Index", grounded, topFixes);
+    }
+
+    private static Set<String> tokenize(String lowerText) {
+        if (lowerText == null || lowerText.isBlank()) return Set.of();
+        Set<String> tokens = new HashSet<>();
+        for (String part : lowerText.split("[^a-z0-9+#.]+")) {
+            if (part.length() >= 2) tokens.add(part);
+        }
+        return tokens;
+    }
+
+    private record RagCorpusDoc(String sourceType, String title, String excerpt, List<String> keyTerms, String searchableLower) {}
+    private record RagSynthesisResult(String engine, String summary, List<String> priorityFixes) {}
 
     private Set<String> collectTargetKeywords(List<Skill> catalogSkills) {
         Set<String> target = new LinkedHashSet<>();

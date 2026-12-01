@@ -28,12 +28,14 @@ import { SpotlightCard } from '@/components/ui/SpotlightCard'
 import { EligibilityBadge, PostingTypeLabel } from '@/components/ui/StatusBadge'
 import { SubtleHeroGrid } from '@/components/ui/SubtleHeroGrid'
 import { EmptyState, ErrorBanner, LoadingState } from '@/components/ui/States'
+import { AnimatedCircularProgressBar } from '@/components/ui/AnimatedCircularProgressBar'
 import { cn } from '@/lib/utils'
-import type { PostingSummaryDto, StudentProfileDto } from '@/types/api'
+import type { PostingSummaryDto, SkillAttemptHistoryGroupDto, StudentProfileDto } from '@/types/api'
 
 export function StudentDashboardPage() {
   const [profile, setProfile] = useState<StudentProfileDto | null>(null)
   const [recommendations, setRecommendations] = useState<PostingSummaryDto[]>([])
+  const [skillHistory, setSkillHistory] = useState<SkillAttemptHistoryGroupDto[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [aiRoadmapTarget, setAiRoadmapTarget] = useState<{
@@ -46,12 +48,14 @@ export function StudentDashboardPage() {
     setLoading(true)
     setError(null)
     try {
-      const [p, recs] = await Promise.all([
+      const [p, recs, hist] = await Promise.all([
         studentApi.getProfile(),
         studentApi.recommendations(),
+        studentApi.getSkillHistory().catch(() => []),
       ])
       setProfile(p)
       setRecommendations(recs)
+      setSkillHistory(hist)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to load student workspace')
     } finally {
@@ -67,6 +71,22 @@ export function StudentDashboardPage() {
     profile?.atsScore !== null && profile?.atsScore !== undefined
       ? Number(profile.atsScore)
       : null
+
+  const avgRoleMatch = (() => {
+    const scored = recommendations
+      .map((r) => r.skillMatch?.matchPercentage)
+      .filter((v): v is number => v !== null && v !== undefined)
+    if (scored.length === 0) return 0
+    return Math.round(scored.reduce((a, b) => a + b, 0) / scored.length)
+  })()
+
+  const readinessScore = profile
+    ? Math.round(
+        (atsScoreNum ?? 0) * 0.4 +
+          avgRoleMatch * 0.35 +
+          Math.min(100, (profile.skills.length / 8) * 100) * 0.25
+      )
+    : 0
 
   return (
     <AppShell
@@ -414,6 +434,75 @@ export function StudentDashboardPage() {
                     Take 20-MCQ proctored quizzes
                   </Link>
                 </div>
+              </SpotlightCard>
+
+              <SpotlightCard className="mt-6 p-6">
+                <div className="flex items-center justify-between gap-2 border-b hairline pb-3">
+                  <h3 className="text-sm font-semibold text-navy">Placement readiness</h3>
+                  <span className="font-mono text-xs font-semibold text-teal tabular-nums">
+                    {readinessScore}% index
+                  </span>
+                </div>
+
+                <div className="mt-4 flex items-center gap-4">
+                  <AnimatedCircularProgressBar
+                    value={readinessScore}
+                    size={76}
+                    strokeWidth={7}
+                    gaugePrimaryColor={readinessScore >= 75 ? '#0F766E' : '#D97706'}
+                    compact
+                  />
+                  <div className="min-w-0 flex-1 space-y-1 text-xs">
+                    <p className="text-navy-secondary">
+                      Avg role match: <span className="font-mono font-medium text-navy">{avgRoleMatch}%</span>
+                    </p>
+                    <p className="text-navy-secondary">
+                      ATS gate: <span className="font-mono font-medium text-navy">{atsScoreNum !== null ? `${atsScoreNum.toFixed(0)}%` : 'Pending'}</span>
+                    </p>
+                    <p className="text-navy-secondary">
+                      Verified skills: <span className="font-mono font-medium text-navy">{profile.skills.length}</span>
+                    </p>
+                  </div>
+                </div>
+
+                {skillHistory.length > 0 && (
+                  <div className="mt-4 border-t hairline pt-3.5">
+                    <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-navy-muted">
+                      Quiz progress trend
+                    </p>
+                    <div className="space-y-2">
+                      {skillHistory.slice(0, 4).map((g) => {
+                        const latest = g.attempts[0]?.percentage ?? g.bestPercentage
+                        const prev = g.attempts[1]?.percentage
+                        const delta = prev !== undefined ? Math.round(latest - prev) : null
+                        return (
+                          <div key={g.skillId} className="space-y-1 text-xs">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="truncate font-medium text-navy">{g.skillName}</span>
+                              <div className="flex items-center gap-1.5 font-mono text-[11px] tabular-nums">
+                                {delta !== null && delta !== 0 && (
+                                  <span className={delta > 0 ? 'text-emerald-700' : 'text-amber-700'}>
+                                    {delta > 0 ? `+${delta}%` : `${delta}%`}
+                                  </span>
+                                )}
+                                <span className="text-navy-secondary">{Math.round(g.bestPercentage)}% best</span>
+                              </div>
+                            </div>
+                            <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-muted">
+                              <div
+                                className={cn(
+                                  'h-full rounded-full',
+                                  g.verified ? 'bg-teal' : 'bg-saffron'
+                                )}
+                                style={{ width: `${Math.min(100, Math.round(g.bestPercentage))}%` }}
+                              />
+                            </div>
+                          </div>
+                        )
+                      })}
+                    </div>
+                  </div>
+                )}
               </SpotlightCard>
             </InViewFade>
           </div>

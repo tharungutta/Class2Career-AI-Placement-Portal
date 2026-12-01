@@ -63,4 +63,33 @@ public class AdminController {
     public List<DepartmentReportRowDto> getDepartmentReport() {
         return adminService.getDepartmentReport();
     }
+
+    @GetMapping("/proctoring-logs")
+    public List<AdminProctoringLogDto> listProctoringLogs() {
+        return adminService.listProctoringLogs();
+    }
+
+    @PostMapping("/proctoring-logs/{attemptId}/override")
+    public ResponseEntity<Void> overrideProctoringAttempt(
+        @PathVariable("attemptId") Long attemptId,
+        @RequestBody(required = false) ProctoringOverrideRequest request
+    ) {
+        adminService.overrideProctoringAttempt(attemptId, request != null ? request.note() : null);
+        return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping("/policy")
+    public PlacementPolicyDto getPolicy() {
+        return adminService.getPolicy();
+    }
+
+    @PutMapping("/policy")
+    public PlacementPolicyDto updatePolicy(@RequestBody PlacementPolicyDto request) {
+        return adminService.updatePolicy(request);
+    }
+
+    @PostMapping("/drives/send-reminders")
+    public DriveReminderResultDto sendDriveReminders() {
+        return adminService.sendDriveAndDeadlineReminders();
+    }
 }

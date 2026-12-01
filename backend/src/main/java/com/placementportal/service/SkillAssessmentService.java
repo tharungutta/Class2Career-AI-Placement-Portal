@@ -216,6 +216,19 @@ public class SkillAssessmentService {
         attempt.setServedQuestionKeys(writeJson(servedKeys));
         attempt.setMissedTopicsJson(writeJson(missedTopics));
         attempt.setCooldownUntil(nextCooldownUntil);
+        String reason = request.autoSubmittedReason() != null && !request.autoSubmittedReason().isBlank()
+            ? request.autoSubmittedReason().trim()
+            : null;
+        attempt.setAutoSubmittedReason(reason != null && reason.length() > 300 ? reason.substring(0, 297) + "..." : reason);
+        var events = request.proctoringEvents() != null ? request.proctoringEvents() : List.<ProctoringEventDto>of();
+        attempt.setProctoringEventsJson(writeJson(events));
+        int violations = (int) events.stream()
+            .filter(e -> e != null && e.eventType() != null && !"EXAM_STARTED".equalsIgnoreCase(e.eventType()))
+            .count();
+        if (reason != null && violations == 0) {
+            violations = 1;
+        }
+        attempt.setViolationCount(violations);
         attemptRepository.save(attempt);
 
         boolean skillAdded = false;

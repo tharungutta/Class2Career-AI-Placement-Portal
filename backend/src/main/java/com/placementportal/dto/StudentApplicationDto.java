@@ -20,5 +20,7 @@ public record StudentApplicationDto(
     String coverNote,
     Instant appliedAt,
     Instant updatedAt,
-    List<ApplicationStatusHistoryDto> history
+    List<ApplicationStatusHistoryDto> history,
+    List<String> hiringRounds,
+    int currentRoundIndex
 ) {}

@@ -31,5 +31,7 @@ public record RecruiterApplicantDto(
     Instant updatedAt,
     SkillMatchDto skillMatch,
     EligibilityResultDto eligibility,
-    List<ApplicationStatusHistoryDto> history
+    List<ApplicationStatusHistoryDto> history,
+    List<String> hiringRounds,
+    int currentRoundIndex
 ) {}

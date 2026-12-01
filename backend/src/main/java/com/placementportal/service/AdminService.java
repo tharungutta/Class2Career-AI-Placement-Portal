@@ -1,5 +1,7 @@
 package com.placementportal.service;
 
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.placementportal.dto.*;
 import com.placementportal.entity.*;
 import com.placementportal.enums.ApplicationStatus;
@@ -9,11 +11,15 @@ import com.placementportal.enums.Role;
 import com.placementportal.exception.BadRequestException;
 import com.placementportal.exception.ResourceNotFoundException;
 import com.placementportal.repository.*;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -31,6 +37,42 @@ public class AdminService {
     private final PlacementDriveRepository placementDriveRepository;
     private final SkillGapService skillGapService;
     private final NotificationService notificationService;
+    private final SkillTestAttemptRepository attemptRepository;
+    private final PlacementPolicyService placementPolicyService;
+    private final ObjectMapper objectMapper;
+
+    @Autowired
+    public AdminService(
+        UserRepository userRepository,
+        StudentProfileRepository studentProfileRepository,
+        CompanyProfileRepository companyProfileRepository,
+        JobPostingRepository jobPostingRepository,
+        ApplicationRepository applicationRepository,
+        ApplicationStatusHistoryRepository historyRepository,
+        PostingSkillRepository postingSkillRepository,
+        StudentSkillRepository studentSkillRepository,
+        PlacementDriveRepository placementDriveRepository,
+        SkillGapService skillGapService,
+        NotificationService notificationService,
+        SkillTestAttemptRepository attemptRepository,
+        PlacementPolicyService placementPolicyService,
+        ObjectMapper objectMapper
+    ) {
+        this.userRepository = userRepository;
+        this.studentProfileRepository = studentProfileRepository;
+        this.companyProfileRepository = companyProfileRepository;
+        this.jobPostingRepository = jobPostingRepository;
+        this.applicationRepository = applicationRepository;
+        this.historyRepository = historyRepository;
+        this.postingSkillRepository = postingSkillRepository;
+        this.studentSkillRepository = studentSkillRepository;
+        this.placementDriveRepository = placementDriveRepository;
+        this.skillGapService = skillGapService;
+        this.notificationService = notificationService;
+        this.attemptRepository = attemptRepository;
+        this.placementPolicyService = placementPolicyService;
+        this.objectMapper = objectMapper;
+    }
 
     public AdminService(
         UserRepository userRepository,
@@ -45,17 +87,22 @@ public class AdminService {
         SkillGapService skillGapService,
         NotificationService notificationService
     ) {
-        this.userRepository = userRepository;
-        this.studentProfileRepository = studentProfileRepository;
-        this.companyProfileRepository = companyProfileRepository;
-        this.jobPostingRepository = jobPostingRepository;
-        this.applicationRepository = applicationRepository;
-        this.historyRepository = historyRepository;
-        this.postingSkillRepository = postingSkillRepository;
-        this.studentSkillRepository = studentSkillRepository;
-        this.placementDriveRepository = placementDriveRepository;
-        this.skillGapService = skillGapService;
-        this.notificationService = notificationService;
+        this(
+            userRepository,
+            studentProfileRepository,
+            companyProfileRepository,
+            jobPostingRepository,
+            applicationRepository,
+            historyRepository,
+            postingSkillRepository,
+            studentSkillRepository,
+            placementDriveRepository,
+            skillGapService,
+            notificationService,
+            null,
+            null,
+            new ObjectMapper()
+        );
     }
 
     @Transactional(readOnly = true)
@@ -77,6 +124,10 @@ public class AdminService {
         long upcomingDrivesCount = placementDriveRepository.findUpcomingWithPosting(Instant.now()).size();
 
         List<CommonMissingSkillDto> commonMissingSkills = computeCommonMissingSkills();
+        List<Application> allApps = applicationRepository.findAllWithPostingAndStudent();
+        List<AdminDailyTrendDto> dailyTrend = computeDailyTrend(allApps);
+        List<AdminCompanyHiringStatDto> topCompanies = computeTopHiringCompanies(allPostings, allApps);
+        List<AdminSkillSupplyDemandDto> demandSupply = computeSkillDemandSupply(allPostings);
 
         return new AdminDashboardDto(
             publishedOpenings,
@@ -89,7 +140,10 @@ public class AdminService {
             upcomingDrivesCount,
             jobCount,
             internshipCount,
-            commonMissingSkills
+            commonMissingSkills,
+            dailyTrend,
+            topCompanies,
+            demandSupply
         );
     }
 
@@ -259,7 +313,8 @@ public class AdminService {
                 p.getPublishedAt(),
                 p.getCreatedAt(),
                 null,
-                null
+                null,
+                PostingService.parseHiringRounds(p.getHiringRoundsJson())
             );
         }).toList();
     }
@@ -509,5 +564,282 @@ public class AdminService {
             })
             .limit(10)
             .toList();
+    }
+
+    private List<AdminDailyTrendDto> computeDailyTrend(List<Application> allApps) {
+        if (allApps.isEmpty()) {
+            return List.of();
+        }
+        ZoneId zone = ZoneId.systemDefault();
+        DateTimeFormatter fmt = DateTimeFormatter.ofPattern("dd MMM");
+        Map<LocalDate, List<Application>> byDate = allApps.stream()
+            .filter(a -> a.getAppliedAt() != null)
+            .collect(Collectors.groupingBy(a -> a.getAppliedAt().atZone(zone).toLocalDate()));
+
+        return byDate.entrySet().stream()
+            .sorted(Map.Entry.comparingByKey())
+            .skip(Math.max(0, byDate.size() - 10L))
+            .map(e -> {
+                List<Application> list = e.getValue();
+                long shortlisted = list.stream().filter(a -> a.getStatus() == ApplicationStatus.SHORTLISTED).count();
+                long selected = list.stream().filter(a -> a.getStatus() == ApplicationStatus.SELECTED).count();
+                return new AdminDailyTrendDto(e.getKey().format(fmt), list.size(), shortlisted, selected);
+            })
+            .toList();
+    }
+
+    private List<AdminCompanyHiringStatDto> computeTopHiringCompanies(
+        List<JobPosting> allPostings,
+        List<Application> allApps
+    ) {
+        Map<String, Long> openingsByComp = allPostings.stream()
+            .filter(p -> p.getStatus() == PostingStatus.PUBLISHED)
+            .collect(Collectors.groupingBy(JobPosting::getCompanyName, Collectors.counting()));
+        Map<String, List<Application>> appsByComp = allApps.stream()
+            .collect(Collectors.groupingBy(a -> a.getPosting().getCompanyName()));
+
+        Set<String> companies = new HashSet<>(openingsByComp.keySet());
+        companies.addAll(appsByComp.keySet());
+
+        return companies.stream()
+            .map(name -> {
+                List<Application> compApps = appsByComp.getOrDefault(name, List.of());
+                long shortlisted = compApps.stream().filter(a -> a.getStatus() == ApplicationStatus.SHORTLISTED).count();
+                long selected = compApps.stream().filter(a -> a.getStatus() == ApplicationStatus.SELECTED).count();
+                return new AdminCompanyHiringStatDto(
+                    name,
+                    openingsByComp.getOrDefault(name, 0L),
+                    compApps.size(),
+                    shortlisted,
+                    selected
+                );
+            })
+            .sorted((a, b) -> {
+                int c1 = Long.compare(b.selectedCount(), a.selectedCount());
+                if (c1 != 0) return c1;
+                int c2 = Long.compare(b.totalApplications(), a.totalApplications());
+                return c2 != 0 ? c2 : a.companyName().compareToIgnoreCase(b.companyName());
+            })
+            .limit(6)
+            .toList();
+    }
+
+    private List<AdminSkillSupplyDemandDto> computeSkillDemandSupply(List<JobPosting> allPostings) {
+        List<Long> publishedIds = allPostings.stream()
+            .filter(p -> p.getStatus() == PostingStatus.PUBLISHED)
+            .map(JobPosting::getId)
+            .toList();
+        if (publishedIds.isEmpty()) {
+            return List.of();
+        }
+        Map<Long, Skill> skillMap = new HashMap<>();
+        Map<Long, Set<Long>> postingIdsBySkill = new HashMap<>();
+        for (PostingSkill ps : postingSkillRepository.findByPostingIdInWithSkill(publishedIds)) {
+            Skill s = ps.getSkill();
+            skillMap.putIfAbsent(s.getId(), s);
+            postingIdsBySkill.computeIfAbsent(s.getId(), k -> new HashSet<>()).add(ps.getPosting().getId());
+        }
+
+        List<Long> studentUserIds = userRepository.findByRoleOrderByCreatedAtDesc(Role.STUDENT).stream()
+            .map(User::getId).toList();
+        Map<Long, Set<Long>> studentIdsBySkill = new HashMap<>();
+        if (!studentUserIds.isEmpty()) {
+            for (StudentSkill ss : studentSkillRepository.findByStudentUserIdInWithSkill(studentUserIds)) {
+                studentIdsBySkill
+                    .computeIfAbsent(ss.getSkill().getId(), k -> new HashSet<>())
+                    .add(ss.getStudentProfile().getUser().getId());
+            }
+        }
+
+        return postingIdsBySkill.entrySet().stream()
+            .map(e -> {
+                Skill s = skillMap.get(e.getKey());
+                long demand = e.getValue().size();
+                long supply = studentIdsBySkill.getOrDefault(e.getKey(), Set.of()).size();
+                return new AdminSkillSupplyDemandDto(s.getId(), s.getName(), s.getCategory(), demand, supply);
+            })
+            .sorted((a, b) -> {
+                int c = Long.compare(b.demandingPostingsCount(), a.demandingPostingsCount());
+                if (c != 0) return c;
+                return Long.compare(a.verifiedStudentsCount(), b.verifiedStudentsCount());
+            })
+            .limit(10)
+            .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<AdminProctoringLogDto> listProctoringLogs() {
+        if (attemptRepository == null) {
+            return List.of();
+        }
+        return attemptRepository.findAllWithStudentAndSkillOrderByAttemptedAtDesc().stream()
+            .map(a -> {
+                int pct = a.getTotalQuestions() > 0
+                    ? (int) Math.round((a.getScore() * 100.0) / a.getTotalQuestions())
+                    : 0;
+                return new AdminProctoringLogDto(
+                    a.getId(),
+                    a.getStudent().getId(),
+                    a.getStudent().getFullName(),
+                    a.getStudent().getEmail(),
+                    a.getSkill().getId(),
+                    a.getSkill().getName(),
+                    a.getScore(),
+                    a.getTotalQuestions(),
+                    pct,
+                    a.isPassed(),
+                    a.getViolationCount(),
+                    a.getAutoSubmittedReason(),
+                    readProctoringEvents(a.getProctoringEventsJson()),
+                    a.isAdminOverrideVerified(),
+                    a.getOverrideNote(),
+                    a.getAttemptedAt()
+                );
+            })
+            .toList();
+    }
+
+    @Transactional
+    public void overrideProctoringAttempt(Long attemptId, String note) {
+        if (attemptRepository == null) {
+            throw new BadRequestException("Proctoring repository unavailable.");
+        }
+        SkillTestAttempt attempt = attemptRepository.findById(attemptId)
+            .orElseThrow(() -> new ResourceNotFoundException("Skill test attempt not found"));
+        StudentProfile profile = studentProfileRepository.findByUserId(attempt.getStudent().getId())
+            .orElseThrow(() -> new ResourceNotFoundException("Student profile not found"));
+
+        String cleanNote = (note != null && !note.isBlank())
+            ? note.trim()
+            : "Verified manually after placement cell proctoring audit.";
+        if (cleanNote.length() > 300) {
+            cleanNote = cleanNote.substring(0, 297) + "...";
+        }
+
+        attempt.setAdminOverrideVerified(true);
+        attempt.setOverrideNote(cleanNote);
+        attemptRepository.save(attempt);
+
+        Optional<StudentSkill> existing = studentSkillRepository.findByStudentProfileIdWithSkill(profile.getId()).stream()
+            .filter(ss -> ss.getSkill().getId().equals(attempt.getSkill().getId()))
+            .findFirst();
+        if (existing.isPresent()) {
+            StudentSkill ss = existing.get();
+            ss.setVerified(true);
+            studentSkillRepository.save(ss);
+        } else {
+            StudentSkill ss = new StudentSkill();
+            ss.setStudentProfile(profile);
+            ss.setSkill(attempt.getSkill());
+            ss.setVerified(true);
+            ss.setLastQuizScore(attempt.getScore());
+            studentSkillRepository.save(ss);
+        }
+
+        notificationService.createNotification(
+            attempt.getStudent(),
+            "SKILL_OVERRIDE",
+            attempt.getSkill().getName() + " verified by Placement Cell",
+            "An admin reviewed your skill test attempt and granted verification (" + cleanNote + ").",
+            "/student/profile"
+        );
+    }
+
+    @Transactional(readOnly = true)
+    public PlacementPolicyDto getPolicy() {
+        return placementPolicyService.getPolicy();
+    }
+
+    @Transactional
+    public PlacementPolicyDto updatePolicy(PlacementPolicyDto req) {
+        return placementPolicyService.updatePolicy(req);
+    }
+
+    @Transactional
+    public DriveReminderResultDto sendDriveAndDeadlineReminders() {
+        Instant now = Instant.now();
+        Instant cutoff48h = now.plus(48, ChronoUnit.HOURS);
+
+        List<PlacementDrive> upcomingDrives = placementDriveRepository.findUpcomingWithPosting(now).stream()
+            .filter(d -> d.getDriveDate() != null && !d.getDriveDate().isAfter(cutoff48h))
+            .toList();
+
+        LocalDate today = LocalDate.now();
+        LocalDate twoDaysOut = today.plusDays(2);
+        List<JobPosting> closingOpenings = jobPostingRepository
+            .findByStatusOrderByPublishedAtDescCreatedAtDesc(PostingStatus.PUBLISHED).stream()
+            .filter(p -> {
+                LocalDate dl = PostingService.effectiveDeadline(p);
+                return dl != null && !dl.isBefore(today) && !dl.isAfter(twoDaysOut);
+            })
+            .toList();
+
+        List<User> students = userRepository.findByRoleOrderByCreatedAtDesc(Role.STUDENT);
+        Map<Long, StudentProfile> profileByUser = studentProfileRepository
+            .findByUserIdIn(students.stream().map(User::getId).toList())
+            .stream()
+            .collect(Collectors.toMap(sp -> sp.getUser().getId(), sp -> sp));
+
+        int sent = 0;
+        for (PlacementDrive drive : upcomingDrives) {
+            JobPosting posting = drive.getPosting();
+            String companyName = posting != null ? posting.getCompanyName() : "Campus Partner";
+            for (User stu : students) {
+                StudentProfile sp = profileByUser.get(stu.getId());
+                if (posting == null || skillGapService.evaluateEligibility(posting, sp).eligible()) {
+                    notificationService.createNotification(
+                        stu,
+                        "DRIVE_REMINDER",
+                        "Drive in <48h: " + companyName + " · " + drive.getTitle(),
+                        "Scheduled " + drive.getDriveDate() + " at " + drive.getLocationOrMode() + ". Keep your resume and calendar invite ready.",
+                        "/drives"
+                    );
+                    sent++;
+                }
+            }
+        }
+
+        for (JobPosting opening : closingOpenings) {
+            Set<Long> applied = new HashSet<>(applicationRepository.findByPostingIdWithStudent(opening.getId())
+                .stream().map(a -> a.getStudent().getId()).toList());
+            for (User stu : students) {
+                if (applied.contains(stu.getId())) continue;
+                StudentProfile sp = profileByUser.get(stu.getId());
+                if (skillGapService.evaluateEligibility(opening, sp).eligible()) {
+                    notificationService.createNotification(
+                        stu,
+                        "DEADLINE_REMINDER",
+                        "Deadline <48h: " + opening.getTitle() + " @ " + opening.getCompanyName(),
+                        "Closing on " + PostingService.effectiveDeadline(opening) + ". Submit your application before the portal closes.",
+                        "/opportunities/" + opening.getId()
+                    );
+                    sent++;
+                }
+            }
+        }
+
+        StringBuilder digest = new StringBuilder();
+        digest.append("Campus Placement Reminder Digest (<48h):\n");
+        digest.append("- Upcoming drives: ").append(upcomingDrives.size()).append("\n");
+        upcomingDrives.forEach(d -> digest.append("  • ")
+            .append(d.getPosting() != null ? d.getPosting().getCompanyName() : "Campus Partner")
+            .append(" - ").append(d.getTitle())
+            .append(" (").append(d.getLocationOrMode()).append(")\n"));
+        digest.append("- Closing openings: ").append(closingOpenings.size()).append("\n");
+        closingOpenings.forEach(o -> digest.append("  • ").append(o.getTitle()).append(" @ ").append(o.getCompanyName())
+            .append(" (Deadline: ").append(PostingService.effectiveDeadline(o)).append(")\n"));
+
+        return new DriveReminderResultDto(upcomingDrives.size(), closingOpenings.size(), sent, digest.toString().trim());
+    }
+
+    private List<ProctoringEventDto> readProctoringEvents(String json) {
+        if (json == null || json.isBlank()) {
+            return List.of();
+        }
+        try {
+            return objectMapper.readValue(json, new TypeReference<>() {});
+        } catch (Exception e) {
+            return List.of();
+        }
     }
 }

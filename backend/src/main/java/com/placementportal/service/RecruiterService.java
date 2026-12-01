@@ -121,6 +121,85 @@ public class RecruiterService {
             .toList();
     }
 
+    @Transactional(readOnly = true)
+    public List<RecruiterPostingAnalyticsDto> getPostingAnalytics(Long recruiterId) {
+        List<JobPosting> postings = jobPostingRepository.findByRecruiterIdOrderByCreatedAtDesc(recruiterId);
+        if (postings.isEmpty()) {
+            return List.of();
+        }
+        List<Long> postingIds = postings.stream().map(JobPosting::getId).toList();
+        Map<Long, List<Skill>> requiredByPosting = postingSkillRepository.findByPostingIdInWithSkill(postingIds).stream()
+            .collect(Collectors.groupingBy(
+                ps -> ps.getPosting().getId(),
+                Collectors.mapping(PostingSkill::getSkill, Collectors.toList())
+            ));
+
+        List<RecruiterPostingAnalyticsDto> result = new ArrayList<>();
+        for (JobPosting posting : postings) {
+            List<Application> apps = applicationRepository.findByPostingIdWithStudent(posting.getId());
+            if (apps.isEmpty()) {
+                result.add(new RecruiterPostingAnalyticsDto(
+                    posting.getId(),
+                    posting.getTitle(),
+                    posting.getPostingType(),
+                    posting.getStatus(),
+                    0, 0, 0, 0, 0, 0.0, 0, 0.0
+                ));
+                continue;
+            }
+            List<Long> stuIds = apps.stream().map(a -> a.getStudent().getId()).distinct().toList();
+            Map<Long, StudentProfile> profiles = studentProfileRepository.findByUserIdIn(stuIds).stream()
+                .collect(Collectors.toMap(sp -> sp.getUser().getId(), sp -> sp));
+            Map<Long, Set<Long>> studentSkills = studentSkillRepository.findByStudentUserIdInWithSkill(stuIds).stream()
+                .collect(Collectors.groupingBy(
+                    ss -> ss.getStudentProfile().getUser().getId(),
+                    Collectors.mapping(ss -> ss.getSkill().getId(), Collectors.toSet())
+                ));
+            List<Skill> reqSkills = requiredByPosting.getOrDefault(posting.getId(), List.of());
+
+            long applied = 0, shortlisted = 0, selected = 0, rejected = 0, eligible = 0;
+            double matchSum = 0.0;
+            int matchCount = 0;
+
+            for (Application a : apps) {
+                switch (a.getStatus()) {
+                    case APPLIED -> applied++;
+                    case SHORTLISTED -> shortlisted++;
+                    case SELECTED -> selected++;
+                    case REJECTED -> rejected++;
+                }
+                Long sid = a.getStudent().getId();
+                StudentProfile prof = profiles.get(sid);
+                if (skillGapService.evaluateEligibility(posting, prof).eligible()) {
+                    eligible++;
+                }
+                SkillMatchDto sm = skillGapService.computeSkillMatch(reqSkills, studentSkills.getOrDefault(sid, Set.of()));
+                if (sm.matchPercentage() != null) {
+                    matchSum += sm.matchPercentage();
+                    matchCount++;
+                }
+            }
+            long total = apps.size();
+            double avgMatch = matchCount == 0 ? 100.0 : Math.round((matchSum / matchCount) * 10.0) / 10.0;
+            double eligPct = Math.round(((eligible * 100.0) / total) * 10.0) / 10.0;
+            result.add(new RecruiterPostingAnalyticsDto(
+                posting.getId(),
+                posting.getTitle(),
+                posting.getPostingType(),
+                posting.getStatus(),
+                total,
+                applied,
+                shortlisted,
+                selected,
+                rejected,
+                avgMatch,
+                eligible,
+                eligPct
+            ));
+        }
+        return result;
+    }
+
     @Transactional
     public PostingSummaryDto createPosting(Long recruiterId, PostingUpsertRequest request) {
         User recruiter = userRepository.findById(recruiterId)
@@ -213,6 +292,7 @@ public class RecruiterService {
         copy.setEligibleDepartments(source.getEligibleDepartments());
         copy.setEligibleGraduationYear(source.getEligibleGraduationYear());
         copy.setApplicationDeadline(java.time.LocalDate.now().plusDays(14));
+        copy.setHiringRoundsJson(source.getHiringRoundsJson());
         copy.setStatus(PostingStatus.DRAFT);
         copy = jobPostingRepository.save(copy);
 
@@ -305,7 +385,9 @@ public class RecruiterService {
                     app.getUpdatedAt(),
                     skillMatch,
                     eligibility,
-                    history
+                    history,
+                    PostingService.parseHiringRounds(posting.getHiringRoundsJson()),
+                    app.getCurrentRoundIndex()
                 );
             })
             .toList();
@@ -327,10 +409,21 @@ public class RecruiterService {
 
         ApplicationStatus current = app.getStatus();
         ApplicationStatus target = request.status();
-        validateTransition(current, target);
+        int currentRound = app.getCurrentRoundIndex();
+        Integer requestedRound = request.currentRoundIndex();
+        validateTransition(current, target, currentRound, requestedRound);
 
         User actor = userRepository.findById(recruiterId)
             .orElseThrow(() -> new ResourceNotFoundException("Recruiter account not found"));
+
+        List<String> rounds = PostingService.parseHiringRounds(posting.getHiringRoundsJson());
+        if (requestedRound != null && requestedRound >= 0) {
+            app.setCurrentRoundIndex(rounds.isEmpty() ? requestedRound : Math.min(requestedRound, rounds.size() - 1));
+        } else if (target == ApplicationStatus.SHORTLISTED && current == ApplicationStatus.APPLIED && currentRound == 0) {
+            app.setCurrentRoundIndex(rounds.size() > 1 ? 1 : 0);
+        } else if (target == ApplicationStatus.SELECTED && !rounds.isEmpty()) {
+            app.setCurrentRoundIndex(rounds.size() - 1);
+        }
 
         app.setStatus(target);
         app = applicationRepository.save(app);
@@ -394,7 +487,9 @@ public class RecruiterService {
             app.getUpdatedAt(),
             skillGapService.computeSkillMatch(requiredSkills, studentSkillIds),
             skillGapService.evaluateEligibility(posting, profile),
-            fullHistory
+            fullHistory,
+            PostingService.parseHiringRounds(posting.getHiringRoundsJson()),
+            app.getCurrentRoundIndex()
         );
     }
 
@@ -457,7 +552,9 @@ public class RecruiterService {
             app.getUpdatedAt(),
             skillGapService.computeSkillMatch(requiredSkills, studentSkillIds),
             skillGapService.evaluateEligibility(posting, profile),
-            fullHistory
+            fullHistory,
+            PostingService.parseHiringRounds(posting.getHiringRoundsJson()),
+            app.getCurrentRoundIndex()
         );
     }
 
@@ -470,8 +567,17 @@ public class RecruiterService {
         return posting;
     }
 
-    private void validateTransition(ApplicationStatus current, ApplicationStatus target) {
-        boolean valid = switch (current) {
+    private void validateTransition(
+        ApplicationStatus current,
+        ApplicationStatus target,
+        int currentRound,
+        Integer requestedRound
+    ) {
+        boolean advancingRound = current == ApplicationStatus.SHORTLISTED
+            && target == ApplicationStatus.SHORTLISTED
+            && requestedRound != null
+            && requestedRound != currentRound;
+        boolean valid = advancingRound || switch (current) {
             case APPLIED -> target == ApplicationStatus.SHORTLISTED || target == ApplicationStatus.REJECTED;
             case SHORTLISTED -> target == ApplicationStatus.SELECTED || target == ApplicationStatus.REJECTED;
             case SELECTED, REJECTED -> false;
@@ -496,6 +602,7 @@ public class RecruiterService {
         posting.setEligibleDepartments(formatDepartments(request.eligibleDepartments()));
         posting.setEligibleGraduationYear(request.eligibleGraduationYear());
         posting.setApplicationDeadline(request.applicationDeadline());
+        posting.setHiringRoundsJson(PostingService.serializeHiringRounds(request.hiringRounds()));
     }
 
     private List<Skill> replacePostingSkills(JobPosting posting, List<Long> skillIds) {
@@ -543,7 +650,8 @@ public class RecruiterService {
             p.getPublishedAt(),
             p.getCreatedAt(),
             null,
-            null
+            null,
+            PostingService.parseHiringRounds(p.getHiringRoundsJson())
         );
     }
 

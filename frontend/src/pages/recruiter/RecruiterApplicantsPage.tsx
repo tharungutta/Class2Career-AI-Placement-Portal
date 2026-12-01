@@ -179,7 +179,11 @@ export function RecruiterApplicantsPage() {
     URL.revokeObjectURL(url)
   }
 
-  const handleTransition = async (applicationId: number, status: ApplicationStatus) => {
+  const handleTransition = async (
+    applicationId: number,
+    status: ApplicationStatus,
+    currentRoundIndex?: number
+  ) => {
     setUpdatingId(applicationId)
     setError(null)
     setMessage(null)
@@ -187,13 +191,18 @@ export function RecruiterApplicantsPage() {
       const updated = await recruiterApi.updateApplicationStatus(
         applicationId,
         status,
-        notes[applicationId] || ''
+        notes[applicationId] || '',
+        currentRoundIndex
       )
       setApplicants((prev) =>
         prev.map((a) => (a.applicationId === updated.applicationId ? updated : a))
       )
       const label = updated.status.charAt(0) + updated.status.slice(1).toLowerCase()
-      setMessage(`Updated ${updated.studentName} to ${label}`)
+      const roundLabel =
+        updated.hiringRounds && updated.hiringRounds.length > 0 && updated.status === 'SHORTLISTED'
+          ? ` (${updated.hiringRounds[updated.currentRoundIndex ?? 0] ?? `Round ${(updated.currentRoundIndex ?? 0) + 1}`})`
+          : ''
+      setMessage(`Updated ${updated.studentName} to ${label}${roundLabel}`)
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Unable to update application status')
     } finally {
@@ -583,6 +592,58 @@ export function RecruiterApplicantsPage() {
                       </label>
                     </div>
                   </div>
+
+                  {applicant.hiringRounds && applicant.hiringRounds.length > 0 && (
+                    <div className="mt-4 rounded-xl border hairline bg-surface-canvas p-3.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-[11px] font-semibold uppercase tracking-wider text-navy-muted">
+                          Hiring rounds ({applicant.hiringRounds.length} stages)
+                        </span>
+                        {applicant.status === 'SHORTLISTED' &&
+                          (applicant.currentRoundIndex ?? 0) < applicant.hiringRounds.length - 1 && (
+                            <button
+                              type="button"
+                              disabled={updatingId === applicant.applicationId}
+                              onClick={() =>
+                                handleTransition(
+                                  applicant.applicationId,
+                                  'SHORTLISTED',
+                                  (applicant.currentRoundIndex ?? 0) + 1
+                                )
+                              }
+                              className="focus-ring inline-flex h-7 items-center gap-1 rounded-full border border-teal-border bg-teal-soft px-3 text-[11px] font-medium text-teal hover:bg-teal hover:text-white disabled:opacity-50"
+                            >
+                              Advance to Round {(applicant.currentRoundIndex ?? 0) + 2}
+                            </button>
+                          )}
+                      </div>
+                      <div className="mt-2 flex flex-wrap gap-1.5">
+                        {applicant.hiringRounds.map((rnd, rIdx) => {
+                          const curIdx = applicant.currentRoundIndex ?? 0
+                          const done =
+                            applicant.status === 'SELECTED' ||
+                            (applicant.status === 'SHORTLISTED' && rIdx < curIdx)
+                          const active =
+                            (applicant.status === 'SHORTLISTED' && rIdx === curIdx) ||
+                            (applicant.status === 'APPLIED' && rIdx === 0)
+                          return (
+                            <span
+                              key={`${applicant.applicationId}-rnd-${rIdx}`}
+                              className={
+                                done
+                                  ? 'rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-medium text-emerald-700'
+                                  : active
+                                  ? 'rounded-full border border-teal bg-teal-soft px-2.5 py-0.5 text-[11px] font-semibold text-teal'
+                                  : 'rounded-full border hairline bg-surface-card px-2.5 py-0.5 text-[11px] text-navy-muted'
+                              }
+                            >
+                              {rIdx + 1}. {rnd}
+                            </span>
+                          )
+                        })}
+                      </div>
+                    </div>
+                  )}
 
                   {allowedNext.length > 0 && (
                     <div className="mt-4 flex flex-wrap items-center gap-2 border-t hairline pt-4">

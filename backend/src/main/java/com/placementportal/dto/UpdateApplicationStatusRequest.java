@@ -9,5 +9,11 @@ public record UpdateApplicationStatusRequest(
     ApplicationStatus status,
 
     @Size(max = 500)
-    String note
-) {}
+    String note,
+
+    Integer currentRoundIndex
+) {
+    public UpdateApplicationStatusRequest(ApplicationStatus status, String note) {
+        this(status, note, null);
+    }
+}

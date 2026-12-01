@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { CalendarDays, CalendarPlus, CheckCircle2, Download, MapPin } from 'lucide-react'
+import { CalendarDays, CalendarPlus, CheckCircle2, Copy, Download, MapPin } from 'lucide-react'
 import { applicationApi, driveApi } from '@/api/endpoints'
 import { useAuth } from '@/context/AuthContext'
 import { AppShell } from '@/components/layout/AppShell'
 import { InViewFade } from '@/components/ui/InViewFade'
 import { SpotlightCard } from '@/components/ui/SpotlightCard'
 import { PostingTypeLabel } from '@/components/ui/StatusBadge'
-import { EmptyState, ErrorBanner, LoadingState } from '@/components/ui/States'
-import { buildGoogleCalendarUrl, downloadDriveIcs } from '@/lib/calendar'
+import { EmptyState, ErrorBanner, LoadingState, SuccessBanner } from '@/components/ui/States'
+import { buildGoogleCalendarUrl, downloadBulkDrivesIcs, downloadDriveIcs } from '@/lib/calendar'
 import { cn, formatDateTime } from '@/lib/utils'
 import type { PlacementDriveDto } from '@/types/api'
 
@@ -20,6 +20,7 @@ export function DrivesCalendarPage() {
   const [filterMode, setFilterMode] = useState<'ALL' | 'APPLIED'>('ALL')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [copiedNotice, setCopiedNotice] = useState<string | null>(null)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -52,47 +53,83 @@ export function DrivesCalendarPage() {
     return drives.filter((d) => appliedPostingIds.has(d.postingId))
   }, [drives, isStudent, filterMode, appliedPostingIds])
 
+  const copyReminderDigest = async () => {
+    const lines = visibleDrives.slice(0, 8).map(
+      (d) => `• ${d.companyName} — ${d.title} (${formatDateTime(d.driveDate)} @ ${d.locationOrMode})`
+    )
+    const message = `Class to Career Upcoming Drives:\n${lines.join('\n')}`
+    await navigator.clipboard?.writeText(message).catch(() => {})
+    setCopiedNotice('Copied WhatsApp/Email drive schedule digest to clipboard.')
+  }
+
   return (
     <AppShell
       title="Placement drive calendar"
       subtitle="Upcoming campus assessments, interviews, and recruiter drive schedules."
       actions={
-        isStudent ? (
-          <div
-            role="group"
-            aria-label="Filter drives"
-            className="inline-flex rounded-full border hairline bg-surface-card p-1 shadow-sm"
-          >
-            <button
-              type="button"
-              onClick={() => setFilterMode('ALL')}
-              aria-pressed={filterMode === 'ALL'}
-              className={cn(
-                'focus-ring rounded-full px-3.5 py-1 text-xs font-medium transition-colors',
-                filterMode === 'ALL'
-                  ? 'bg-navy text-white'
-                  : 'text-navy-secondary hover:text-navy'
-              )}
+        <div className="flex flex-wrap items-center gap-2">
+          {visibleDrives.length > 0 && (
+            <>
+              <button
+                type="button"
+                onClick={() => downloadBulkDrivesIcs(visibleDrives)}
+                className="focus-ring inline-flex h-9 items-center gap-1.5 rounded-full border border-teal-border bg-teal-soft px-3.5 text-xs font-medium text-teal hover:bg-teal hover:text-white"
+              >
+                <Download className="h-3.5 w-3.5" />
+                Export all .ics
+              </button>
+              <button
+                type="button"
+                onClick={copyReminderDigest}
+                className="focus-ring inline-flex h-9 items-center gap-1.5 rounded-full border hairline bg-surface-card px-3.5 text-xs font-medium text-navy hover:bg-surface-muted"
+              >
+                <Copy className="h-3.5 w-3.5 text-saffron-deep" />
+                Copy reminder digest
+              </button>
+            </>
+          )}
+          {isStudent && (
+            <div
+              role="group"
+              aria-label="Filter drives"
+              className="inline-flex rounded-full border hairline bg-surface-card p-1 shadow-sm"
             >
-              All drives ({drives.length})
-            </button>
-            <button
-              type="button"
-              onClick={() => setFilterMode('APPLIED')}
-              aria-pressed={filterMode === 'APPLIED'}
-              className={cn(
-                'focus-ring rounded-full px-3.5 py-1 text-xs font-medium transition-colors',
-                filterMode === 'APPLIED'
-                  ? 'bg-teal text-white'
-                  : 'text-navy-secondary hover:text-navy'
-              )}
-            >
-              My applied roles only ({appliedDrivesCount})
-            </button>
-          </div>
-        ) : undefined
+              <button
+                type="button"
+                onClick={() => setFilterMode('ALL')}
+                aria-pressed={filterMode === 'ALL'}
+                className={cn(
+                  'focus-ring rounded-full px-3.5 py-1 text-xs font-medium transition-colors',
+                  filterMode === 'ALL'
+                    ? 'bg-navy text-white'
+                    : 'text-navy-secondary hover:text-navy'
+                )}
+              >
+                All drives ({drives.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setFilterMode('APPLIED')}
+                aria-pressed={filterMode === 'APPLIED'}
+                className={cn(
+                  'focus-ring rounded-full px-3.5 py-1 text-xs font-medium transition-colors',
+                  filterMode === 'APPLIED'
+                    ? 'bg-teal text-white'
+                    : 'text-navy-secondary hover:text-navy'
+                )}
+              >
+                My applied roles only ({appliedDrivesCount})
+              </button>
+            </div>
+          )}
+        </div>
       }
     >
+      {copiedNotice && (
+        <div className="mb-4">
+          <SuccessBanner message={copiedNotice} />
+        </div>
+      )}
       {loading ? (
         <LoadingState label="Loading upcoming placement drives" />
       ) : error ? (

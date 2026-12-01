@@ -3,25 +3,32 @@ import type {
   AdminApplicationRecordDto,
   AdminBroadcastResultDto,
   AdminDashboardDto,
+  AdminProctoringLogDto,
   AdminRecruiterSummaryDto,
   AdminStudentSummaryDto,
   AiPrepRoadmapDto,
+  AlumniInsightDto,
   ApplicationStatus,
   AtsReportDto,
   CompanyProfileDto,
   DepartmentReportRowDto,
+  DriveReminderResultDto,
   LearningRoadmapDto,
   NotificationSummaryDto,
   PlacementDriveDto,
+  PlacementPolicyDto,
   PostingDetailDto,
   PostingSummaryDto,
   PostingType,
+  ProctoringEventDto,
   RecruiterApplicantDto,
+  RecruiterPostingAnalyticsDto,
   SkillAttemptHistoryGroupDto,
   SkillDto,
   SkillQuizDto,
   SkillQuizResultDto,
   StudentApplicationDto,
+  StudentPolicyStatusDto,
   StudentProfileDto,
   UserDto,
 } from '@/types/api'
@@ -184,7 +191,8 @@ export const studentApi = {
     skillId: number,
     answers: number[],
     quizSessionToken?: string,
-    autoSubmittedReason?: string | null
+    autoSubmittedReason?: string | null,
+    proctoringEvents?: ProctoringEventDto[]
   ) =>
     apiRequest<SkillQuizResultDto>(`/api/students/me/skill-tests/${skillId}/submit`, {
       method: 'POST',
@@ -192,6 +200,7 @@ export const studentApi = {
         quizSessionToken: quizSessionToken ?? null,
         answers,
         autoSubmittedReason: autoSubmittedReason ?? null,
+        proctoringEvents: proctoringEvents ?? [],
       }),
     }),
   getAiRoadmap: (postingId: number, customDays?: number) => {
@@ -244,6 +253,7 @@ export const recruiterApi = {
       body: JSON.stringify(payload),
     }),
   listPostings: () => apiRequest<PostingSummaryDto[]>('/api/recruiter/postings'),
+  analytics: () => apiRequest<RecruiterPostingAnalyticsDto[]>('/api/recruiter/analytics'),
   createPosting: (payload: {
     title: string
     companyName?: string
@@ -256,6 +266,7 @@ export const recruiterApi = {
     eligibleGraduationYear: number | null
     applicationDeadline?: string | null
     requiredSkillIds: number[]
+    hiringRounds?: string[]
     publishImmediately: boolean
   }) =>
     apiRequest<PostingSummaryDto>('/api/recruiter/postings', {
@@ -276,6 +287,7 @@ export const recruiterApi = {
       eligibleGraduationYear: number | null
       applicationDeadline?: string | null
       requiredSkillIds: number[]
+      hiringRounds?: string[]
       publishImmediately: boolean
     }
   ) =>
@@ -300,11 +312,12 @@ export const recruiterApi = {
   updateApplicationStatus: (
     applicationId: number,
     status: ApplicationStatus,
-    note?: string
+    note?: string,
+    currentRoundIndex?: number
   ) =>
     apiRequest<RecruiterApplicantDto>(`/api/recruiter/applications/${applicationId}/status`, {
       method: 'PATCH',
-      body: JSON.stringify({ status, note: note || '' }),
+      body: JSON.stringify({ status, note: note || '', currentRoundIndex: currentRoundIndex ?? null }),
     }),
   saveEvaluation: (
     applicationId: number,
@@ -355,10 +368,47 @@ export const adminApi = {
       status ? `/api/admin/applications?status=${status}` : '/api/admin/applications'
     ),
   departmentReport: () => apiRequest<DepartmentReportRowDto[]>('/api/admin/department-report'),
+  proctoringLogs: () => apiRequest<AdminProctoringLogDto[]>('/api/admin/proctoring-logs'),
+  overrideProctoring: (attemptId: number, note?: string) =>
+    apiRequest<void>(`/api/admin/proctoring-logs/${attemptId}/override`, {
+      method: 'POST',
+      body: JSON.stringify({ note: note || '' }),
+    }),
+  getPolicy: () => apiRequest<PlacementPolicyDto>('/api/admin/policy'),
+  updatePolicy: (payload: Omit<PlacementPolicyDto, 'updatedAt'>) =>
+    apiRequest<PlacementPolicyDto>('/api/admin/policy', {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+  sendDriveReminders: () =>
+    apiRequest<DriveReminderResultDto>('/api/admin/drives/send-reminders', {
+      method: 'POST',
+    }),
 }
 
 export const companyApi = {
   list: () => apiRequest<CompanyProfileDto[]>('/api/companies'),
+  listInsights: (recruiterId: number) =>
+    apiRequest<AlumniInsightDto[]>(`/api/companies/${recruiterId}/insights`),
+  createInsight: (
+    recruiterId: number,
+    payload: {
+      graduationYear: number | null
+      currentRole: string
+      insightType: string
+      roundDetails: string
+      resumeTips: string | null
+      referralAvailable: boolean
+    }
+  ) =>
+    apiRequest<AlumniInsightDto>(`/api/companies/${recruiterId}/insights`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+}
+
+export const policyApi = {
+  myStatus: () => apiRequest<StudentPolicyStatusDto>('/api/policy'),
 }
 
 export const driveApi = {
