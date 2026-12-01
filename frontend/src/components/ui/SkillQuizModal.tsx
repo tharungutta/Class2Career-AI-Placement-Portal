@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import {
+  Activity,
   AlertTriangle,
   Award,
   Bookmark,
@@ -13,10 +14,12 @@ import {
   Circle,
   Clock,
   ExternalLink,
+  Gauge,
   Laptop,
   Maximize2,
   Mic,
   MicOff,
+  RefreshCw,
   RotateCcw,
   ScanFace,
   Send,
@@ -25,6 +28,9 @@ import {
   Smartphone,
   Sparkles,
   Users,
+  Volume2,
+  Wifi,
+  WifiOff,
   X,
   XCircle,
 } from 'lucide-react'
@@ -90,6 +96,29 @@ interface SkillQuizModalProps {
 const LETTERS = ['A', 'B', 'C', 'D']
 const EXAM_DURATION_SECONDS = 10 * 60 // 10-minute exam countdown
 
+type PreExamStep = 'MEDIA' | 'NETWORK' | 'INSTRUCTIONS'
+type NetworkQuality = 'IDLE' | 'GOOD' | 'FAIR' | 'POOR'
+
+interface NetworkCheckState {
+  checking: boolean
+  quality: NetworkQuality
+  online: boolean
+  latencyMs: number | null
+  speedMbps: number | null
+  effectiveType: string
+  message: string
+}
+
+const INITIAL_NETWORK_STATE: NetworkCheckState = {
+  checking: false,
+  quality: 'IDLE',
+  online: typeof navigator !== 'undefined' ? navigator.onLine : true,
+  latencyMs: null,
+  speedMbps: null,
+  effectiveType: 'unknown',
+  message: 'Run connectivity & speed verification before unlocking exam instructions.',
+}
+
 function formatCountdown(totalSeconds: number): string {
   const s = Math.max(0, totalSeconds)
   const mins = Math.floor(s / 60)
@@ -127,9 +156,15 @@ export function SkillQuizModal({ skill, onClose, onProfileUpdated }: SkillQuizMo
   const [audioLevel, setAudioLevel] = useState(0)
   const [mobileBlocked, setMobileBlocked] = useState<boolean>(() => isMobileQuizBlocked())
   const [fullscreenRetryNeeded, setFullscreenRetryNeeded] = useState(false)
+  const [setupStep, setSetupStep] = useState<PreExamStep>('MEDIA')
+  const [mediaRequesting, setMediaRequesting] = useState(false)
+  const [instructionsAccepted, setInstructionsAccepted] = useState(false)
+  const [networkState, setNetworkState] = useState<NetworkCheckState>(INITIAL_NETWORK_STATE)
+  const [faceLocked, setFaceLocked] = useState(false)
   const [reportTab, setReportTab] = useState<'SUMMARY' | 'CONCEPTS' | 'REVIEW'>('SUMMARY')
   const [timeTakenSeconds, setTimeTakenSeconds] = useState(0)
   const [aiStatusLabel, setAiStatusLabel] = useState('AI Vision Warming Up...')
+  const smoothedFaceBoxRef = useRef<{ x: number; y: number; w: number; h: number } | null>(null)
   const [warningPopup, setWarningPopup] = useState<{
     kind: 'OUT_OF_SCREEN' | 'MULTI_PERSON' | 'MOBILE_PHONE'
     title: string
@@ -140,8 +175,13 @@ export function SkillQuizModal({ skill, onClose, onProfileUpdated }: SkillQuizMo
   const examStartAtRef = useRef<number | null>(null)
   const overlayCanvasRef = useRef<HTMLCanvasElement | null>(null)
   const aiModelRef = useRef<{
-    detect: (input: HTMLVideoElement, maxNumBoxes?: number, minScore?: number) => Promise<Array<{ class: string; score: number; bbox: [number, number, number, number] }>>
+    detect: (
+      input: HTMLVideoElement | HTMLCanvasElement,
+      maxNumBoxes?: number,
+      minScore?: number
+    ) => Promise<Array<{ class: string; score: number; bbox: [number, number, number, number] }>>
   } | null>(null)
+  const aiModelLoadingRef = useRef<Promise<void> | null>(null)
   const strikesRef = useRef({ outOfScreen: 0, multiPerson: 0, mobilePhone: 0 })
   const lastStrikeAtRef = useRef({ outOfScreen: 0, multiPerson: 0, mobilePhone: 0 })
 
@@ -247,6 +287,8 @@ export function SkillQuizModal({ skill, onClose, onProfileUpdated }: SkillQuizMo
     if (videoRef.current) {
       videoRef.current.srcObject = null
     }
+    smoothedFaceBoxRef.current = null
+    setFaceLocked(false)
     setCameraReady(false)
     setCameraWarning(null)
     setMicAvailable(false)
@@ -307,12 +349,137 @@ export function SkillQuizModal({ skill, onClose, onProfileUpdated }: SkillQuizMo
     [stopProctoringMedia, exitFullscreenSafe, onProfileUpdated, recordProctoringEvent]
   )
 
+  const runConnectivityCheck = useCallback(async (): Promise<NetworkCheckState> => {
+    const conn = (
+      navigator as Navigator & {
+        connection?: { downlink?: number; effectiveType?: string; rtt?: number }
+      }
+    ).connection
+    const effectiveType = conn?.effectiveType || 'broadband'
+
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      const offlineState: NetworkCheckState = {
+        checking: false,
+        quality: 'POOR',
+        online: false,
+        latencyMs: null,
+        speedMbps: 0,
+        effectiveType,
+        message: 'Device is offline. Connect to a stable Wi-Fi or wired network before starting.',
+      }
+      setNetworkState(offlineState)
+      return offlineState
+    }
+
+    setNetworkState((prev) => ({
+      ...prev,
+      checking: true,
+      online: true,
+      effectiveType,
+      message: 'Measuring server ping latency and download throughput...',
+    }))
+
+    try {
+      const latencies: number[] = []
+      for (let i = 0; i < 3; i += 1) {
+        const started = performance.now()
+        const res = await fetch(`/api/health?probe=${Date.now()}-${i}`, { cache: 'no-store' })
+        if (!res.ok) {
+          throw new Error(`Health check returned ${res.status}`)
+        }
+        latencies.push(Math.max(1, Math.round(performance.now() - started)))
+      }
+      const avgLatency = Math.round(latencies.reduce((sum, v) => sum + v, 0) / latencies.length)
+
+      // Measure actual download throughput using uncached catalog payload
+      const dlStart = performance.now()
+      const dlRes = await fetch(`/api/skills?probe=${Date.now()}`, { cache: 'no-store' })
+      if (!dlRes.ok) {
+        throw new Error(`Throughput probe failed (${dlRes.status})`)
+      }
+      const dlText = await dlRes.text()
+      const dlElapsedMs = Math.max(1, performance.now() - dlStart)
+      const byteLen = Math.max(2048, new Blob([dlText]).size)
+      const rawMbps = Number(((byteLen * 8) / ((dlElapsedMs / 1000) * 1_000_000)).toFixed(2))
+      const reportedDownlink = typeof conn?.downlink === 'number' && conn.downlink > 0 ? conn.downlink : null
+      const speedMbps = reportedDownlink !== null ? Math.min(reportedDownlink, Math.max(rawMbps, reportedDownlink)) : rawMbps
+
+      const slowEffective = effectiveType === 'slow-2g' || effectiveType === '2g'
+      const poorThroughput =
+        (reportedDownlink !== null && reportedDownlink < 0.5) ||
+        (dlElapsedMs > 450 && rawMbps < 0.5)
+      const isPoor = avgLatency > 900 || slowEffective || poorThroughput
+      const isFair = !isPoor && (avgLatency > 320 || (reportedDownlink !== null && reportedDownlink < 1.5))
+
+      const resultState: NetworkCheckState = {
+        checking: false,
+        quality: isPoor ? 'POOR' : isFair ? 'FAIR' : 'GOOD',
+        online: true,
+        latencyMs: avgLatency,
+        speedMbps,
+        effectiveType,
+        message: isPoor
+          ? `Poor connectivity (${avgLatency} ms latency${slowEffective ? `, ${effectiveType}` : ''}). Exam cannot start until connection stabilizes.`
+          : isFair
+          ? `Connection is usable (${avgLatency} ms latency). Keep your router/hotspot steady during the 10-minute exam.`
+          : `Strong, low-latency connection (${avgLatency} ms ping) verified for uninterrupted submission.`,
+      }
+      setNetworkState(resultState)
+      return resultState
+    } catch {
+      const failedState: NetworkCheckState = {
+        checking: false,
+        quality: 'POOR',
+        online: typeof navigator !== 'undefined' ? navigator.onLine : false,
+        latencyMs: null,
+        speedMbps: 0,
+        effectiveType,
+        message: 'Could not reach the assessment server reliably. Check your internet connection and re-test.',
+      }
+      setNetworkState(failedState)
+      return failedState
+    }
+  }, [])
+
+  const ensureAiModelLoaded = useCallback(() => {
+    if (aiModelRef.current) {
+      setAiStatusLabel('Active AI Vision Ready')
+      return Promise.resolve()
+    }
+    if (aiModelLoadingRef.current) {
+      return aiModelLoadingRef.current
+    }
+    setAiStatusLabel('Loading High-Precision AI...')
+    const loadPromise = Promise.all([import('@tensorflow/tfjs'), import('@tensorflow-models/coco-ssd')])
+      .then(async ([tf, cocoSsd]) => {
+        await tf.ready()
+        try {
+          aiModelRef.current = await cocoSsd.load({ base: 'mobilenet_v2' })
+        } catch {
+          aiModelRef.current = await cocoSsd.load({ base: 'lite_mobilenet_v2' })
+        }
+        setAiStatusLabel('Active AI Vision Tracking')
+      })
+      .catch(() => {
+        setAiStatusLabel('AI Heuristic Guard Active')
+      })
+      .finally(() => {
+        aiModelLoadingRef.current = null
+      })
+    aiModelLoadingRef.current = loadPromise
+    return loadPromise
+  }, [])
+
   const fetchQuizSession = useCallback(async (targetSkill: SkillDto) => {
+    void ensureAiModelLoaded()
     setLoading(true)
     setError(null)
     setResult(null)
     setCurrentIndex(0)
     setExamStarted(false)
+    setSetupStep('MEDIA')
+    setInstructionsAccepted(false)
+    setNetworkState(INITIAL_NETWORK_STATE)
     setExamSecondsLeft(EXAM_DURATION_SECONDS)
     autoSubmitTriggeredRef.current = false
     strictArmedRef.current = false
@@ -424,13 +591,13 @@ export function SkillQuizModal({ skill, onClose, onProfileUpdated }: SkillQuizMo
     }
   }, [examStarted, result, submitAssessment, recordProctoringEvent])
 
-  // Bind webcam stream to <video> whenever active
+  // Bind webcam stream to <video> whenever active across setup steps & exam mode
   useEffect(() => {
     if (videoRef.current && streamRef.current && videoRef.current.srcObject !== streamRef.current) {
       videoRef.current.srcObject = streamRef.current
       videoRef.current.play().catch(() => {})
     }
-  }, [examStarted, cameraReady])
+  }, [examStarted, cameraReady, setupStep])
 
   const startProctoringMedia = async (): Promise<boolean> => {
     stopProctoringMedia()
@@ -444,7 +611,7 @@ export function SkillQuizModal({ skill, onClose, onProfileUpdated }: SkillQuizMo
     let stream: MediaStream
     try {
       stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 360 } },
+        video: { facingMode: 'user', width: { ideal: 960 }, height: { ideal: 540 } },
         audio: {
           echoCancellation: true,
           noiseSuppression: true,
@@ -477,6 +644,9 @@ export function SkillQuizModal({ skill, onClose, onProfileUpdated }: SkillQuizMo
     vTrack.onended = () => {
       if (strictArmedRef.current) {
         submitAssessment('Camera disconnected during exam — assessment auto-submitted.')
+      } else {
+        setCameraReady(false)
+        setSetupStep('MEDIA')
       }
     }
     vTrack.onmute = () => {
@@ -487,6 +657,9 @@ export function SkillQuizModal({ skill, onClose, onProfileUpdated }: SkillQuizMo
     aTrack.onended = () => {
       if (strictArmedRef.current) {
         submitAssessment('Microphone disconnected during exam — assessment auto-submitted.')
+      } else {
+        setMicAvailable(false)
+        setSetupStep('MEDIA')
       }
     }
     aTrack.onmute = () => {
@@ -544,28 +717,19 @@ export function SkillQuizModal({ skill, onClose, onProfileUpdated }: SkillQuizMo
       // Keep mic active even if visualizer context fails
     }
 
-    // Lazy-load TensorFlow COCO-SSD AI detector for Face/Person & Mobile Phone detection
-    if (!aiModelRef.current) {
-      Promise.all([import('@tensorflow/tfjs'), import('@tensorflow-models/coco-ssd')])
-        .then(async ([tf, cocoSsd]) => {
-          await tf.ready()
-          const model = await cocoSsd.load({ base: 'lite_mobilenet_v2' })
-          aiModelRef.current = model
-          setAiStatusLabel('AI Face Tracking Active')
-        })
-        .catch(() => {
-          setAiStatusLabel('AI Heuristic Guard Active')
-        })
-    } else {
-      setAiStatusLabel('AI Face Tracking Active')
-    }
+    // Ensure high-precision TensorFlow COCO-SSD AI detector is loaded
+    void ensureAiModelLoaded()
 
-    // AI Face/Presence + Multiple People + Mobile Phone Vision Monitor & Live Overlay Canvas
+    // Active AI Face/Presence + Multiple People + Partial/Full Mobile Phone Monitor
     const sampleCanvas = document.createElement('canvas')
     sampleCanvas.width = 64
     sampleCanvas.height = 36
     const ctx2d = sampleCanvas.getContext('2d', { willReadFrequently: true })
-    let scanPhase = 0
+    const cropCanvas = document.createElement('canvas')
+    cropCanvas.width = 320
+    cropCanvas.height = 240
+    const cropCtx = cropCanvas.getContext('2d')
+    let roiTick = 0
     let busyDetect = false
 
     cameraCheckRef.current = window.setInterval(async () => {
@@ -598,13 +762,67 @@ export function SkillQuizModal({ skill, onClose, onProfileUpdated }: SkillQuizMo
           darkFrame = mean < 14 || stdDev < 3.5
         }
 
+        // Pass 1: High-sensitivity full-frame scan (catches partially visible & angled phones)
         const predictions = aiModelRef.current
-          ? await aiModelRef.current.detect(video, 8, 0.38).catch(() => [])
+          ? await aiModelRef.current.detect(video, 20, 0.16).catch(() => [])
           : []
-        const persons = predictions.filter((p) => p.class === 'person' && p.score >= 0.42)
-        const phones = predictions.filter((p) => (p.class === 'cell phone' || p.class === 'remote') && p.score >= 0.40)
+        const persons = predictions.filter((p) => p.class === 'person' && p.score >= 0.40)
+        const phones: Array<{ class: string; score: number; bbox: [number, number, number, number]; partial: boolean }> =
+          predictions
+            .filter(
+              (p) =>
+                (p.class === 'cell phone' && p.score >= 0.18) ||
+                (p.class === 'remote' && p.score >= 0.22)
+            )
+            .map((p) => {
+              const [px, py, pw, ph] = p.bbox
+              const vw = video.videoWidth || 640
+              const vh = video.videoHeight || 360
+              const touchesEdge = px <= 10 || py <= 10 || px + pw >= vw - 10 || py + ph >= vh - 10
+              return { ...p, partial: touchesEdge || p.score < 0.36 }
+            })
 
-        // Draw animated AI face tracking reticle & bounding boxes over camera preview
+        // Pass 2: Zoomed ROI crop scan (Bottom-Left, Bottom-Right, Center-Lower) so small partial edges at frame corners jump in confidence
+        if (phones.length === 0 && aiModelRef.current && cropCtx && video.videoWidth > 0 && video.videoHeight > 0) {
+          const vw = video.videoWidth
+          const vh = video.videoHeight
+          const cw = Math.round(vw * 0.58)
+          const ch = Math.round(vh * 0.62)
+          const cy = vh - ch
+          const rois: Array<[number, number]> = [
+            [0, cy],
+            [vw - cw, cy],
+            [Math.round((vw - cw) / 2), cy],
+          ]
+          const [cx, cropY] = rois[roiTick % rois.length]
+          roiTick += 1
+
+          cropCtx.clearRect(0, 0, cropCanvas.width, cropCanvas.height)
+          cropCtx.drawImage(video, cx, cropY, cw, ch, 0, 0, cropCanvas.width, cropCanvas.height)
+          const cropPreds = await aiModelRef.current.detect(cropCanvas, 12, 0.20).catch(() => [])
+          const scaleX = cw / cropCanvas.width
+          const scaleY = ch / cropCanvas.height
+          cropPreds
+            .filter(
+              (p) =>
+                (p.class === 'cell phone' && p.score >= 0.20) ||
+                (p.class === 'remote' && p.score >= 0.25)
+            )
+            .forEach((p) => {
+              const [px, py, pw, ph] = p.bbox
+              phones.push({
+                class: p.class,
+                score: p.score,
+                bbox: [cx + px * scaleX, cropY + py * scaleY, pw * scaleX, ph * scaleY],
+                partial: true,
+              })
+            })
+        }
+
+        const singleFaceValid = !darkFrame && phones.length === 0 && persons.length === 1
+        setFaceLocked(singleFaceValid)
+
+        // Draw clean, smoothly interpolated biometric framing arcs (no harsh laser bars or dots over face)
         const overlay = overlayCanvasRef.current
         if (overlay && video.videoWidth > 0 && video.videoHeight > 0) {
           overlay.width = video.videoWidth
@@ -612,81 +830,142 @@ export function SkillQuizModal({ skill, onClose, onProfileUpdated }: SkillQuizMo
           const octx = overlay.getContext('2d')
           if (octx) {
             octx.clearRect(0, 0, overlay.width, overlay.height)
-            scanPhase = (scanPhase + 18) % overlay.height
 
-            // Subtle sweeping horizontal AI scanner line
-            const scanGrad = octx.createLinearGradient(0, scanPhase - 12, 0, scanPhase + 12)
-            scanGrad.addColorStop(0, 'rgba(16, 185, 129, 0)')
-            scanGrad.addColorStop(0.5, phones.length > 0 || persons.length !== 1 ? 'rgba(245, 158, 11, 0.45)' : 'rgba(16, 185, 129, 0.42)')
-            scanGrad.addColorStop(1, 'rgba(16, 185, 129, 0)')
-            octx.fillStyle = scanGrad
-            octx.fillRect(0, Math.max(0, scanPhase - 12), overlay.width, 24)
-
-            persons.forEach((p, idx) => {
-              const [bx, by, bw, bh] = p.bbox
-              // Upper region inside person bbox tracks face/head area cleanly
-              const fx = bx + bw * 0.18
-              const fy = by + bh * 0.04
-              const fw = bw * 0.64
-              const fh = Math.min(bh * 0.46, fw * 1.18)
-              const color = idx === 0 && persons.length === 1 ? '#10B981' : '#EF4444'
-              const corner = Math.max(10, Math.min(22, fw * 0.22))
-
-              octx.strokeStyle = color
-              octx.lineWidth = 2.5
-              // 4 corner tracking brackets around face
+            if (persons.length === 0 || darkFrame) {
+              smoothedFaceBoxRef.current = null
+              // Quiet center alignment oval when awaiting face detection
+              octx.save()
+              octx.strokeStyle = darkFrame ? 'rgba(239, 68, 68, 0.55)' : 'rgba(255, 255, 255, 0.36)'
+              octx.lineWidth = 1.75
+              octx.setLineDash([6, 6])
               octx.beginPath()
-              octx.moveTo(fx, fy + corner); octx.lineTo(fx, fy); octx.lineTo(fx + corner, fy)
-              octx.moveTo(fx + fw - corner, fy); octx.lineTo(fx + fw, fy); octx.lineTo(fx + fw, fy + corner)
-              octx.moveTo(fx, fy + fh - corner); octx.lineTo(fx, fy + fh); octx.lineTo(fx + corner, fy + fh)
-              octx.moveTo(fx + fw - corner, fy + fh); octx.lineTo(fx + fw, fy + fh); octx.lineTo(fx + fw, fy + fh - corner)
+              octx.ellipse(
+                overlay.width / 2,
+                overlay.height * 0.46,
+                overlay.width * 0.17,
+                overlay.height * 0.31,
+                0,
+                0,
+                Math.PI * 2
+              )
               octx.stroke()
+              octx.restore()
+            } else {
+              persons.forEach((p, idx) => {
+                const [bx, by, bw, bh] = p.bbox
+                const targetX = bx + bw * 0.2
+                const targetY = by + bh * 0.05
+                const targetW = bw * 0.6
+                const targetH = Math.min(bh * 0.44, targetW * 1.12)
 
-              // Center face reticle dot
-              octx.fillStyle = color
-              octx.beginPath()
-              octx.arc(fx + fw / 2, fy + fh / 2, 2.5, 0, Math.PI * 2)
-              octx.fill()
+                let fx = targetX
+                let fy = targetY
+                let fw = targetW
+                let fh = targetH
 
-              octx.font = '600 12px ui-monospace, monospace'
-              const label = idx === 0 ? `FACE TRACKED ${Math.round(p.score * 100)}%` : `EXTRA MEMBER`
-              octx.fillText(label, fx, Math.max(16, fy - 6))
-            })
+                if (idx === 0) {
+                  const prev = smoothedFaceBoxRef.current
+                  if (prev) {
+                    const alpha = 0.42
+                    fx = prev.x + (targetX - prev.x) * alpha
+                    fy = prev.y + (targetY - prev.y) * alpha
+                    fw = prev.w + (targetW - prev.w) * alpha
+                    fh = prev.h + (targetH - prev.h) * alpha
+                  }
+                  smoothedFaceBoxRef.current = { x: fx, y: fy, w: fw, h: fh }
+                }
+
+                const alertTone = phones.length > 0 || persons.length > 1
+                const strokeColor = idx === 0 && !alertTone ? 'rgba(20, 184, 166, 0.88)' : 'rgba(239, 68, 68, 0.9)'
+                const corner = Math.max(12, Math.min(20, fw * 0.2))
+
+                octx.save()
+                octx.strokeStyle = strokeColor
+                octx.lineWidth = 2.2
+                octx.lineCap = 'round'
+                octx.lineJoin = 'round'
+
+                // Subtle rounded corner arcs framing face edges cleanly without obscuring features
+                octx.beginPath()
+                octx.moveTo(fx, fy + corner); octx.lineTo(fx, fy + 4); octx.quadraticCurveTo(fx, fy, fx + 4, fy); octx.lineTo(fx + corner, fy)
+                octx.moveTo(fx + fw - corner, fy); octx.lineTo(fx + fw - 4, fy); octx.quadraticCurveTo(fx + fw, fy, fx + fw, fy + 4); octx.lineTo(fx + fw, fy + corner)
+                octx.moveTo(fx, fy + fh - corner); octx.lineTo(fx, fy + fh - 4); octx.quadraticCurveTo(fx, fy + fh, fx + 4, fy + fh); octx.lineTo(fx + corner, fy + fh)
+                octx.moveTo(fx + fw - corner, fy + fh); octx.lineTo(fx + fw - 4, fy + fh); octx.quadraticCurveTo(fx + fw, fy + fh, fx + fw, fy + fh - 4); octx.lineTo(fx + fw, fy + fh - corner)
+                octx.stroke()
+
+                if (idx > 0) {
+                  octx.fillStyle = 'rgba(239, 68, 68, 0.14)'
+                  octx.fillRect(fx, fy, fw, fh)
+                }
+                octx.restore()
+              })
+            }
 
             phones.forEach((ph) => {
               const [px, py, pw, phh] = ph.bbox
+              octx.save()
               octx.strokeStyle = '#EF4444'
-              octx.lineWidth = 3
+              octx.lineWidth = 2.5
+              octx.fillStyle = 'rgba(239, 68, 68, 0.16)'
+              octx.fillRect(px, py, pw, phh)
               octx.strokeRect(px, py, pw, phh)
-              octx.fillStyle = '#EF4444'
-              octx.font = '700 13px ui-monospace, monospace'
-              octx.fillText(`MOBILE DETECTED`, px, Math.max(18, py - 6))
+              octx.restore()
             })
           }
+        }
+
+        // Live AI feedback during BOTH calibration and armed exam
+        if (phones.length > 0) {
+          const isPartial = phones.some((ph) => ph.partial)
+          setCameraWarning(
+            isPartial
+              ? 'Part of a mobile phone detected in frame — move any phone completely off camera.'
+              : 'Mobile phone detected on screen! Put your phone away immediately.'
+          )
+          setAiStatusLabel(isPartial ? 'Partial Mobile Detected' : 'Mobile Phone Detected')
+        } else if (persons.length >= 2) {
+          setCameraWarning('More than one person detected in the frame.')
+          setAiStatusLabel('Multiple People Detected')
+        } else if (darkFrame || (Boolean(aiModelRef.current) && persons.length === 0)) {
+          setCameraWarning('Please be in the screen — your face must remain clearly visible.')
+          setAiStatusLabel('Student Out of Screen')
+        } else {
+          darkFramesCountRef.current = 0
+          setCameraWarning(null)
+          setAiStatusLabel(aiModelRef.current ? 'Active AI Face Locked' : 'Camera Verified')
         }
 
         if (!strictArmedRef.current) return
         const now = Date.now()
         const STRIKE_GAP_MS = 4000
 
-        // 1. Mobile Phone Rule (1st warning -> "Do not use mobile", 2nd -> Auto-submit)
+        // 1. Mobile Phone Rule (Full or Partial -> 1st warning "Do not use mobile", 2nd -> Auto-submit)
         if (phones.length > 0) {
-          setCameraWarning('Mobile phone detected on screen! Put your phone away immediately.')
-          setAiStatusLabel('Mobile Phone Detected')
+          const isPartial = phones.some((ph) => ph.partial)
           if (now - lastStrikeAtRef.current.mobilePhone >= STRIKE_GAP_MS) {
             lastStrikeAtRef.current.mobilePhone = now
             strikesRef.current.mobilePhone += 1
             const count = strikesRef.current.mobilePhone
-            recordProctoringEvent('MOBILE_DETECTED', `Mobile phone detected on screen (strike ${count}/2)`, true)
+            recordProctoringEvent(
+              'MOBILE_DETECTED',
+              `${isPartial ? 'Partial mobile phone' : 'Mobile phone'} detected on screen (strike ${count}/2)`,
+              true
+            )
             if (count >= 2) {
               submitAssessment('Mobile phone detected twice on screen — exam auto-submitted.')
               return
             }
-            announceProctorWarning('Warning! Mobile phone detected. Do not use a mobile phone during the exam.')
+            announceProctorWarning(
+              isPartial
+                ? 'Warning! Part of a mobile device detected. Do not use any mobile phone during the exam.'
+                : 'Warning! Mobile phone detected. Do not use a mobile phone during the exam.'
+            )
             setWarningPopup({
               kind: 'MOBILE_PHONE',
-              title: 'Do Not Use Mobile Phone',
-              message: 'A mobile device appeared in your camera frame. Remove any phone from the exam desk — a second detection will auto-submit your test.',
+              title: isPartial ? 'Partial Mobile Device Warning' : 'Do Not Use Mobile Phone',
+              message: isPartial
+                ? 'Part of a mobile phone was detected near your frame edge. Keep all phones completely away from the exam desk — a second detection will auto-submit your test.'
+                : 'A mobile device appeared in your camera frame. Remove any phone from the exam desk — a second detection will auto-submit your test.',
               strikeText: 'Warning 1 of 2 · Next detection auto-submits',
             })
           }
@@ -695,8 +974,6 @@ export function SkillQuizModal({ skill, onClose, onProfileUpdated }: SkillQuizMo
 
         // 2. Multiple Members Rule (>=2 persons: 1st & 2nd warning, 3rd -> Auto-submit)
         if (persons.length >= 2) {
-          setCameraWarning('More than one person detected in the frame.')
-          setAiStatusLabel('Multiple People Detected')
           if (now - lastStrikeAtRef.current.multiPerson >= STRIKE_GAP_MS) {
             lastStrikeAtRef.current.multiPerson = now
             strikesRef.current.multiPerson += 1
@@ -721,8 +998,6 @@ export function SkillQuizModal({ skill, onClose, onProfileUpdated }: SkillQuizMo
         const modelLoaded = Boolean(aiModelRef.current)
         const noStudentVisible = darkFrame || (modelLoaded && persons.length === 0)
         if (noStudentVisible) {
-          setCameraWarning('Please be in the screen — your face must remain clearly visible.')
-          setAiStatusLabel('Student Out of Screen')
           if (now - lastStrikeAtRef.current.outOfScreen >= STRIKE_GAP_MS) {
             lastStrikeAtRef.current.outOfScreen = now
             strikesRef.current.outOfScreen += 1
@@ -742,17 +1017,29 @@ export function SkillQuizModal({ skill, onClose, onProfileUpdated }: SkillQuizMo
           }
           return
         }
-
-        // All clear — student face cleanly tracked!
-        darkFramesCountRef.current = 0
-        setCameraWarning(null)
-        setAiStatusLabel(modelLoaded ? 'AI Face Tracked' : 'Camera Verified')
       } finally {
         busyDetect = false
       }
-    }, 950)
+    }, 420)
 
     return true
+  }
+
+  const handleRequestMediaAndAudio = async () => {
+    if (mediaRequesting) return
+    setMediaRequesting(true)
+    setError(null)
+    try {
+      await startProctoringMedia()
+    } finally {
+      setMediaRequesting(false)
+    }
+  }
+
+  const handleGoToNetworkStep = async () => {
+    setError(null)
+    setSetupStep('NETWORK')
+    await runConnectivityCheck()
   }
 
   const handleStartExam = async () => {
@@ -766,16 +1053,29 @@ export function SkillQuizModal({ skill, onClose, onProfileUpdated }: SkillQuizMo
     const hasActiveStream = Boolean(
       streamRef.current &&
       streamRef.current.getVideoTracks().some((t) => t.readyState === 'live') &&
-      streamRef.current.getAudioTracks().some((t) => t.readyState === 'live')
+      streamRef.current.getAudioTracks().some((t) => t.readyState === 'live' && t.enabled)
     )
 
     if (!hasActiveStream) {
       const mediaOk = await startProctoringMedia()
       if (!mediaOk) {
         exitFullscreenSafe()
+        setSetupStep('MEDIA')
         setStartingExam(false)
         return
       }
+    }
+
+    const netOk =
+      networkState.quality === 'GOOD' || networkState.quality === 'FAIR'
+        ? await runConnectivityCheck()
+        : networkState
+    if (netOk.quality === 'POOR' || netOk.quality === 'IDLE' || !netOk.online) {
+      exitFullscreenSafe()
+      setSetupStep('NETWORK')
+      setError('Internet connectivity is poor or unverified. Resolve network quality before starting.')
+      setStartingExam(false)
+      return
     }
 
     const fsOk = await enterFullscreenStrict(containerRef.current)
@@ -1383,83 +1683,501 @@ export function SkillQuizModal({ skill, onClose, onProfileUpdated }: SkillQuizMo
             )}
           </motion.div>
         ) : !examStarted && quiz ? (
-          <div className="flex h-full items-center justify-center">
-            <SpotlightCard className="w-full max-w-3xl p-6 sm:p-8">
-              <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-teal">
-                <ShieldCheck className="h-4 w-4" strokeWidth={1.7} />
-                Strict Proctored Skill Verification Briefing
+          <div className="flex h-full items-center justify-center overflow-y-auto py-2">
+            <SpotlightCard className="w-full max-w-4xl p-6 sm:p-8">
+              {/* Header + 3-Step Pre-Exam Progress Stepper */}
+              <div className="flex flex-wrap items-start justify-between gap-4 border-b hairline pb-5">
+                <div>
+                  <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-teal">
+                    <ShieldCheck className="h-4 w-4" strokeWidth={1.7} />
+                    Proctored Verification Setup
+                  </div>
+                  <BlurText
+                    as="h2"
+                    text={`${skill.name} — 20-MCQ Skill Exam`}
+                    className="mt-1.5 text-xl font-semibold text-navy sm:text-2xl"
+                  />
+                  <p className="mt-1 text-xs text-navy-secondary sm:text-sm">
+                    Complete camera/mic calibration, network quality verification, and exam briefing before entering fullscreen.
+                  </p>
+                </div>
+                <span className="rounded-full border hairline bg-surface-canvas px-3 py-1 font-mono text-xs font-medium text-navy tabular-nums">
+                  Pass &ge; {quiz.passingScore}/{quiz.totalQuestions} ({quiz.passingPercentage}%) · 10:00
+                </span>
               </div>
-              <h3 className="mt-2 text-2xl font-semibold text-navy">
-                {skill.name} — 20 Unique Question Exam (10:00 Timer)
-              </h3>
-              <p className="mt-2 text-sm text-navy-secondary">
-                Questions are randomized uniquely for your account and never repeat previous attempts. Allow Camera &amp; Microphone when prompted to begin.
-              </p>
 
-              <div className="mt-5 grid gap-3 sm:grid-cols-2">
-                <div className="rounded-2xl border hairline bg-surface-canvas p-4">
-                  <p className="text-xs font-semibold text-navy">10-Minute Auto-Submit Timer &amp; 75% Pass</p>
-                  <p className="mt-1 text-xs text-navy-secondary">
-                    Score at least {quiz.passingScore}/{quiz.totalQuestions} (75%). Exam auto-submits automatically when 10:00 runs out.
-                  </p>
-                </div>
-                <div className="rounded-2xl border hairline bg-surface-canvas p-4">
-                  <p className="text-xs font-semibold text-navy">Mark for Review &amp; Question Palette</p>
-                  <p className="mt-1 text-xs text-navy-secondary">
-                    Track Answered, Marked for Review, and Unanswered questions in the right sidebar and jump to any question 1–20.
-                  </p>
-                </div>
-                <div className="rounded-2xl border hairline bg-surface-canvas p-4">
-                  <p className="text-xs font-semibold text-navy">Camera &amp; Microphone Integrity</p>
-                  <p className="mt-1 text-xs text-navy-secondary">
-                    Camera must stay unobstructed and microphone unmuted throughout; muting mic or blocking camera auto-submits immediately.
-                  </p>
-                </div>
-                <div className="rounded-2xl border hairline bg-surface-canvas p-4">
-                  <p className="text-xs font-semibold text-navy">Strict Fullscreen, Tab &amp; Popup Guard</p>
-                  <p className="mt-1 text-xs text-navy-secondary">
-                    Exiting fullscreen, switching tabs, or any external popup stealing focus automatically submits the test.
-                  </p>
-                </div>
+              {/* Horizontal 3-Step Stepper */}
+              <div className="mt-5 grid gap-2.5 sm:grid-cols-3">
+                {[
+                  {
+                    id: 'MEDIA' as const,
+                    num: 1,
+                    label: 'Camera & Mic',
+                    done: cameraReady && micAvailable && !micMuted && setupStep !== 'MEDIA',
+                  },
+                  {
+                    id: 'NETWORK' as const,
+                    num: 2,
+                    label: 'Internet Speed',
+                    done:
+                      (networkState.quality === 'GOOD' || networkState.quality === 'FAIR') &&
+                      setupStep === 'INSTRUCTIONS',
+                  },
+                  {
+                    id: 'INSTRUCTIONS' as const,
+                    num: 3,
+                    label: 'Rules & Fullscreen',
+                    done: false,
+                  },
+                ].map((step) => {
+                  const isCurrent = setupStep === step.id
+                  return (
+                    <div
+                      key={step.id}
+                      className={cn(
+                        'flex items-center gap-2.5 rounded-2xl border px-3.5 py-2.5 text-xs transition-colors',
+                        isCurrent
+                          ? 'border-teal bg-teal-soft/75 font-semibold text-navy shadow-sm'
+                          : step.done
+                          ? 'border-emerald-200 bg-emerald-50/75 font-medium text-emerald-900'
+                          : 'hairline bg-surface-canvas text-navy-muted'
+                      )}
+                    >
+                      <span
+                        className={cn(
+                          'flex h-6 w-6 shrink-0 items-center justify-center rounded-full font-mono text-[11px] font-semibold',
+                          isCurrent
+                            ? 'bg-teal text-white'
+                            : step.done
+                            ? 'bg-emerald-600 text-white'
+                            : 'bg-surface-muted text-navy-secondary'
+                        )}
+                      >
+                        {step.done ? <Check className="h-3.5 w-3.5" strokeWidth={2.2} /> : step.num}
+                      </span>
+                      <span>{step.label}</span>
+                    </div>
+                  )
+                })}
               </div>
 
               {cooldownLeft > 0 && (
-                <div className="mt-5 flex items-center gap-2 rounded-2xl border border-saffron-border bg-saffron-soft px-4 py-3 text-xs font-medium text-saffron-deep">
+                <div className="mt-4 flex items-center gap-2 rounded-2xl border border-saffron-border bg-saffron-soft px-4 py-3 text-xs font-medium text-saffron-deep">
                   <Clock className="h-4 w-4 shrink-0" strokeWidth={1.7} />
                   Study cooldown active from previous attempt: {cooldownLeft}s remaining.
                 </div>
               )}
 
-              {fullscreenRetryNeeded && (
-                <div className="mt-4 flex items-center gap-2.5 rounded-2xl border border-teal-border bg-teal-soft px-4 py-3 text-xs font-medium text-teal">
-                  <Maximize2 className="h-4 w-4 shrink-0" strokeWidth={1.7} />
-                  Camera &amp; microphone verified! Click the button below once to lock Fullscreen and begin your 10-minute exam.
-                </div>
+              {/* STEP 1: CAMERA & MICROPHONE SETUP */}
+              {setupStep === 'MEDIA' && (
+                <motion.div
+                  key="pre-step-media"
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+                  className="mt-5 grid gap-5 lg:grid-cols-12 lg:items-center"
+                >
+                  <div className="lg:col-span-6">
+                    <div
+                      className={cn(
+                        'relative aspect-video overflow-hidden rounded-2xl border bg-navy/95 flex items-center justify-center transition-all',
+                        cameraReady
+                          ? faceLocked
+                            ? 'border-teal ring-2 ring-teal/35'
+                            : 'border-saffron-border ring-2 ring-saffron/30'
+                          : 'hairline'
+                      )}
+                    >
+                      {cameraReady ? (
+                        <>
+                          <video
+                            ref={videoRef}
+                            autoPlay
+                            muted
+                            playsInline
+                            className="h-full w-full -scale-x-100 object-cover"
+                          />
+                          <canvas
+                            ref={overlayCanvasRef}
+                            aria-hidden="true"
+                            className="pointer-events-none absolute inset-0 h-full w-full -scale-x-100 object-cover"
+                          />
+                          <span
+                            className={cn(
+                              'absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium backdrop-blur-sm',
+                              faceLocked
+                                ? 'bg-teal/90 text-white'
+                                : 'bg-navy/80 text-white/90'
+                            )}
+                          >
+                            <ScanFace className="h-3.5 w-3.5" />
+                            {faceLocked ? 'AI Face Locked' : aiStatusLabel}
+                          </span>
+                        </>
+                      ) : (
+                        <div className="px-6 py-8 text-center text-white/80">
+                          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-white/10">
+                            <Camera className="h-6 w-6 text-white" strokeWidth={1.6} />
+                          </div>
+                          <p className="mt-3 text-sm font-medium text-white">Camera preview inactive</p>
+                          <p className="mt-1 text-xs text-white/70">
+                            Click &ldquo;Turn On Camera &amp; Microphone&rdquo; to calibrate video and audio.
+                          </p>
+                        </div>
+                      )}
+                    </div>
+                    {cameraWarning && (
+                      <p className="mt-2.5 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-[11px] font-medium text-red-700">
+                        {cameraWarning}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="space-y-3.5 lg:col-span-6">
+                    <div className="rounded-2xl border hairline bg-surface-canvas p-4">
+                      <div className="flex items-center justify-between">
+                        <span className="inline-flex items-center gap-2 text-xs font-semibold text-navy">
+                          <Camera className="h-4 w-4 text-teal" strokeWidth={1.7} />
+                          Webcam Proctor Feed
+                        </span>
+                        <span
+                          className={cn(
+                            'rounded-full px-2.5 py-0.5 text-[11px] font-medium',
+                            cameraReady
+                              ? 'border border-emerald-200 bg-emerald-50 text-emerald-800'
+                              : 'border hairline bg-surface-card text-navy-muted'
+                          )}
+                        >
+                          {cameraReady ? 'Connected' : 'Pending'}
+                        </span>
+                      </div>
+                      <p className="mt-1.5 text-xs text-navy-secondary">
+                        Keep your face well-lit and centered. Covering the lens, leaving the frame, or having extra people triggers warnings.
+                      </p>
+                    </div>
+
+                    <div className="rounded-2xl border hairline bg-surface-canvas p-4">
+                      <div className="flex items-center justify-between">
+                        <span className="inline-flex items-center gap-2 text-xs font-semibold text-navy">
+                          <Mic className="h-4 w-4 text-teal" strokeWidth={1.7} />
+                          Microphone Audio Stream
+                        </span>
+                        <span
+                          className={cn(
+                            'rounded-full px-2.5 py-0.5 text-[11px] font-medium',
+                            micAvailable && !micMuted
+                              ? 'border border-emerald-200 bg-emerald-50 text-emerald-800'
+                              : 'border hairline bg-surface-card text-navy-muted'
+                          )}
+                        >
+                          {micAvailable && !micMuted ? 'Live & Unmuted' : 'Pending'}
+                        </span>
+                      </div>
+                      <div className="mt-2.5 flex items-center gap-2.5">
+                        <Volume2 className="h-3.5 w-3.5 shrink-0 text-navy-muted" />
+                        <div className="h-2 flex-1 overflow-hidden rounded-full bg-surface-subtle">
+                          <div
+                            className="h-full rounded-full bg-teal transition-all duration-75"
+                            style={{ width: `${micAvailable && !micMuted ? Math.max(6, audioLevel) : 0}%` }}
+                          />
+                        </div>
+                        <span className="w-9 text-right font-mono text-[11px] text-navy-muted tabular-nums">
+                          {micAvailable && !micMuted ? `${audioLevel}%` : '0%'}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2.5 pt-1">
+                      <button
+                        type="button"
+                        onClick={handleCloseModal}
+                        className="focus-ring rounded-full border hairline bg-surface-canvas px-4 py-2 text-xs font-medium text-navy hover:bg-surface-muted"
+                      >
+                        Cancel
+                      </button>
+                      <div className="flex flex-wrap items-center gap-2.5">
+                        {(!cameraReady || !micAvailable || micMuted) ? (
+                          <ShimmerButton
+                            type="button"
+                            disabled={mediaRequesting}
+                            onClick={handleRequestMediaAndAudio}
+                          >
+                            <Camera className="h-4 w-4" strokeWidth={1.7} />
+                            {mediaRequesting ? 'Requesting Access...' : 'Turn On Camera & Microphone'}
+                          </ShimmerButton>
+                        ) : (
+                          <>
+                            <button
+                              type="button"
+                              onClick={handleRequestMediaAndAudio}
+                              className="focus-ring inline-flex h-10 items-center gap-1.5 rounded-full border hairline bg-surface-canvas px-4 text-xs font-medium text-navy hover:bg-surface-muted"
+                            >
+                              <RefreshCw className="h-3.5 w-3.5" />
+                              Re-check
+                            </button>
+                            <ShimmerButton
+                              type="button"
+                              onClick={handleGoToNetworkStep}
+                            >
+                              Continue to Internet Check
+                              <ChevronRight className="h-4 w-4" strokeWidth={1.8} />
+                            </ShimmerButton>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </motion.div>
               )}
 
-              <div className="mt-6 flex flex-wrap items-center justify-end gap-3 border-t hairline pt-5">
-                <button
-                  type="button"
-                  onClick={handleCloseModal}
-                  className="focus-ring rounded-full border hairline bg-surface-canvas px-4 py-2 text-xs font-medium text-navy hover:bg-surface-muted"
+              {/* STEP 2: INTERNET SPEED & CONNECTIVITY CHECK */}
+              {setupStep === 'NETWORK' && (
+                <motion.div
+                  key="pre-step-network"
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+                  className="mt-5 space-y-5"
                 >
-                  Cancel
-                </button>
-                <ShimmerButton
-                  type="button"
-                  disabled={cooldownLeft > 0 || startingExam}
-                  onClick={handleStartExam}
+                  <div className="grid gap-3.5 sm:grid-cols-3">
+                    <div className="rounded-2xl border hairline bg-surface-canvas p-4">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-medium text-navy-muted">Link Status</span>
+                        {networkState.online && networkState.quality !== 'POOR' ? (
+                          <Wifi className="h-4 w-4 text-teal" />
+                        ) : (
+                          <WifiOff className="h-4 w-4 text-red-600" />
+                        )}
+                      </div>
+                      <p
+                        className={cn(
+                          'mt-2 text-lg font-semibold',
+                          networkState.checking
+                            ? 'text-navy'
+                            : networkState.quality === 'POOR'
+                            ? 'text-red-700'
+                            : 'text-teal'
+                        )}
+                      >
+                        {networkState.checking
+                          ? 'Testing...'
+                          : networkState.quality === 'GOOD'
+                          ? 'Strong & Stable'
+                          : networkState.quality === 'FAIR'
+                          ? 'Fair Connection'
+                          : 'Poor Connectivity'}
+                      </p>
+                      <p className="mt-0.5 text-[11px] text-navy-secondary">
+                        Profile: {networkState.effectiveType.toUpperCase()}
+                      </p>
+                    </div>
+
+                    <div className="rounded-2xl border hairline bg-surface-canvas p-4">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-medium text-navy-muted">Server Ping Latency</span>
+                        <Activity className="h-4 w-4 text-saffron-deep" />
+                      </div>
+                      <div className="mt-2 flex items-baseline gap-1">
+                        {networkState.latencyMs !== null ? (
+                          <NumberTicker
+                            value={networkState.latencyMs}
+                            suffix=" ms"
+                            className="text-2xl font-semibold text-navy"
+                          />
+                        ) : (
+                          <span className="font-mono text-2xl font-semibold text-navy-muted">
+                            {networkState.checking ? '...' : '—'}
+                          </span>
+                        )}
+                      </div>
+                      <p className="mt-0.5 text-[11px] text-navy-secondary">
+                        Required &le; 900 ms average RTT
+                      </p>
+                    </div>
+
+                    <div className="rounded-2xl border hairline bg-surface-canvas p-4">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-medium text-navy-muted">Download Throughput</span>
+                        <Gauge className="h-4 w-4 text-teal" />
+                      </div>
+                      <div className="mt-2 flex items-baseline gap-1">
+                        {networkState.speedMbps !== null ? (
+                          <NumberTicker
+                            value={networkState.speedMbps}
+                            decimals={1}
+                            suffix=" Mbps"
+                            className="text-2xl font-semibold text-navy"
+                          />
+                        ) : (
+                          <span className="font-mono text-2xl font-semibold text-navy-muted">
+                            {networkState.checking ? '...' : '—'}
+                          </span>
+                        )}
+                      </div>
+                      <p className="mt-0.5 text-[11px] text-navy-secondary">
+                        Minimum 0.5 Mbps needed
+                      </p>
+                    </div>
+                  </div>
+
+                  <div
+                    className={cn(
+                      'flex items-start gap-3 rounded-2xl border px-4 py-3.5 text-xs',
+                      networkState.checking
+                        ? 'border-teal-border bg-teal-soft/50 text-navy'
+                        : networkState.quality === 'POOR'
+                        ? 'border-red-300 bg-red-50 text-red-900'
+                        : networkState.quality === 'FAIR'
+                        ? 'border-saffron-border bg-saffron-soft text-saffron-deep'
+                        : 'border-emerald-200 bg-emerald-50 text-emerald-900'
+                    )}
+                  >
+                    {networkState.quality === 'POOR' ? (
+                      <WifiOff className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
+                    ) : (
+                      <Wifi className="mt-0.5 h-4 w-4 shrink-0 text-teal" />
+                    )}
+                    <div>
+                      <p className="font-semibold">
+                        {networkState.checking
+                          ? 'Checking Internet Speed & Server Connectivity...'
+                          : networkState.quality === 'POOR'
+                          ? 'Connectivity Is Poor — Exam Locked'
+                          : 'Connectivity Verified'}
+                      </p>
+                      <p className="mt-0.5 leading-relaxed">{networkState.message}</p>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-t hairline pt-4">
+                    <button
+                      type="button"
+                      onClick={() => setSetupStep('MEDIA')}
+                      className="focus-ring inline-flex h-10 items-center gap-1.5 rounded-full border hairline bg-surface-canvas px-4 text-xs font-medium text-navy hover:bg-surface-muted"
+                    >
+                      <ChevronLeft className="h-4 w-4" />
+                      Back to Camera &amp; Mic
+                    </button>
+
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <button
+                        type="button"
+                        disabled={networkState.checking}
+                        onClick={() => runConnectivityCheck()}
+                        className="focus-ring inline-flex h-10 items-center gap-1.5 rounded-full border hairline bg-surface-canvas px-4 text-xs font-medium text-navy hover:bg-surface-muted disabled:opacity-50"
+                      >
+                        <RefreshCw className={cn('h-3.5 w-3.5', networkState.checking && 'animate-spin')} />
+                        Re-test Speed
+                      </button>
+                      <ShimmerButton
+                        type="button"
+                        disabled={
+                          networkState.checking ||
+                          !networkState.online ||
+                          networkState.quality === 'POOR' ||
+                          networkState.quality === 'IDLE'
+                        }
+                        onClick={() => setSetupStep('INSTRUCTIONS')}
+                      >
+                        Continue to Exam Instructions
+                        <ChevronRight className="h-4 w-4" strokeWidth={1.8} />
+                      </ShimmerButton>
+                    </div>
+                  </div>
+                </motion.div>
+              )}
+
+              {/* STEP 3: EXAM INSTRUCTIONS & FULLSCREEN LAUNCH */}
+              {setupStep === 'INSTRUCTIONS' && (
+                <motion.div
+                  key="pre-step-instructions"
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+                  className="mt-5 space-y-5"
                 >
-                  <Maximize2 className="h-4 w-4" strokeWidth={1.7} />
-                  {cooldownLeft > 0
-                    ? `Wait ${cooldownLeft}s to start`
-                    : startingExam
-                    ? 'Starting Camera & Mic...'
-                    : fullscreenRetryNeeded
-                    ? 'Lock Fullscreen & Begin Exam'
-                    : 'Enter Fullscreen & Start 10-Min Exam'}
-                </ShimmerButton>
-              </div>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="rounded-2xl border hairline bg-surface-canvas p-4">
+                      <p className="text-xs font-semibold text-navy">10-Minute Auto-Submit Timer &amp; 75% Pass</p>
+                      <p className="mt-1 text-xs text-navy-secondary">
+                        Answer 20 randomized questions ({quiz.passingScore}/{quiz.totalQuestions} to pass). Test auto-submits when 10:00 expires.
+                      </p>
+                    </div>
+                    <div className="rounded-2xl border hairline bg-surface-canvas p-4">
+                      <p className="text-xs font-semibold text-navy">AI Face, Multi-Person &amp; Phone Rules</p>
+                      <p className="mt-1 text-xs text-navy-secondary">
+                        Leaving frame or 2+ people triggers warnings before auto-submitting on the 3rd strike; mobile phone detection auto-submits on the 2nd strike.
+                      </p>
+                    </div>
+                    <div className="rounded-2xl border hairline bg-surface-canvas p-4">
+                      <p className="text-xs font-semibold text-navy">Strict Fullscreen &amp; Window Lock</p>
+                      <p className="mt-1 text-xs text-navy-secondary">
+                        Exiting fullscreen, switching tabs, muting mic, blocking camera, or losing window focus immediately submits the assessment.
+                      </p>
+                    </div>
+                    <div className="rounded-2xl border hairline bg-surface-canvas p-4">
+                      <p className="text-xs font-semibold text-navy">Shortcuts &amp; Question Review</p>
+                      <p className="mt-1 text-xs text-navy-secondary">
+                        Press <span className="font-mono">1–4</span> to pick an option, <span className="font-mono">←/→</span> to navigate, and <span className="font-mono">R</span> to mark for review.
+                      </p>
+                    </div>
+                  </div>
+
+                  <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-teal-border/70 bg-teal-soft/35 p-3.5 text-xs text-navy">
+                    <input
+                      type="checkbox"
+                      checked={instructionsAccepted}
+                      onChange={(e) => setInstructionsAccepted(e.target.checked)}
+                      className="focus-ring mt-0.5 h-4 w-4 rounded border-teal text-teal"
+                    />
+                    <span className="leading-relaxed">
+                      I have read the instructions, verified my camera/microphone and internet connectivity, and consent to entering locked fullscreen mode to start the {skill.name} exam.
+                    </span>
+                  </label>
+
+                  {fullscreenRetryNeeded && (
+                    <div className="flex items-center gap-2.5 rounded-2xl border border-teal-border bg-teal-soft px-4 py-3 text-xs font-medium text-teal">
+                      <Maximize2 className="h-4 w-4 shrink-0" strokeWidth={1.7} />
+                      Click the launch button once more to allow browser Fullscreen mode and begin your 10-minute exam.
+                    </div>
+                  )}
+
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-t hairline pt-4">
+                    <button
+                      type="button"
+                      onClick={() => setSetupStep('NETWORK')}
+                      className="focus-ring inline-flex h-10 items-center gap-1.5 rounded-full border hairline bg-surface-canvas px-4 text-xs font-medium text-navy hover:bg-surface-muted"
+                    >
+                      <ChevronLeft className="h-4 w-4" />
+                      Back
+                    </button>
+
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <button
+                        type="button"
+                        onClick={handleCloseModal}
+                        className="focus-ring rounded-full border hairline bg-surface-canvas px-4 py-2 text-xs font-medium text-navy hover:bg-surface-muted"
+                      >
+                        Cancel
+                      </button>
+                      <ShimmerButton
+                        type="button"
+                        disabled={cooldownLeft > 0 || startingExam || !instructionsAccepted}
+                        onClick={handleStartExam}
+                      >
+                        <Maximize2 className="h-4 w-4" strokeWidth={1.7} />
+                        {cooldownLeft > 0
+                          ? `Wait ${cooldownLeft}s to start`
+                          : startingExam
+                          ? 'Entering Fullscreen...'
+                          : fullscreenRetryNeeded
+                          ? 'Lock Fullscreen & Begin Exam'
+                          : 'Enter Fullscreen & Start Exam'}
+                      </ShimmerButton>
+                    </div>
+                  </div>
+                </motion.div>
+              )}
             </SpotlightCard>
           </div>
         ) : quiz && currentQuestion ? (
@@ -1613,7 +2331,16 @@ export function SkillQuizModal({ skill, onClose, onProfileUpdated }: SkillQuizMo
                   </span>
                 </div>
 
-                <div className="mt-3 overflow-hidden rounded-2xl border hairline bg-navy/95 aspect-video flex items-center justify-center relative">
+                <div
+                  className={cn(
+                    'mt-3 overflow-hidden rounded-2xl border bg-navy/95 aspect-video flex items-center justify-center relative transition-colors',
+                    cameraReady && !cameraWarning
+                      ? faceLocked
+                        ? 'border-teal ring-2 ring-teal/35'
+                        : 'border-saffron-border ring-2 ring-saffron/30'
+                      : 'border-red-300 ring-2 ring-red-400/40'
+                  )}
+                >
                   {cameraReady ? (
                     <>
                       <video
@@ -1621,22 +2348,13 @@ export function SkillQuizModal({ skill, onClose, onProfileUpdated }: SkillQuizMo
                         autoPlay
                         muted
                         playsInline
-                        className="h-full w-full object-cover"
+                        className="h-full w-full -scale-x-100 object-cover"
                       />
                       <canvas
                         ref={overlayCanvasRef}
                         aria-hidden="true"
-                        className="pointer-events-none absolute inset-0 h-full w-full object-cover"
+                        className="pointer-events-none absolute inset-0 h-full w-full -scale-x-100 object-cover"
                       />
-                      {!reducedMotion && (
-                        <motion.div
-                          aria-hidden="true"
-                          initial={{ top: '6%' }}
-                          animate={{ top: ['6%', '88%', '6%'] }}
-                          transition={{ duration: 2.8, repeat: Infinity, ease: 'easeInOut' }}
-                          className="pointer-events-none absolute inset-x-3 h-[2px] bg-gradient-to-r from-transparent via-emerald-400/80 to-transparent shadow-[0_0_8px_rgba(16,185,129,0.85)]"
-                        />
-                      )}
                     </>
                   ) : (
                     <div className="p-4 text-center text-xs text-white/75">
@@ -1646,13 +2364,13 @@ export function SkillQuizModal({ skill, onClose, onProfileUpdated }: SkillQuizMo
                   )}
                   <span
                     className={cn(
-                      'absolute left-2.5 top-2.5 inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-medium backdrop-blur-sm',
+                      'absolute left-2.5 top-2.5 inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[10px] font-medium backdrop-blur-sm',
                       cameraReady && !cameraWarning
-                        ? 'bg-emerald-950/80 text-emerald-200'
-                        : 'bg-red-950/85 text-red-200'
+                        ? 'bg-navy/80 text-white'
+                        : 'bg-red-950/90 text-red-100'
                     )}
                   >
-                    <ScanFace className="h-3 w-3" />
+                    <ScanFace className="h-3 w-3 text-teal-soft" />
                     {aiStatusLabel}
                   </span>
                 </div>
