@@ -3,10 +3,6 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
-/**
- * Accessible confirmation dialog inspired by Motion Primitives (MIT License, https://motion-primitives.com).
- * Handles Escape dismissal, focus trapping, focus restoration, and prefers-reduced-motion.
- */
 interface ConfirmDialogProps {
   open: boolean
   title: string
@@ -84,7 +80,7 @@ export function ConfirmDialog({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: reducedMotion ? 0 : 0.16, ease: [0.22, 1, 0.36, 1] }}
-            className="fixed inset-0 bg-navy/35"
+            className="fixed inset-0 bg-obsidian/45"
             onClick={() => {
               if (!busy) onClose()
             }}
@@ -101,10 +97,10 @@ export function ConfirmDialog({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 6, scale: 0.98 }}
             transition={{ duration: reducedMotion ? 0 : 0.18, ease: [0.22, 1, 0.36, 1] }}
-            className="relative z-10 w-full max-w-md rounded-2xl border hairline bg-surface-card p-6 shadow-lg"
+            className="relative z-10 w-full max-w-md rounded-2xl border hairline bg-paper-card p-6 shadow-xl"
           >
             <div className="flex items-start justify-between gap-4">
-              <h2 id="confirm-dialog-title" className="text-lg font-medium text-navy">
+              <h2 id="confirm-dialog-title" className="text-base font-semibold text-ink">
                 {title}
               </h2>
               <button
@@ -112,23 +108,23 @@ export function ConfirmDialog({
                 onClick={onClose}
                 disabled={busy}
                 aria-label="Close dialog"
-                className="focus-ring rounded-lg p-1.5 text-navy-muted transition-colors hover:bg-surface-muted hover:text-navy disabled:opacity-50"
+                className="focus-ring rounded-lg p-1.5 text-ink-muted transition-colors hover:bg-paper-muted hover:text-ink disabled:opacity-50"
               >
-                <X className="h-4 w-4" strokeWidth={1.5} />
+                <X className="h-4 w-4" strokeWidth={1.6} />
               </button>
             </div>
 
-            <p id="confirm-dialog-description" className="mt-2 text-sm leading-relaxed text-navy-secondary">
+            <p id="confirm-dialog-description" className="mt-2 text-sm leading-relaxed text-ink-secondary">
               {description}
             </p>
 
-            <div className="mt-6 flex items-center justify-end gap-3">
+            <div className="mt-6 flex items-center justify-end gap-2.5">
               <button
                 ref={cancelButtonRef}
                 type="button"
                 onClick={onClose}
                 disabled={busy}
-                className="focus-ring h-9 rounded-lg border hairline bg-surface-card px-4 text-sm font-medium text-navy transition-colors hover:bg-surface-muted disabled:opacity-50"
+                className="focus-ring h-9 rounded-lg border hairline bg-paper-card px-4 text-sm font-medium text-ink transition-colors hover:bg-paper-muted disabled:opacity-50"
               >
                 {cancelLabel}
               </button>
@@ -139,8 +135,8 @@ export function ConfirmDialog({
                 className={cn(
                   'focus-ring h-9 rounded-lg px-4 text-sm font-medium text-white transition-colors disabled:opacity-50',
                   tone === 'danger'
-                    ? 'bg-red-700 hover:bg-red-800'
-                    : 'bg-teal hover:bg-teal-hover'
+                    ? 'bg-signal-crimson hover:bg-rose-800'
+                    : 'bg-cobalt hover:bg-cobalt-hover'
                 )}
               >
                 {busy ? 'Working...' : confirmLabel}

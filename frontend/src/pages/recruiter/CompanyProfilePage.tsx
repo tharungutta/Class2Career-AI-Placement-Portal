@@ -1,9 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import { recruiterApi } from '@/api/endpoints'
 import { ApiError } from '@/api/client'
-import { AppShell } from '@/components/layout/AppShell'
-import { ShimmerButton } from '@/components/ui/ShimmerButton'
-import { SpotlightCard } from '@/components/ui/SpotlightCard'
+import { WorkspaceShell } from '@/components/layout/WorkspaceShell'
 import { ErrorBanner, LoadingState, SuccessBanner } from '@/components/ui/States'
 
 export function CompanyProfilePage() {
@@ -63,9 +61,9 @@ export function CompanyProfilePage() {
   }
 
   return (
-    <AppShell
+    <WorkspaceShell
       title="Company profile"
-      subtitle="Displayed on your postings and in the placement cell company directory."
+      subtitle="Displayed on your postings and in the campus company directory."
     >
       {loading ? (
         <LoadingState label="Loading company profile" />
@@ -74,10 +72,10 @@ export function CompanyProfilePage() {
           {error && <ErrorBanner message={error} onRetry={load} />}
           {success && <SuccessBanner message={success} />}
 
-          <SpotlightCard className="p-6 space-y-4">
+          <div className="panel-surface space-y-4 rounded-xl p-6">
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
-                <label htmlFor="comp-name" className="block text-sm font-medium text-navy">
+                <label htmlFor="comp-name" className="block text-sm font-medium text-ink">
                   Company name
                 </label>
                 <input
@@ -86,12 +84,12 @@ export function CompanyProfilePage() {
                   required
                   value={companyName}
                   onChange={(e) => setCompanyName(e.target.value)}
-                  className="focus-ring mt-1.5 h-10 w-full rounded-lg border hairline bg-surface-canvas px-3 text-sm text-navy"
+                  className="focus-ring mt-1.5 h-10 w-full rounded-lg border hairline bg-paper px-3 text-sm text-ink"
                 />
               </div>
 
               <div>
-                <label htmlFor="comp-industry" className="block text-sm font-medium text-navy">
+                <label htmlFor="comp-industry" className="block text-sm font-medium text-ink">
                   Industry
                 </label>
                 <input
@@ -100,12 +98,12 @@ export function CompanyProfilePage() {
                   value={industry}
                   onChange={(e) => setIndustry(e.target.value)}
                   placeholder="Enterprise Cloud Software"
-                  className="focus-ring mt-1.5 h-10 w-full rounded-lg border hairline bg-surface-canvas px-3 text-sm text-navy"
+                  className="focus-ring mt-1.5 h-10 w-full rounded-lg border hairline bg-paper px-3 text-sm text-ink"
                 />
               </div>
 
               <div>
-                <label htmlFor="comp-location" className="block text-sm font-medium text-navy">
+                <label htmlFor="comp-location" className="block text-sm font-medium text-ink">
                   Headquarters / hiring hub
                 </label>
                 <input
@@ -113,12 +111,12 @@ export function CompanyProfilePage() {
                   type="text"
                   value={location}
                   onChange={(e) => setLocation(e.target.value)}
-                  className="focus-ring mt-1.5 h-10 w-full rounded-lg border hairline bg-surface-canvas px-3 text-sm text-navy"
+                  className="focus-ring mt-1.5 h-10 w-full rounded-lg border hairline bg-paper px-3 text-sm text-ink"
                 />
               </div>
 
               <div>
-                <label htmlFor="comp-email" className="block text-sm font-medium text-navy">
+                <label htmlFor="comp-email" className="block text-sm font-medium text-ink">
                   Campus recruiting email
                 </label>
                 <input
@@ -126,12 +124,12 @@ export function CompanyProfilePage() {
                   type="email"
                   value={contactEmail}
                   onChange={(e) => setContactEmail(e.target.value)}
-                  className="focus-ring mt-1.5 h-10 w-full rounded-lg border hairline bg-surface-canvas px-3 text-sm text-navy"
+                  className="focus-ring mt-1.5 h-10 w-full rounded-lg border hairline bg-paper px-3 text-sm text-ink"
                 />
               </div>
 
               <div className="sm:col-span-2">
-                <label htmlFor="comp-website" className="block text-sm font-medium text-navy">
+                <label htmlFor="comp-website" className="block text-sm font-medium text-ink">
                   Website URL
                 </label>
                 <input
@@ -140,12 +138,12 @@ export function CompanyProfilePage() {
                   value={website}
                   onChange={(e) => setWebsite(e.target.value)}
                   placeholder="https://company.example.com"
-                  className="focus-ring mt-1.5 h-10 w-full rounded-lg border hairline bg-surface-canvas px-3 text-sm text-navy"
+                  className="focus-ring mt-1.5 h-10 w-full rounded-lg border hairline bg-paper px-3 text-sm text-ink"
                 />
               </div>
 
               <div className="sm:col-span-2">
-                <label htmlFor="comp-desc" className="block text-sm font-medium text-navy">
+                <label htmlFor="comp-desc" className="block text-sm font-medium text-ink">
                   Company overview
                 </label>
                 <textarea
@@ -154,19 +152,23 @@ export function CompanyProfilePage() {
                   maxLength={1500}
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
-                  className="focus-ring mt-1.5 w-full rounded-lg border hairline bg-surface-canvas p-3 text-sm text-navy"
+                  className="focus-ring mt-1.5 w-full rounded-lg border hairline bg-paper p-3 text-sm text-ink"
                 />
               </div>
             </div>
 
             <div className="flex justify-end pt-2">
-              <ShimmerButton type="submit" disabled={saving}>
+              <button
+                type="submit"
+                disabled={saving}
+                className="focus-ring inline-flex h-10 items-center rounded-lg bg-cobalt px-5 text-sm font-medium text-white hover:bg-cobalt-hover disabled:opacity-50"
+              >
                 {saving ? 'Saving...' : 'Save company profile'}
-              </ShimmerButton>
+              </button>
             </div>
-          </SpotlightCard>
+          </div>
         </form>
       )}
-    </AppShell>
+    </WorkspaceShell>
   )
 }

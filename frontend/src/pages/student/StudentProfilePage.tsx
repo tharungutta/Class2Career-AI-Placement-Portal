@@ -20,19 +20,21 @@ import {
 } from 'lucide-react'
 import { skillApi, studentApi } from '@/api/endpoints'
 import { ApiError } from '@/api/client'
-import { AppShell } from '@/components/layout/AppShell'
-import { BorderBeam } from '@/components/ui/BorderBeam'
+import { WorkspaceShell } from '@/components/layout/WorkspaceShell'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
-import { InViewFade } from '@/components/ui/InViewFade'
+import { BorderBeamBar } from '@/components/ui/MagicPrimitives'
+import { AnimatedTabs, TransitionPanel } from '@/components/ui/MotionPrimitives'
 import { ProfileAvatar } from '@/components/ui/ProfileAvatar'
-import { ShimmerButton } from '@/components/ui/ShimmerButton'
 import { SkillQuizModal } from '@/components/ui/SkillQuizModal'
-import { SpotlightCard } from '@/components/ui/SpotlightCard'
+import { TextMorph } from '@/components/ui/TextEffects'
 import { ErrorBanner, LoadingState, SuccessBanner } from '@/components/ui/States'
 import { cn, formatDateTime, isMobileQuizBlocked } from '@/lib/utils'
 import type { SkillAttemptHistoryGroupDto, SkillDto, StudentProfileDto } from '@/types/api'
 
+type ProfileStudioTab = 'OVERVIEW' | 'SKILLS' | 'HISTORY'
+
 export function StudentProfilePage() {
+  const [activeTab, setActiveTab] = useState<ProfileStudioTab>('OVERVIEW')
   const [profile, setProfile] = useState<StudentProfileDto | null>(null)
   const [fullName, setFullName] = useState('')
   const [department, setDepartment] = useState('')
@@ -166,7 +168,7 @@ export function StudentProfilePage() {
       const scoreInfo =
         updated.atsScore !== null
           ? ` ATS Score: ${Number(updated.atsScore).toFixed(1)}% (${
-              updated.atsEligibleToApply ? 'Apply unlocked!' : 'needs > 80% to apply'
+              updated.atsEligibleToApply ? 'Apply unlocked' : 'needs > 80% to apply'
             }).`
           : ''
       setSuccess(`Resume "${updated.resumeFilename}" uploaded and analyzed.${scoreInfo}`)
@@ -227,7 +229,7 @@ export function StudentProfilePage() {
       .then(setSkillHistory)
       .catch(() => {})
     if (unlockedName) {
-      setSuccess(`Passed 20-MCQ proctored test (>=75%)! "${unlockedName}" is now verified on your profile.`)
+      setSuccess(`Passed 20-MCQ proctored test (>=75%). "${unlockedName}" is now verified on your profile.`)
     }
   }
 
@@ -247,14 +249,14 @@ export function StudentProfilePage() {
       })
       syncProfile(updated)
       window.dispatchEvent(new Event('pp-profile-updated'))
-      setSuccess('Profile and skills saved. Opportunity match scores have been recalculated.')
+      setSuccess('Academic details saved. Opportunity match scores refreshed.')
       setSavedFeedback(true)
       if (savedTimerRef.current !== null) {
         window.clearTimeout(savedTimerRef.current)
       }
       savedTimerRef.current = window.setTimeout(() => {
         setSavedFeedback(false)
-      }, 3600)
+      }, 3200)
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Unable to save profile')
     } finally {
@@ -269,269 +271,336 @@ export function StudentProfilePage() {
   }, {})
 
   return (
-    <AppShell
-      title="Profile & skills"
-      subtitle="Upload your photo and resume, update academic details, and select verified catalog skills."
+    <WorkspaceShell
+      title="Profile & verification studio"
+      subtitle="Manage academic criteria, resume & portrait files, and 20-MCQ proctored skill badges."
+      actions={
+        <AnimatedTabs
+          layoutGroupId="student-profile-studio-tabs"
+          value={activeTab}
+          onChange={setActiveTab}
+          tabs={[
+            { value: 'OVERVIEW', label: 'Photo, Resume & Academic Info' },
+            { value: 'SKILLS', label: 'Skill Vault', badge: selectedSkillIds.length },
+            { value: 'HISTORY', label: 'Quiz History', badge: skillHistory.length },
+          ]}
+        />
+      }
     >
       {loading || !profile ? (
         <LoadingState label="Loading profile and skill catalog" />
       ) : (
-        <div className="space-y-6">
+        <div className="space-y-5">
           {error && <ErrorBanner message={error} onRetry={load} />}
           {success && <SuccessBanner message={success} />}
 
-          <InViewFade>
-            <SpotlightCard className="relative p-6">
-              <BorderBeam duration={10} />
-              <div className="grid gap-6 lg:grid-cols-12 lg:items-center">
-                <div className="flex flex-wrap items-center gap-5 lg:col-span-6">
-                  <ProfileAvatar
-                    name={profile.fullName}
-                    hasPhoto={profile.hasPhoto}
-                    photoUrl={profile.photoUrl}
-                    size="xl"
-                  />
-                  <div className="min-w-0 flex-1">
-                    <p className="text-xs font-medium text-saffron-deep">Student profile photo</p>
-                    <h2 className="mt-0.5 truncate text-lg font-medium text-navy">
-                      {profile.fullName}
-                    </h2>
-                    <p className="text-xs text-navy-secondary">
-                      PNG, JPG, or WEBP up to 2 MB. Displayed in your profile and dashboard.
-                    </p>
-                    <div className="mt-3 flex flex-wrap items-center gap-2">
-                      <input
-                        ref={photoInputRef}
-                        type="file"
-                        accept="image/png,image/jpeg,image/webp"
-                        onChange={handlePhotoChange}
-                        className="sr-only"
-                        aria-label="Upload profile photo"
-                      />
-                      <button
-                        type="button"
-                        disabled={uploadingPhoto}
-                        onClick={() => photoInputRef.current?.click()}
-                        className="focus-ring inline-flex h-9 items-center gap-1.5 rounded-full border border-teal-border bg-teal-soft px-4 text-xs font-medium text-teal transition-colors hover:bg-teal hover:text-white disabled:opacity-50"
-                      >
-                        <Camera className="h-3.5 w-3.5" strokeWidth={1.6} />
-                        {uploadingPhoto
-                          ? 'Uploading...'
-                          : profile.hasPhoto
-                          ? 'Change photo'
-                          : 'Add photo'}
-                      </button>
-                      {profile.hasPhoto && (
+          <TransitionPanel activeKey={activeTab}>
+            {activeTab === 'OVERVIEW' && (
+              <div className="grid gap-6 lg:grid-cols-12 lg:items-start">
+                {/* Left 5 cols: Photo Portrait + Resume & ATS Gate combined */}
+                <div className="space-y-6 lg:col-span-5">
+                  <div className="panel-surface flex items-center gap-5 rounded-2xl p-6">
+                    <ProfileAvatar
+                      name={profile.fullName}
+                      hasPhoto={profile.hasPhoto}
+                      photoUrl={profile.photoUrl}
+                      size="xl"
+                      className="ring-4 ring-paper-muted"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="text-xs font-medium text-ink-muted">Profile portrait</p>
+                      <h2 className="mt-0.5 truncate font-display text-base font-bold text-ink">
+                        {profile.fullName}
+                      </h2>
+                      <p className="mt-1 text-xs text-ink-secondary">
+                        PNG, JPG, or WEBP up to 2 MB.
+                      </p>
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        <input
+                          ref={photoInputRef}
+                          type="file"
+                          accept="image/png,image/jpeg,image/webp"
+                          onChange={handlePhotoChange}
+                          className="sr-only"
+                          aria-label="Upload profile photo"
+                        />
                         <button
                           type="button"
                           disabled={uploadingPhoto}
-                          onClick={handleDeletePhoto}
-                          className="focus-ring inline-flex h-9 items-center gap-1 rounded-full border hairline bg-surface-canvas px-3.5 text-xs font-medium text-navy-secondary hover:bg-red-50 hover:text-red-700 disabled:opacity-50"
+                          onClick={() => photoInputRef.current?.click()}
+                          className="focus-ring inline-flex h-8 items-center gap-1.5 rounded-lg bg-obsidian px-3 text-xs font-medium text-white hover:bg-obsidian-muted disabled:opacity-50"
                         >
-                          <Trash2 className="h-3.5 w-3.5" strokeWidth={1.5} />
-                          Remove
+                          <Camera className="h-3.5 w-3.5" />
+                          {uploadingPhoto ? 'Uploading...' : profile.hasPhoto ? 'Replace' : 'Upload'}
                         </button>
+                        {profile.hasPhoto && (
+                          <button
+                            type="button"
+                            disabled={uploadingPhoto}
+                            onClick={handleDeletePhoto}
+                            className="focus-ring inline-flex h-8 items-center gap-1 rounded-lg border hairline bg-paper px-3 text-xs font-medium text-ink-secondary hover:bg-signal-crimson-soft hover:text-signal-crimson"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                            Remove
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="panel-surface rounded-2xl p-6">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div className="flex items-start gap-3">
+                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border hairline bg-paper text-cobalt">
+                          <FileText className="h-4 w-4" strokeWidth={1.6} />
+                        </span>
+                        <div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <h2 className="font-display text-base font-bold text-ink">
+                              Resume &amp; ATS gate
+                            </h2>
+                            {profile.hasResume && profile.atsScore !== null && (
+                              <span
+                                className={cn(
+                                  'inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-mono text-xs font-medium tabular-nums',
+                                  profile.atsEligibleToApply
+                                    ? 'border-signal-emerald-border bg-signal-emerald-soft text-signal-emerald'
+                                    : 'border-signal-ochre-border bg-signal-ochre-soft text-signal-ochre'
+                                )}
+                              >
+                                {profile.atsEligibleToApply ? (
+                                  <ShieldCheck className="h-3 w-3" />
+                                ) : (
+                                  <Lock className="h-3 w-3" />
+                                )}
+                                ATS {Number(profile.atsScore).toFixed(1)}%
+                              </span>
+                            )}
+                          </div>
+                          {profile.hasResume && profile.resumeFilename ? (
+                            <p className="mt-1 font-mono text-xs text-ink-secondary">
+                              {profile.resumeFilename} · Updated {formatDateTime(profile.resumeUpdatedAt)}
+                            </p>
+                          ) : (
+                            <p className="mt-1 text-xs text-ink-secondary">
+                              Upload a PDF, DOC, or DOCX resume (max 5 MB) and score &gt; 80% to apply.
+                            </p>
+                          )}
+                        </div>
+                      </div>
+
+                      <input
+                        ref={resumeInputRef}
+                        type="file"
+                        accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                        onChange={handleResumeChange}
+                        className="sr-only"
+                        aria-label="Upload resume file"
+                      />
+                    </div>
+
+                    <div className="mt-5 flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={uploadingResume}
+                        onClick={() => resumeInputRef.current?.click()}
+                        className="focus-ring inline-flex h-9 items-center gap-1.5 rounded-lg bg-obsidian px-4 text-xs font-medium text-white hover:bg-obsidian-muted disabled:opacity-50"
+                      >
+                        <Upload className="h-3.5 w-3.5" />
+                        {uploadingResume
+                          ? 'Uploading...'
+                          : profile.hasResume
+                          ? 'Replace resume'
+                          : 'Upload resume'}
+                      </button>
+
+                      <Link
+                        to="/student/ats-checker"
+                        className="focus-ring inline-flex h-9 items-center gap-1.5 rounded-lg border hairline bg-paper px-3.5 text-xs font-medium text-ink hover:bg-paper-muted"
+                      >
+                        <FileSearch className="h-3.5 w-3.5 text-cobalt" />
+                        Open ATS audit
+                      </Link>
+
+                      {profile.hasResume && profile.resumeUrl && (
+                        <>
+                          <a
+                            href={profile.resumeUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="focus-ring inline-flex h-9 items-center gap-1.5 rounded-lg border hairline bg-paper px-3.5 text-xs font-medium text-cobalt hover:bg-cobalt-soft"
+                          >
+                            View file
+                            <ExternalLink className="h-3.5 w-3.5" />
+                          </a>
+                          <button
+                            type="button"
+                            disabled={uploadingResume}
+                            onClick={handleDeleteResume}
+                            className="focus-ring inline-flex h-9 items-center gap-1 rounded-lg border hairline bg-paper px-3.5 text-xs font-medium text-ink-secondary hover:bg-signal-crimson-soft hover:text-signal-crimson disabled:opacity-50"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                            Remove
+                          </button>
+                        </>
                       )}
                     </div>
                   </div>
                 </div>
 
-                <div className="rounded-3xl border hairline bg-surface-canvas/85 p-5 lg:col-span-6">
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="flex items-start gap-3">
-                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-saffron-border bg-saffron-soft text-saffron-deep">
-                        <FileText className="h-4 w-4" strokeWidth={1.6} />
-                      </span>
+                {/* Right 7 cols: Academic Profile & Eligibility Form with Save Animation */}
+                <motion.form
+                  onSubmit={handleSubmit}
+                  animate={
+                    savedFeedback
+                      ? { scale: [1, 1.01, 1] }
+                      : { scale: 1 }
+                  }
+                  transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+                  className={cn(
+                    'panel-elevated overflow-hidden rounded-2xl transition-all lg:col-span-7',
+                    savedFeedback && 'ring-2 ring-signal-emerald/60'
+                  )}
+                >
+                  <BorderBeamBar />
+                  <div className="p-6">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
-                        <div className="flex flex-wrap items-center gap-2">
-                          <p className="text-sm font-medium text-navy">Resume / CV &amp; ATS Readiness</p>
-                          {profile.hasResume && profile.atsScore !== null && (
-                            <span
-                              className={cn(
-                                'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[11px] font-medium tabular-nums',
-                                profile.atsEligibleToApply
-                                  ? 'border-teal-border bg-teal-soft text-teal'
-                                  : 'border-saffron-border bg-saffron-soft text-saffron-deep'
-                              )}
-                            >
-                              {profile.atsEligibleToApply ? (
-                                <ShieldCheck className="h-3 w-3" strokeWidth={1.75} />
-                              ) : (
-                                <Lock className="h-3 w-3" strokeWidth={1.75} />
-                              )}
-                              ATS {Number(profile.atsScore).toFixed(1)}%
-                            </span>
-                          )}
-                        </div>
-                        {profile.hasResume && profile.resumeFilename ? (
-                          <div className="mt-0.5 space-y-0.5">
-                            <p className="text-xs font-medium text-teal">{profile.resumeFilename}</p>
-                            <p className="font-mono text-[11px] text-navy-muted tabular-nums">
-                              Uploaded {formatDateTime(profile.resumeUpdatedAt)} · Score above 80% unlocks apply
-                            </p>
-                          </div>
-                        ) : (
-                          <p className="mt-0.5 text-xs text-navy-secondary">
-                            Attach a PDF, DOC, or DOCX resume (max 5 MB) and score &gt; 80% in ATS Checker to apply.
-                          </p>
+                        <h2 className="font-display text-base font-bold text-ink">
+                          Academic profile &amp; eligibility
+                        </h2>
+                        <p className="mt-1 text-xs text-ink-secondary">
+                          Used independently from skill matching to determine campus eligibility.
+                        </p>
+                      </div>
+
+                      <AnimatePresence>
+                        {savedFeedback && (
+                          <motion.div
+                            initial={{ opacity: 0, scale: 0.85, y: -4 }}
+                            animate={{ opacity: 1, scale: 1, y: 0 }}
+                            exit={{ opacity: 0, scale: 0.9, y: -4 }}
+                            transition={{ type: 'spring', stiffness: 420, damping: 24 }}
+                            className="inline-flex items-center gap-1.5 rounded-full border border-signal-emerald-border bg-signal-emerald-soft px-3 py-1 text-xs font-semibold text-signal-emerald shadow-sm"
+                          >
+                            <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={2.2} />
+                            Academic info synced
+                          </motion.div>
                         )}
+                      </AnimatePresence>
+                    </div>
+
+                    <div className="mt-5 grid gap-4 sm:grid-cols-2">
+                      <div>
+                        <label htmlFor="prof-name" className="block text-sm font-medium text-ink">
+                          Full name
+                        </label>
+                        <input
+                          id="prof-name"
+                          type="text"
+                          required
+                          value={fullName}
+                          onChange={(e) => setFullName(e.target.value)}
+                          className="focus-ring mt-1.5 h-10 w-full rounded-lg border hairline bg-paper px-3 text-sm text-ink"
+                        />
+                      </div>
+
+                      <div>
+                        <label htmlFor="prof-dept" className="block text-sm font-medium text-ink">
+                          Department
+                        </label>
+                        <input
+                          id="prof-dept"
+                          type="text"
+                          value={department}
+                          onChange={(e) => setDepartment(e.target.value)}
+                          placeholder="Computer Science"
+                          className="focus-ring mt-1.5 h-10 w-full rounded-lg border hairline bg-paper px-3 text-sm text-ink"
+                        />
+                      </div>
+
+                      <div>
+                        <label htmlFor="prof-year" className="block text-sm font-medium text-ink">
+                          Graduation year
+                        </label>
+                        <input
+                          id="prof-year"
+                          type="number"
+                          min={2020}
+                          max={2035}
+                          value={graduationYear}
+                          onChange={(e) => setGraduationYear(e.target.value)}
+                          className="focus-ring mt-1.5 h-10 w-full rounded-lg border hairline bg-paper px-3 text-sm text-ink tabular-nums"
+                        />
+                      </div>
+
+                      <div>
+                        <label htmlFor="prof-cgpa" className="block text-sm font-medium text-ink">
+                          CGPA (0.00 to 10.00)
+                        </label>
+                        <input
+                          id="prof-cgpa"
+                          type="number"
+                          step="0.01"
+                          min={0}
+                          max={10}
+                          value={cgpa}
+                          onChange={(e) => setCgpa(e.target.value)}
+                          className="focus-ring mt-1.5 h-10 w-full rounded-lg border hairline bg-paper px-3 text-sm text-ink tabular-nums"
+                        />
+                      </div>
+
+                      <div className="sm:col-span-2">
+                        <label htmlFor="prof-bio" className="block text-sm font-medium text-ink">
+                          Summary &amp; coursework focus
+                        </label>
+                        <textarea
+                          id="prof-bio"
+                          rows={3}
+                          maxLength={1000}
+                          value={bio}
+                          onChange={(e) => setBio(e.target.value)}
+                          className="focus-ring mt-1.5 w-full rounded-lg border hairline bg-paper p-3 text-sm text-ink"
+                        />
                       </div>
                     </div>
 
-                    <input
-                      ref={resumeInputRef}
-                      type="file"
-                      accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-                      onChange={handleResumeChange}
-                      className="sr-only"
-                      aria-label="Upload resume file"
-                    />
+                    <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t hairline pt-4">
+                      <span className="text-xs text-ink-muted">
+                        Changes immediately recalculate role eligibility across published openings.
+                      </span>
+                      <motion.button
+                        type="submit"
+                        disabled={saving}
+                        whileTap={{ scale: 0.97 }}
+                        className={cn(
+                          'focus-ring inline-flex h-10 items-center justify-center gap-2 rounded-lg px-5 text-sm font-semibold text-white transition-colors disabled:opacity-50',
+                          savedFeedback ? 'bg-signal-emerald shadow-md shadow-emerald-500/20' : 'bg-cobalt hover:bg-cobalt-hover'
+                        )}
+                      >
+                        {savedFeedback && <CheckCircle2 className="h-4 w-4" />}
+                        <TextMorph>
+                          {saving ? 'Saving...' : savedFeedback ? 'Saved!' : 'Save academic details'}
+                        </TextMorph>
+                      </motion.button>
+                    </div>
                   </div>
-
-                  <div className="mt-4 flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      disabled={uploadingResume}
-                      onClick={() => resumeInputRef.current?.click()}
-                      className="focus-ring inline-flex h-9 items-center gap-1.5 rounded-full bg-navy px-4 text-xs font-medium text-white transition-colors hover:bg-navy/90 disabled:opacity-50"
-                    >
-                      <Upload className="h-3.5 w-3.5" strokeWidth={1.6} />
-                      {uploadingResume
-                        ? 'Uploading...'
-                        : profile.hasResume
-                        ? 'Replace resume'
-                        : 'Add resume'}
-                    </button>
-
-                    <Link
-                      to="/student/ats-checker"
-                      className="focus-ring inline-flex h-9 items-center gap-1.5 rounded-full border border-saffron-border bg-saffron-soft px-4 text-xs font-medium text-saffron-deep transition-colors hover:bg-saffron/20"
-                    >
-                      <FileSearch className="h-3.5 w-3.5" strokeWidth={1.6} />
-                      ATS Checker
-                    </Link>
-
-                    {profile.hasResume && profile.resumeUrl && (
-                      <>
-                        <a
-                          href={profile.resumeUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="focus-ring inline-flex h-9 items-center gap-1.5 rounded-full border hairline bg-surface-card px-3.5 text-xs font-medium text-teal hover:bg-teal-soft/50"
-                        >
-                          View resume
-                          <ExternalLink className="h-3.5 w-3.5" strokeWidth={1.5} />
-                        </a>
-                        <button
-                          type="button"
-                          disabled={uploadingResume}
-                          onClick={handleDeleteResume}
-                          className="focus-ring inline-flex h-9 items-center gap-1 rounded-full border hairline bg-surface-card px-3.5 text-xs font-medium text-navy-secondary hover:bg-red-50 hover:text-red-700 disabled:opacity-50"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" strokeWidth={1.5} />
-                          Remove
-                        </button>
-                      </>
-                    )}
-                  </div>
-                </div>
+                </motion.form>
               </div>
-            </SpotlightCard>
-          </InViewFade>
+            )}
 
-          <form onSubmit={handleSubmit} className="space-y-6">
-            <InViewFade delay={0.05}>
-              <SpotlightCard className="p-6">
-                <h2 className="text-base font-medium text-navy">Academic details</h2>
-                <div className="mt-4 grid gap-4 sm:grid-cols-2">
+            {activeTab === 'SKILLS' && (
+              <div className="panel-surface rounded-xl p-6">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b hairline pb-4">
                   <div>
-                    <label htmlFor="prof-name" className="block text-sm font-medium text-navy">
-                      Full name
-                    </label>
-                    <input
-                      id="prof-name"
-                      type="text"
-                      required
-                      value={fullName}
-                      onChange={(e) => setFullName(e.target.value)}
-                      className="focus-ring mt-1.5 h-10 w-full rounded-2xl border hairline bg-surface-canvas px-3.5 text-sm text-navy"
-                    />
-                  </div>
-
-                  <div>
-                    <label htmlFor="prof-dept" className="block text-sm font-medium text-navy">
-                      Department
-                    </label>
-                    <input
-                      id="prof-dept"
-                      type="text"
-                      value={department}
-                      onChange={(e) => setDepartment(e.target.value)}
-                      placeholder="Computer Science"
-                      className="focus-ring mt-1.5 h-10 w-full rounded-2xl border hairline bg-surface-canvas px-3.5 text-sm text-navy"
-                    />
-                  </div>
-
-                  <div>
-                    <label htmlFor="prof-year" className="block text-sm font-medium text-navy">
-                      Graduation year
-                    </label>
-                    <input
-                      id="prof-year"
-                      type="number"
-                      min={2020}
-                      max={2035}
-                      value={graduationYear}
-                      onChange={(e) => setGraduationYear(e.target.value)}
-                      className="focus-ring mt-1.5 h-10 w-full rounded-2xl border hairline bg-surface-canvas px-3.5 text-sm text-navy tabular-nums"
-                    />
-                  </div>
-
-                  <div>
-                    <label htmlFor="prof-cgpa" className="block text-sm font-medium text-navy">
-                      CGPA (0.00 to 10.00)
-                    </label>
-                    <input
-                      id="prof-cgpa"
-                      type="number"
-                      step="0.01"
-                      min={0}
-                      max={10}
-                      value={cgpa}
-                      onChange={(e) => setCgpa(e.target.value)}
-                      className="focus-ring mt-1.5 h-10 w-full rounded-2xl border hairline bg-surface-canvas px-3.5 text-sm text-navy tabular-nums"
-                    />
-                  </div>
-
-                  <div className="sm:col-span-2">
-                    <label htmlFor="prof-bio" className="block text-sm font-medium text-navy">
-                      Summary / coursework focus
-                    </label>
-                    <textarea
-                      id="prof-bio"
-                      rows={3}
-                      maxLength={1000}
-                      value={bio}
-                      onChange={(e) => setBio(e.target.value)}
-                      className="focus-ring mt-1.5 w-full rounded-2xl border hairline bg-surface-canvas p-3.5 text-sm text-navy"
-                    />
-                  </div>
-                </div>
-              </SpotlightCard>
-            </InViewFade>
-
-            <InViewFade delay={0.1}>
-              <SpotlightCard className="p-6">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <h2 className="text-base font-medium text-navy">
-                      Skill catalog (20-MCQ proctored verified)
+                    <h2 className="text-base font-semibold text-ink">
+                      18-skill catalog (20-MCQ proctored verified)
                     </h2>
-                    <p className="mt-1 text-xs text-navy-secondary">
-                      Click any unverified skill to launch a fullscreen camera-monitored 20-question exam (score &ge; 75% / 15 of 20 to verify).
+                    <p className="mt-1 text-xs text-ink-secondary">
+                      Select an unverified skill to launch a fullscreen camera-monitored 20-question exam (pass at &ge; 75% / 15 of 20).
                     </p>
                   </div>
-                  <span className="rounded-full border border-saffron-border bg-saffron-soft px-3 py-1 font-mono text-xs font-medium text-saffron-deep tabular-nums">
+                  <span className="rounded-md border border-cobalt-border bg-cobalt-soft px-2.5 py-1 font-mono text-xs font-medium text-cobalt tabular-nums">
                     {selectedSkillIds.length} verified
                   </span>
                 </div>
@@ -539,17 +608,13 @@ export function StudentProfilePage() {
                 {mobileQuizBlocked && (
                   <div
                     role="status"
-                    className="mt-4 flex items-start gap-3 rounded-2xl border border-amber-300 bg-amber-50/90 p-3.5 text-amber-950"
+                    className="mt-4 flex items-start gap-3 rounded-xl border border-signal-ochre-border bg-signal-ochre-soft p-3.5 text-ink"
                   >
-                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-800">
-                      <Laptop className="h-4.5 w-4.5" strokeWidth={1.8} />
-                    </div>
-                    <div className="min-w-0">
-                      <p className="text-xs font-semibold text-amber-950">
-                        Laptop required for Skill Catalog MCQ tests
-                      </p>
-                      <p className="mt-0.5 text-xs leading-relaxed text-amber-900">
-                        20-MCQ proctored skill tests are blocked on mobile screens. Open Class to Career on a laptop or desktop browser to launch and verify new skills.
+                    <Laptop className="mt-0.5 h-4 w-4 shrink-0 text-signal-ochre" strokeWidth={1.7} />
+                    <div>
+                      <p className="text-xs font-semibold">Laptop required for proctored exams</p>
+                      <p className="mt-0.5 text-xs text-ink-secondary">
+                        20-MCQ proctored skill tests require a desktop or laptop browser with fullscreen and camera monitoring.
                       </p>
                     </div>
                   </div>
@@ -558,7 +623,7 @@ export function StudentProfilePage() {
                 <div className="mt-5 space-y-5">
                   {Object.entries(groupedSkills).map(([category, list]) => (
                     <div key={category}>
-                      <h3 className="text-xs font-medium text-navy-muted">{category}</h3>
+                      <h3 className="text-xs font-medium text-ink-muted">{category}</h3>
                       <div className="mt-2 flex flex-wrap gap-2">
                         {list.map((skill) => {
                           const active = selectedSkillIds.includes(skill.id)
@@ -576,32 +641,25 @@ export function StudentProfilePage() {
                               onClick={() => handleSkillClick(skill)}
                               aria-pressed={active}
                               className={cn(
-                                'focus-ring inline-flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-xs font-medium transition-colors',
+                                'focus-ring inline-flex h-9 items-center gap-1.5 rounded-lg border px-3 text-xs font-medium transition-colors',
                                 active
-                                  ? 'border-teal bg-teal-soft text-teal shadow-sm'
+                                  ? 'border-signal-emerald-border bg-signal-emerald-soft text-signal-emerald'
                                   : blockedUnverified
-                                  ? 'cursor-not-allowed border-amber-200 bg-amber-50/50 text-navy-muted opacity-75'
-                                  : 'hairline bg-surface-canvas text-navy-secondary hover:border-saffron/50 hover:bg-surface-muted hover:text-navy'
+                                  ? 'cursor-not-allowed border-signal-ochre-border bg-signal-ochre-soft/50 text-ink-muted opacity-75'
+                                  : 'hairline bg-paper text-ink-secondary hover:border-cobalt-border hover:bg-cobalt-soft/50 hover:text-ink'
                               )}
                             >
                               {active ? (
                                 <Check className="h-3.5 w-3.5" strokeWidth={2} />
                               ) : blockedUnverified ? (
-                                <Laptop className="h-3.5 w-3.5 text-amber-700" strokeWidth={1.75} />
+                                <Laptop className="h-3.5 w-3.5 text-signal-ochre" strokeWidth={1.6} />
                               ) : (
-                                <Sparkles className="h-3 w-3 text-saffron-deep" strokeWidth={1.75} />
+                                <Sparkles className="h-3 w-3 text-cobalt" strokeWidth={1.7} />
                               )}
-                              {skill.name}
+                              <span>{skill.name}</span>
                               {!active && (
-                                <span
-                                  className={cn(
-                                    'ml-0.5 rounded-full px-2 py-0.5 font-mono text-[10px]',
-                                    blockedUnverified
-                                      ? 'bg-amber-100 text-amber-800'
-                                      : 'bg-surface-muted text-navy-muted'
-                                  )}
-                                >
-                                  {blockedUnverified ? 'Laptop req.' : '20 MCQ'}
+                                <span className="rounded border hairline bg-paper-card px-1.5 py-0.5 font-mono text-[10px] text-ink-muted">
+                                  {blockedUnverified ? 'Laptop' : '20 MCQ'}
                                 </span>
                               )}
                             </button>
@@ -611,222 +669,166 @@ export function StudentProfilePage() {
                     </div>
                   ))}
                 </div>
-              </SpotlightCard>
-            </InViewFade>
+              </div>
+            )}
 
-            <div className="flex flex-wrap items-center justify-end gap-3">
-              <AnimatePresence>
-                {savedFeedback && (
-                  <motion.div
-                    role="status"
-                    aria-live="polite"
-                    initial={{ opacity: 0, scale: 0.92, y: 6 }}
-                    animate={{ opacity: 1, scale: 1, y: 0 }}
-                    exit={{ opacity: 0, scale: 0.95, y: -4 }}
-                    transition={{ type: 'spring', stiffness: 360, damping: 24 }}
-                    className="inline-flex items-center gap-2.5 rounded-full border border-teal-border bg-teal-soft px-4 py-2 text-xs font-medium text-teal shadow-sm"
-                  >
-                    <motion.span
-                      initial={{ scale: 0, rotate: -45 }}
-                      animate={{ scale: 1, rotate: 0 }}
-                      transition={{ type: 'spring', stiffness: 460, damping: 18, delay: 0.05 }}
-                      className="flex h-5 w-5 items-center justify-center rounded-full bg-teal text-white"
-                    >
-                      <Check className="h-3 w-3" strokeWidth={2.6} />
-                    </motion.span>
-                    <span>Saved successfully · Match scores refreshed</span>
-                  </motion.div>
-                )}
-              </AnimatePresence>
-
-              <ShimmerButton
-                type="submit"
-                disabled={saving}
-                className={cn(
-                  'transition-all duration-300',
-                  savedFeedback && '!bg-teal ring-2 ring-teal/25'
-                )}
-              >
-                {saving ? (
-                  'Saving...'
-                ) : savedFeedback ? (
-                  <motion.span
-                    key="saved"
-                    initial={{ scale: 0.88, opacity: 0 }}
-                    animate={{ scale: 1, opacity: 1 }}
-                    transition={{ type: 'spring', stiffness: 380, damping: 20 }}
-                    className="inline-flex items-center gap-1.5"
-                  >
-                    <CheckCircle2 className="h-4 w-4" strokeWidth={2.2} />
-                    Saved successfully
-                  </motion.span>
-                ) : (
-                  'Save academic details'
-                )}
-              </ShimmerButton>
-            </div>
-          </form>
-
-          {skillHistory.length > 0 && (
-            <InViewFade delay={0.12}>
-              <SpotlightCard className="p-6">
+            {activeTab === 'HISTORY' && (
+              <div className="panel-surface rounded-xl p-6">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b hairline pb-4">
                   <div className="flex items-center gap-2">
-                    <History className="h-4 w-4 text-teal" strokeWidth={1.7} />
-                    <h2 className="text-base font-medium text-navy">
-                      Skill test cooldown &amp; breakdown history
+                    <History className="h-4 w-4 text-cobalt" strokeWidth={1.6} />
+                    <h2 className="text-base font-semibold text-ink">
+                      Skill assessment cooldown &amp; attempt history
                     </h2>
                   </div>
-                  <span className="text-xs text-navy-muted">
-                    Missed concepts link directly to curated V2 study guides before non-repeating retakes
+                  <span className="text-xs text-ink-muted">
+                    Missed topics link to targeted study guides before non-repeating retakes
                   </span>
                 </div>
 
-                <div className="mt-5 space-y-4">
-                  {skillHistory.map((group) => {
-                    const catalogSkill = catalog.find((c) => c.id === group.skillId)
-                    return (
-                      <div
-                        key={group.skillId}
-                        className="rounded-2xl border hairline bg-surface-canvas p-5"
-                      >
-                        <div className="flex flex-wrap items-start justify-between gap-3">
-                          <div>
-                            <div className="flex flex-wrap items-center gap-2">
-                              <h3 className="text-sm font-semibold text-navy">{group.skillName}</h3>
-                              <span className="rounded-full border hairline bg-surface-card px-2 py-0.5 text-[11px] text-navy-muted">
-                                {group.category}
-                              </span>
-                              <span
-                                className={cn(
-                                  'rounded-full border px-2.5 py-0.5 text-[11px] font-medium',
-                                  group.verified
-                                    ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
-                                    : 'border-amber-200 bg-amber-50 text-amber-800'
-                                )}
-                              >
-                                {group.verified ? 'Verified' : 'Retake required (<75%)'}
-                              </span>
-                              {group.cooldownSecondsRemaining > 0 && (
-                                <span className="inline-flex items-center gap-1 rounded-full border border-saffron-border bg-saffron-soft px-2.5 py-0.5 font-mono text-[11px] font-medium text-saffron-deep tabular-nums">
-                                  <Clock className="h-3 w-3" strokeWidth={1.7} />
-                                  Cooldown: {group.cooldownSecondsRemaining}s
+                {skillHistory.length === 0 ? (
+                  <p className="mt-5 text-sm text-ink-secondary">
+                    No skill assessments attempted yet. Open the Skill Vault tab to take your first 20-MCQ exam.
+                  </p>
+                ) : (
+                  <div className="mt-5 space-y-4">
+                    {skillHistory.map((group) => {
+                      const catalogSkill = catalog.find((c) => c.id === group.skillId)
+                      return (
+                        <div key={group.skillId} className="rounded-xl border hairline bg-paper p-5">
+                          <div className="flex flex-wrap items-start justify-between gap-3">
+                            <div>
+                              <div className="flex flex-wrap items-center gap-2">
+                                <h3 className="text-sm font-semibold text-ink">{group.skillName}</h3>
+                                <span className="rounded-md border hairline bg-paper-card px-2 py-0.5 text-[11px] text-ink-muted">
+                                  {group.category}
                                 </span>
-                              )}
+                                <span
+                                  className={cn(
+                                    'rounded-md border px-2 py-0.5 text-[11px] font-medium',
+                                    group.verified
+                                      ? 'border-signal-emerald-border bg-signal-emerald-soft text-signal-emerald'
+                                      : 'border-signal-ochre-border bg-signal-ochre-soft text-signal-ochre'
+                                  )}
+                                >
+                                  {group.verified ? 'Verified' : 'Retake required (<75%)'}
+                                </span>
+                                {group.cooldownSecondsRemaining > 0 && (
+                                  <span className="inline-flex items-center gap-1 rounded-md border border-signal-ochre-border bg-signal-ochre-soft px-2 py-0.5 font-mono text-[11px] font-medium text-signal-ochre tabular-nums">
+                                    <Clock className="h-3 w-3" />
+                                    Cooldown {group.cooldownSecondsRemaining}s
+                                  </span>
+                                )}
+                              </div>
+                              <p className="mt-1 font-mono text-xs text-ink-secondary tabular-nums">
+                                Best: {group.bestScore}/{group.attempts[0]?.totalQuestions ?? 20} ({group.bestPercentage}%) · {group.attempts.length} attempt{group.attempts.length === 1 ? '' : 's'}
+                              </p>
                             </div>
-                            <p className="mt-1 font-mono text-xs text-navy-secondary tabular-nums">
-                              Best score: {group.bestScore}/{group.attempts[0]?.totalQuestions ?? 20} ({group.bestPercentage}%) · {group.attempts.length} attempt{group.attempts.length === 1 ? '' : 's'}
-                            </p>
-                          </div>
 
-                          {!group.verified && catalogSkill && (
-                            <button
-                              type="button"
-                              disabled={mobileQuizBlocked || group.cooldownSecondsRemaining > 0}
-                              onClick={() =>
-                                mobileQuizBlocked
-                                  ? setError('Laptop required: 20-MCQ proctored skill tests cannot be opened on mobile devices.')
-                                  : setActiveQuizSkill(catalogSkill)
-                              }
-                              className="focus-ring inline-flex h-8 items-center gap-1.5 rounded-full border border-saffron-border bg-saffron-soft px-3.5 text-xs font-medium text-saffron-deep hover:bg-saffron/20 disabled:cursor-not-allowed disabled:opacity-55"
-                            >
-                              {mobileQuizBlocked ? (
-                                <Laptop className="h-3.5 w-3.5" strokeWidth={1.7} />
-                              ) : (
-                                <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.7} />
-                              )}
-                              {mobileQuizBlocked
-                                ? 'Laptop required'
-                                : group.cooldownSecondsRemaining > 0
+                            {!group.verified && catalogSkill && (
+                              <button
+                                type="button"
+                                disabled={mobileQuizBlocked || group.cooldownSecondsRemaining > 0}
+                                onClick={() =>
+                                  mobileQuizBlocked
+                                    ? setError('Laptop required: 20-MCQ proctored skill tests cannot be opened on mobile devices.')
+                                    : setActiveQuizSkill(catalogSkill)
+                                }
+                                className="focus-ring inline-flex h-8 items-center gap-1.5 rounded-lg bg-cobalt px-3 text-xs font-medium text-white hover:bg-cobalt-hover disabled:cursor-not-allowed disabled:opacity-50"
+                              >
+                                {mobileQuizBlocked ? (
+                                  <Laptop className="h-3.5 w-3.5" />
+                                ) : (
+                                  <RotateCcw className="h-3.5 w-3.5" />
+                                )}
+                                {mobileQuizBlocked
+                                  ? 'Laptop required'
+                                  : group.cooldownSecondsRemaining > 0
                                   ? `Wait ${group.cooldownSecondsRemaining}s`
                                   : 'Retake (20 new MCQs)'}
-                            </button>
-                          )}
-                        </div>
-
-                        {group.latestMissedTopics.length > 0 && (
-                          <div className="mt-3">
-                            <p className="text-[11px] font-medium text-navy-muted">
-                              Concepts missed in latest attempt:
-                            </p>
-                            <div className="mt-1.5 flex flex-wrap gap-1.5">
-                              {group.latestMissedTopics.map((topic) => (
-                                <span
-                                  key={topic}
-                                  className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-medium text-amber-800"
-                                >
-                                  {topic}
-                                </span>
-                              ))}
-                            </div>
+                              </button>
+                            )}
                           </div>
-                        )}
 
-                        {group.recommendedResources.length > 0 && (
-                          <div className="mt-3">
-                            <p className="text-[11px] font-medium text-navy-muted">
-                              Guided V2 learning resources for {group.skillName}:
-                            </p>
-                            <div className="mt-1.5 grid gap-2 sm:grid-cols-2">
+                          {group.latestMissedTopics.length > 0 && (
+                            <div className="mt-3">
+                              <p className="text-[11px] font-medium text-ink-muted">
+                                Missed concepts in latest attempt:
+                              </p>
+                              <div className="mt-1.5 flex flex-wrap gap-1.5">
+                                {group.latestMissedTopics.map((topic) => (
+                                  <span
+                                    key={topic}
+                                    className="rounded-md border border-signal-ochre-border bg-signal-ochre-soft px-2 py-0.5 text-[11px] font-medium text-signal-ochre"
+                                  >
+                                    {topic}
+                                  </span>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+
+                          {group.recommendedResources.length > 0 && (
+                            <div className="mt-3 grid gap-2 sm:grid-cols-2">
                               {group.recommendedResources.map((res) => (
                                 <a
                                   key={res.id}
                                   href={res.resourceUrl}
                                   target="_blank"
                                   rel="noreferrer"
-                                  className="focus-ring flex items-center justify-between gap-2 rounded-xl border hairline bg-surface-card px-3 py-2 text-xs transition-colors hover:border-teal-border hover:bg-teal-soft/25"
+                                  className="focus-ring flex items-center justify-between gap-2 rounded-lg border hairline bg-paper-card px-3 py-2 text-xs hover:border-cobalt-border"
                                 >
                                   <div className="min-w-0">
-                                    <p className="truncate font-medium text-navy">{res.title}</p>
-                                    <p className="truncate text-[11px] text-navy-muted">
+                                    <p className="truncate font-medium text-ink">{res.title}</p>
+                                    <p className="truncate text-[11px] text-ink-muted">
                                       {res.provider} · {res.estimatedMinutes} min
                                     </p>
                                   </div>
-                                  <ExternalLink className="h-3.5 w-3.5 shrink-0 text-teal" strokeWidth={1.6} />
+                                  <ExternalLink className="h-3.5 w-3.5 shrink-0 text-cobalt" />
                                 </a>
                               ))}
                             </div>
-                          </div>
-                        )}
+                          )}
 
-                        <div className="mt-3 space-y-1.5 border-t hairline pt-3">
-                          {group.attempts.map((att) => (
-                            <div
-                              key={att.id}
-                              className="flex flex-wrap items-center justify-between gap-2 text-xs"
-                            >
-                              <div className="flex flex-wrap items-center gap-2">
-                                <span
-                                  className={cn(
-                                    'font-mono font-semibold tabular-nums',
-                                    att.passed ? 'text-green-700' : 'text-saffron-deep'
-                                  )}
-                                >
-                                  {att.score}/{att.totalQuestions} ({att.percentage}%)
-                                </span>
-                                <span className="text-navy-muted">
-                                  {att.passed ? 'Passed' : 'Not passed'}
-                                </span>
-                                {att.missedTopics.length > 0 && (
-                                  <span className="text-[11px] text-navy-secondary">
-                                    · Missed: {att.missedTopics.slice(0, 3).join(', ')}
-                                    {att.missedTopics.length > 3 ? ` +${att.missedTopics.length - 3}` : ''}
+                          <div className="mt-3 space-y-1.5 border-t hairline pt-3">
+                            {group.attempts.map((att) => (
+                              <div
+                                key={att.id}
+                                className="flex flex-wrap items-center justify-between gap-2 text-xs"
+                              >
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <span
+                                    className={cn(
+                                      'font-mono font-semibold tabular-nums',
+                                      att.passed ? 'text-signal-emerald' : 'text-signal-ochre'
+                                    )}
+                                  >
+                                    {att.score}/{att.totalQuestions} ({att.percentage}%)
                                   </span>
-                                )}
+                                  <span className="text-ink-muted">
+                                    {att.passed ? 'Passed' : 'Not passed'}
+                                  </span>
+                                  {att.missedTopics.length > 0 && (
+                                    <span className="text-[11px] text-ink-secondary">
+                                      · Missed: {att.missedTopics.slice(0, 3).join(', ')}
+                                      {att.missedTopics.length > 3 ? ` +${att.missedTopics.length - 3}` : ''}
+                                    </span>
+                                  )}
+                                </div>
+                                <span className="font-mono text-[11px] text-ink-muted tabular-nums">
+                                  {formatDateTime(att.attemptedAt)}
+                                </span>
                               </div>
-                              <span className="font-mono text-[11px] text-navy-muted tabular-nums">
-                                {formatDateTime(att.attemptedAt)}
-                              </span>
-                            </div>
-                          ))}
+                            ))}
+                          </div>
                         </div>
-                      </div>
-                    )
-                  })}
-                </div>
-              </SpotlightCard>
-            </InViewFade>
-          )}
+                      )
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
+          </TransitionPanel>
 
           <AnimatePresence>
             {activeQuizSkill && (
@@ -848,6 +850,6 @@ export function StudentProfilePage() {
           />
         </div>
       )}
-    </AppShell>
+    </WorkspaceShell>
   )
 }

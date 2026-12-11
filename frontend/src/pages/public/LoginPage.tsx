@@ -1,39 +1,36 @@
 import React, { useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
-import { ArrowLeft, Eye, EyeOff } from 'lucide-react'
+import { ArrowLeft, CheckCircle2, Eye, EyeOff } from 'lucide-react'
 import { useAuth, dashboardPathForRole } from '@/context/AuthContext'
 import { ApiError } from '@/api/client'
-import { AnimatedTabs } from '@/components/ui/AnimatedTabs'
-import { BlurText } from '@/components/ui/BlurText'
+import { AnimatedTabs } from '@/components/ui/MotionPrimitives'
 import { BrandLogo } from '@/components/ui/BrandLogo'
 import { GoogleSignInButton } from '@/components/ui/GoogleSignInButton'
-import { ShimmerButton } from '@/components/ui/ShimmerButton'
-import { SpotlightCard } from '@/components/ui/SpotlightCard'
-import { SubtleHeroGrid } from '@/components/ui/SubtleHeroGrid'
 import { ErrorBanner } from '@/components/ui/States'
+import { IsometricResumeShieldIcon } from '@/assets/illustrations/Illustrations'
 
 type PortalRole = 'STUDENT' | 'RECRUITER' | 'ADMIN'
 
 const PORTAL_TABS: { label: string; value: PortalRole }[] = [
-  { label: 'Student Login', value: 'STUDENT' },
-  { label: 'Recruiter Login', value: 'RECRUITER' },
-  { label: 'Admin Login', value: 'ADMIN' },
+  { label: 'Student', value: 'STUDENT' },
+  { label: 'Recruiter', value: 'RECRUITER' },
+  { label: 'Placement officer', value: 'ADMIN' },
 ]
 
 const PORTAL_COPY: Record<PortalRole, { heading: string; description: string; placeholder: string }> = {
   STUDENT: {
-    heading: 'Student Sign in',
-    description: 'Access your skill roadmap, ATS resume checker, 20-MCQ proctored verifications, and job applications.',
+    heading: 'Student sign in',
+    description: 'Access your skill roadmap, >80% ATS resume audit, 20-MCQ proctored tests, and job tracker.',
     placeholder: 'student@university.edu',
   },
   RECRUITER: {
-    heading: 'Recruiter Sign in',
-    description: 'Manage company openings, inspect matched student resumes, and update shortlisting timelines.',
+    heading: 'Recruiter sign in',
+    description: 'Publish openings, inspect candidate resumes and match scores, and manage shortlists.',
     placeholder: 'recruiter@company.com',
   },
   ADMIN: {
-    heading: 'Admin Sign in',
-    description: 'Monitor campus placement metrics, hiring funnels, and skill-gap analytics.',
+    heading: 'Placement officer sign in',
+    description: 'Monitor campus placement telemetry, department reports, proctoring logs, and policies.',
     placeholder: 'officer@university.edu',
   },
 }
@@ -86,27 +83,65 @@ export function LoginPage() {
   }
 
   return (
-    <SubtleHeroGrid>
-      <div className="flex min-h-screen flex-col justify-center px-4 py-12">
+    <div className="min-h-screen bg-paper lg:grid lg:grid-cols-12">
+      {/* Left Architectural Slate-Indigo Brand Panel */}
+      <aside className="hidden bg-gradient-to-br from-slate-900 via-[#1E293B] to-slate-800 p-10 text-white lg:col-span-5 lg:flex lg:flex-col lg:justify-between">
+        <div>
+          <Link to="/" className="focus-ring inline-flex rounded-lg">
+            <BrandLogo size="lg" inverted />
+          </Link>
+
+          <div className="mt-12 max-w-md">
+            <h2 className="font-display text-4xl font-extrabold leading-tight tracking-tight text-white">
+              Class <span className="font-serif font-normal italic text-slate-300">to</span>{' '}
+              <span className="text-cobalt">Career</span>
+            </h2>
+            <p className="mt-3 text-base leading-relaxed text-slate-300">
+              Structured placement intelligence for students, recruiters, and placement cells.
+            </p>
+            <ul className="mt-8 space-y-3 text-sm text-slate-300">
+              {[
+                'Verified 20-MCQ proctored technical credentials',
+                'Automated >80% ATS resume gatekeeper',
+                'Live hiring rounds, drives, and offer tracking',
+              ].map((item) => (
+                <li key={item} className="flex items-start gap-2.5">
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" strokeWidth={1.8} />
+                  <span>{item}</span>
+                </li>
+              ))}
+            </ul>
+            <div className="mt-10 flex items-center gap-4 rounded-2xl border border-white/15 bg-white/5 p-4 backdrop-blur-sm">
+              <IsometricResumeShieldIcon className="h-12 w-12 shrink-0" />
+              <div className="text-xs leading-relaxed text-slate-300">
+                Single sign-on or campus credentials verify role capabilities directly against Spring Security policies.
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <p className="font-mono text-xs text-slate-400">
+          HttpOnly cookie authentication · Sliding inactivity guard
+        </p>
+      </aside>
+
+      {/* Right Auth Form Column */}
+      <main className="flex flex-col justify-center px-4 py-10 sm:px-8 lg:col-span-7">
         <div className="mx-auto w-full max-w-md">
           <div className="flex items-center justify-between gap-3">
-            <Link
-              to="/"
-              className="focus-ring inline-flex items-center rounded-full px-1 py-1"
-            >
-              <BrandLogo size="md" />
+            <Link to="/" className="focus-ring rounded-lg lg:hidden">
+              <BrandLogo size="sm" />
             </Link>
-
             <Link
               to="/"
-              className="focus-ring inline-flex h-9 items-center gap-1.5 rounded-full border hairline bg-surface-card px-3.5 text-xs font-medium text-navy shadow-sm transition-colors hover:border-teal/40 hover:bg-surface-muted"
+              className="focus-ring ml-auto inline-flex h-8 items-center gap-1.5 rounded-lg border hairline bg-paper-card px-3 text-xs font-medium text-ink-secondary hover:bg-paper-muted hover:text-ink"
             >
-              <ArrowLeft className="h-3.5 w-3.5 text-teal" strokeWidth={1.75} />
-              Back to home
+              <ArrowLeft className="h-3.5 w-3.5" strokeWidth={1.6} />
+              Home
             </Link>
           </div>
 
-          <SpotlightCard className="mt-6 rounded-3xl p-7">
+          <div className="panel-elevated mt-6 rounded-2xl p-6 sm:p-8">
             <AnimatedTabs
               tabs={PORTAL_TABS}
               value={selectedPortal}
@@ -116,14 +151,8 @@ export function LoginPage() {
             />
 
             <div className="mt-5">
-              <BlurText
-                key={selectedPortal}
-                text={copy.heading}
-                className="text-2xl font-medium tracking-tight text-navy"
-              />
-              <p className="mt-1.5 text-sm leading-relaxed text-navy-secondary">
-                {copy.description}
-              </p>
+              <h1 className="text-xl font-semibold tracking-tight text-ink">{copy.heading}</h1>
+              <p className="mt-1 text-sm text-ink-secondary">{copy.description}</p>
             </div>
 
             {sessionExpiredMessage && (
@@ -140,7 +169,7 @@ export function LoginPage() {
 
             <form onSubmit={handleSubmit} className="mt-5 space-y-4">
               <div>
-                <label htmlFor="login-email" className="block text-sm font-medium text-navy">
+                <label htmlFor="login-email" className="block text-sm font-medium text-ink">
                   Email address
                 </label>
                 <input
@@ -151,12 +180,12 @@ export function LoginPage() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder={copy.placeholder}
-                  className="focus-ring mt-1.5 h-11 w-full rounded-2xl border hairline bg-surface-canvas px-4 text-sm text-navy"
+                  className="focus-ring mt-1.5 h-10 w-full rounded-lg border hairline bg-paper px-3.5 text-sm text-ink"
                 />
               </div>
 
               <div>
-                <label htmlFor="login-password" className="block text-sm font-medium text-navy">
+                <label htmlFor="login-password" className="block text-sm font-medium text-ink">
                   Password
                 </label>
                 <div className="relative mt-1.5">
@@ -168,43 +197,43 @@ export function LoginPage() {
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="Enter your password"
-                    className="focus-ring h-11 w-full rounded-2xl border hairline bg-surface-canvas pl-4 pr-11 text-sm text-navy"
+                    className="focus-ring h-10 w-full rounded-lg border hairline bg-paper pl-3.5 pr-10 text-sm text-ink"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword((prev) => !prev)}
                     aria-label={showPassword ? 'Hide password' : 'Show password'}
-                    title={showPassword ? 'Hide password' : 'Show password'}
-                    className="focus-ring absolute right-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full text-navy-muted transition-colors hover:bg-surface-muted hover:text-navy"
+                    className="focus-ring absolute right-2 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-md text-ink-muted hover:bg-paper-muted hover:text-ink"
                   >
                     {showPassword ? (
-                      <EyeOff className="h-4 w-4" strokeWidth={1.7} />
+                      <EyeOff className="h-4 w-4" strokeWidth={1.6} />
                     ) : (
-                      <Eye className="h-4 w-4" strokeWidth={1.7} />
+                      <Eye className="h-4 w-4" strokeWidth={1.6} />
                     )}
                   </button>
                 </div>
               </div>
 
-              <ShimmerButton type="submit" disabled={submitting} className="h-11 w-full rounded-2xl">
-                {submitting ? 'Signing in...' : `Sign in`}
-              </ShimmerButton>
+              <button
+                type="submit"
+                disabled={submitting}
+                className="focus-ring flex h-10 w-full items-center justify-center rounded-lg bg-cobalt text-sm font-medium text-white transition-colors hover:bg-cobalt-hover disabled:opacity-50"
+              >
+                {submitting ? 'Signing in...' : 'Sign in'}
+              </button>
             </form>
 
-            <GoogleSignInButton
-              onCredential={handleGoogleCredential}
-              disabled={submitting}
-            />
+            <GoogleSignInButton onCredential={handleGoogleCredential} disabled={submitting} />
 
-            <p className="mt-5 text-center text-sm text-navy-secondary">
-              New to PlacementPath?{' '}
-              <Link to="/register" className="font-medium text-teal hover:underline">
-                Create a student or recruiter account
+            <p className="mt-5 text-center text-sm text-ink-secondary">
+              New to Class to Career?{' '}
+              <Link to="/register" className="font-medium text-cobalt hover:underline">
+                Create an account
               </Link>
             </p>
-          </SpotlightCard>
+          </div>
         </div>
-      </div>
-    </SubtleHeroGrid>
+      </main>
+    </div>
   )
 }

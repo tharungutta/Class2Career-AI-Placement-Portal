@@ -24,10 +24,10 @@ export function ProfileAvatar({
       .join('') || 'CC'
 
   const containerClasses = {
-    sm: 'h-10 w-10 rounded-2xl text-xs',
-    md: 'h-12 w-12 rounded-2xl text-sm',
-    lg: hasPhoto ? 'h-20 w-fit max-w-[110px] rounded-3xl text-lg' : 'h-20 w-20 rounded-3xl text-lg',
-    xl: hasPhoto ? 'h-32 w-fit max-w-[160px] rounded-3xl text-xl' : 'h-28 w-28 rounded-3xl text-xl',
+    sm: 'h-8 w-8 rounded-lg text-xs',
+    md: 'h-11 w-11 rounded-xl text-sm',
+    lg: hasPhoto ? 'h-16 w-fit max-w-[96px] rounded-xl text-base' : 'h-16 w-16 rounded-xl text-base',
+    xl: hasPhoto ? 'h-24 w-fit max-w-[128px] rounded-xl text-lg' : 'h-24 w-24 rounded-xl text-lg',
   }[size]
 
   const imgClasses =
@@ -38,20 +38,14 @@ export function ProfileAvatar({
   return (
     <div
       className={cn(
-        'relative inline-flex shrink-0 items-center justify-center overflow-hidden border border-navy/15 font-medium text-navy shadow-sm ring-2 ring-saffron/20',
-        hasPhoto
-          ? 'bg-transparent'
-          : 'bg-gradient-to-br from-teal-soft via-surface-card to-saffron-soft',
+        'relative inline-flex shrink-0 items-center justify-center overflow-hidden border hairline font-mono font-medium text-ink',
+        hasPhoto ? 'bg-transparent' : 'bg-paper-muted',
         containerClasses,
         className
       )}
     >
       {hasPhoto && photoUrl ? (
-        <img
-          src={photoUrl}
-          alt={`${name} profile`}
-          className={imgClasses}
-        />
+        <img src={photoUrl} alt={`${name} profile`} className={imgClasses} />
       ) : (
         <span aria-hidden="true">{initials}</span>
       )}

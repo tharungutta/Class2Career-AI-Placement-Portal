@@ -47,11 +47,8 @@ import {
 import { studentApi } from '@/api/endpoints'
 import { ApiError } from '@/api/client'
 import { AnimatedCircularProgressBar } from '@/components/ui/AnimatedCircularProgressBar'
-import { AnimatedTabs } from '@/components/ui/AnimatedTabs'
-import { BlurText } from '@/components/ui/BlurText'
-import { NumberTicker } from '@/components/ui/NumberTicker'
-import { ShimmerButton } from '@/components/ui/ShimmerButton'
-import { SpotlightCard } from '@/components/ui/SpotlightCard'
+import { AnimatedTabs, NumberTicker } from '@/components/ui/MotionPrimitives'
+import { SplitText as BlurText } from '@/components/ui/TextEffects'
 import { ErrorBanner, LoadingState } from '@/components/ui/States'
 import { cn, isMobileQuizBlocked } from '@/lib/utils'
 import type {
@@ -62,6 +59,23 @@ import type {
   StudentProfileDto,
 } from '@/types/api'
 
+function SpotlightCard({ children, className }: { children: React.ReactNode; className?: string }) {
+  return <div className={cn('panel-surface rounded-xl', className)}>{children}</div>
+}
+
+function ShimmerButton({ children, className, ...props }: React.ButtonHTMLAttributes<HTMLButtonElement>) {
+  return (
+    <button
+      {...props}
+      className={cn(
+        'focus-ring inline-flex h-9 items-center justify-center gap-2 rounded-lg bg-cobalt px-4 text-sm font-medium text-white transition-colors hover:bg-cobalt-hover disabled:cursor-not-allowed disabled:opacity-50',
+        className
+      )}
+    >
+      {children}
+    </button>
+  )
+}
 function getFullscreenElement(): Element | null {
   const doc = document as Document & { webkitFullscreenElement?: Element | null }
   return document.fullscreenElement ?? doc.webkitFullscreenElement ?? null
@@ -1225,7 +1239,7 @@ export function SkillQuizModal({ skill, onClose, onProfileUpdated }: SkillQuizMo
   if (mobileBlocked) {
     return (
       <div
-        className="fixed inset-0 z-50 flex items-center justify-center bg-surface-canvas/95 p-4 backdrop-blur-sm"
+        className="fixed inset-0 z-50 flex items-center justify-center bg-paper/95 p-4 backdrop-blur-sm"
         role="dialog"
         aria-modal="true"
         aria-labelledby="mobile-quiz-blocked-title"
@@ -1234,11 +1248,11 @@ export function SkillQuizModal({ skill, onClose, onProfileUpdated }: SkillQuizMo
           <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border border-amber-200 bg-amber-50 text-amber-800">
             <Laptop className="h-7 w-7" strokeWidth={1.75} />
           </div>
-          <h2 id="mobile-quiz-blocked-title" className="mt-4 text-lg font-semibold text-navy">
+          <h2 id="mobile-quiz-blocked-title" className="mt-4 text-lg font-semibold text-ink">
             Laptop required
           </h2>
-          <p className="mt-2 text-xs leading-relaxed text-navy-secondary">
-            The <span className="font-medium text-navy">{skill.name}</span> 20-MCQ proctored skill test is blocked on mobile devices because it requires a laptop or desktop browser with fullscreen and camera monitoring.
+          <p className="mt-2 text-xs leading-relaxed text-ink-secondary">
+            The <span className="font-medium text-ink">{skill.name}</span> 20-MCQ proctored skill test is blocked on mobile devices because it requires a laptop or desktop browser with fullscreen and camera monitoring.
           </p>
           <div className="mt-5 flex justify-center">
             <ShimmerButton type="button" onClick={handleCloseModal}>
@@ -1253,22 +1267,22 @@ export function SkillQuizModal({ skill, onClose, onProfileUpdated }: SkillQuizMo
   return (
     <div
       ref={containerRef}
-      className="fixed inset-0 z-50 flex h-screen w-screen flex-col overflow-hidden bg-surface-canvas"
+      className="fixed inset-0 z-50 flex h-screen w-screen flex-col overflow-hidden bg-paper"
       role="dialog"
       aria-modal="true"
       aria-labelledby="skill-quiz-title"
     >
       {/* Full-Width Top Proctoring Bar */}
-      <header className="shrink-0 border-b hairline bg-surface-card/95 px-4 py-3 backdrop-blur-sm sm:px-6">
+      <header className="shrink-0 border-b hairline bg-paper-card/95 px-4 py-3 backdrop-blur-sm sm:px-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1 rounded-full border border-saffron-border bg-saffron-soft px-2.5 py-0.5 text-xs font-medium text-saffron-deep">
+              <span className="inline-flex items-center gap-1 rounded-full border border-signal-ochre-border bg-signal-ochre-soft px-2.5 py-0.5 text-xs font-medium text-signal-ochre">
                 <Sparkles className="h-3 w-3" strokeWidth={1.75} />
                 {skill.category} · 20-MCQ Proctored Exam
               </span>
               {quiz && (
-                <span className="font-mono text-xs text-navy-muted tabular-nums">
+                <span className="font-mono text-xs text-ink-muted tabular-nums">
                   Pass &ge; {quiz.passingPercentage}% ({quiz.passingScore}/{quiz.totalQuestions})
                 </span>
               )}
@@ -1282,7 +1296,7 @@ export function SkillQuizModal({ skill, onClose, onProfileUpdated }: SkillQuizMo
             <BlurText
               as="h2"
               text={`${skill.name} skill verification`}
-              className="mt-1 truncate text-lg font-semibold text-navy sm:text-xl"
+              className="mt-1 truncate text-lg font-semibold text-ink sm:text-xl"
             />
           </div>
 
@@ -1297,7 +1311,7 @@ export function SkillQuizModal({ skill, onClose, onProfileUpdated }: SkillQuizMo
                       ? 'animate-pulse border-red-300 bg-red-50 text-red-700'
                       : timerWarn
                       ? 'border-amber-300 bg-amber-50 text-amber-800'
-                      : 'border-teal-border bg-teal-soft text-teal'
+                      : 'border-cobalt-border bg-cobalt-soft text-cobalt'
                   )}
                 >
                   <Clock className="h-4 w-4" strokeWidth={1.8} />
@@ -1321,7 +1335,7 @@ export function SkillQuizModal({ skill, onClose, onProfileUpdated }: SkillQuizMo
                 type="button"
                 onClick={handleCloseModal}
                 aria-label="Close skill test"
-                className="focus-ring inline-flex h-9 items-center gap-1.5 rounded-full border hairline bg-surface-canvas px-3.5 text-xs font-medium text-navy-secondary hover:bg-surface-muted hover:text-navy"
+                className="focus-ring inline-flex h-9 items-center gap-1.5 rounded-full border hairline bg-paper px-3.5 text-xs font-medium text-ink-secondary hover:bg-paper-muted hover:text-ink"
               >
                 <X className="h-4 w-4" strokeWidth={1.75} />
                 Close
@@ -1376,7 +1390,7 @@ export function SkillQuizModal({ skill, onClose, onProfileUpdated }: SkillQuizMo
                         'inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1 text-xs font-medium',
                         result.passed
                           ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
-                          : 'border-saffron-border bg-saffron-soft text-saffron-deep'
+                          : 'border-signal-ochre-border bg-signal-ochre-soft text-signal-ochre'
                       )}
                     >
                       {result.passed ? <Award className="h-4 w-4" /> : <XCircle className="h-4 w-4" />}
@@ -1384,34 +1398,34 @@ export function SkillQuizModal({ skill, onClose, onProfileUpdated }: SkillQuizMo
                         ? `Passed (${result.percentage}%) · ${result.skillName} Verified!`
                         : `Not Passed (${result.percentage}%) · Need >= 75%`}
                     </span>
-                    <span className="inline-flex items-center gap-1.5 rounded-full border hairline bg-surface-canvas px-3 py-1 font-mono text-xs text-navy tabular-nums">
-                      <Clock className="h-3.5 w-3.5 text-teal" />
+                    <span className="inline-flex items-center gap-1.5 rounded-full border hairline bg-paper px-3 py-1 font-mono text-xs text-ink tabular-nums">
+                      <Clock className="h-3.5 w-3.5 text-cobalt" />
                       Time taken: {formatCountdown(timeTakenSeconds)}
                     </span>
                   </div>
 
                   {/* 4 Complete Report KPI Cards */}
                   <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-                    <div className="rounded-xl border hairline bg-surface-canvas px-3 py-2">
-                      <p className="text-[10px] uppercase tracking-wider text-navy-muted">Final Score</p>
-                      <p className="mt-0.5 font-mono text-base font-semibold text-navy tabular-nums">
+                    <div className="rounded-xl border hairline bg-paper px-3 py-2">
+                      <p className="text-[10px] uppercase tracking-wider text-ink-muted">Final Score</p>
+                      <p className="mt-0.5 font-mono text-base font-semibold text-ink tabular-nums">
                         <NumberTicker value={result.score} />/{result.totalQuestions}
                       </p>
                     </div>
-                    <div className="rounded-xl border hairline bg-surface-canvas px-3 py-2">
-                      <p className="text-[10px] uppercase tracking-wider text-navy-muted">Avg Pace</p>
-                      <p className="mt-0.5 font-mono text-base font-semibold text-teal tabular-nums">
+                    <div className="rounded-xl border hairline bg-paper px-3 py-2">
+                      <p className="text-[10px] uppercase tracking-wider text-ink-muted">Avg Pace</p>
+                      <p className="mt-0.5 font-mono text-base font-semibold text-cobalt tabular-nums">
                         {Math.max(1, Math.round(timeTakenSeconds / Math.max(1, result.totalQuestions)))}s / Q
                       </p>
                     </div>
-                    <div className="rounded-xl border hairline bg-surface-canvas px-3 py-2">
-                      <p className="text-[10px] uppercase tracking-wider text-navy-muted">Lagging Topics</p>
-                      <p className="mt-0.5 font-mono text-base font-semibold text-saffron-deep tabular-nums">
+                    <div className="rounded-xl border hairline bg-paper px-3 py-2">
+                      <p className="text-[10px] uppercase tracking-wider text-ink-muted">Lagging Topics</p>
+                      <p className="mt-0.5 font-mono text-base font-semibold text-signal-ochre tabular-nums">
                         {topicBreakdown.filter((t) => t.accuracy < 75).length}
                       </p>
                     </div>
-                    <div className="rounded-xl border hairline bg-surface-canvas px-3 py-2">
-                      <p className="text-[10px] uppercase tracking-wider text-navy-muted">AI Proctor</p>
+                    <div className="rounded-xl border hairline bg-paper px-3 py-2">
+                      <p className="text-[10px] uppercase tracking-wider text-ink-muted">AI Proctor</p>
                       <p
                         className={cn(
                           'mt-0.5 text-xs font-semibold',
@@ -1429,7 +1443,7 @@ export function SkillQuizModal({ skill, onClose, onProfileUpdated }: SkillQuizMo
                         type="button"
                         disabled={cooldownLeft > 0}
                         onClick={handleRetake}
-                        className="focus-ring inline-flex h-9 items-center gap-1.5 rounded-full border border-saffron-border bg-saffron-soft px-4 text-xs font-medium text-saffron-deep hover:bg-saffron/20 disabled:cursor-not-allowed disabled:opacity-60"
+                        className="focus-ring inline-flex h-9 items-center gap-1.5 rounded-full border border-signal-ochre-border bg-signal-ochre-soft px-4 text-xs font-medium text-signal-ochre hover:bg-signal-ochre/20 disabled:cursor-not-allowed disabled:opacity-60"
                       >
                         {cooldownLeft > 0 ? (
                           <>
@@ -1468,10 +1482,10 @@ export function SkillQuizModal({ skill, onClose, onProfileUpdated }: SkillQuizMo
             {reportTab === 'SUMMARY' && (
               <div className="grid gap-5 lg:grid-cols-12">
                 <SpotlightCard className="p-6 lg:col-span-7">
-                  <h3 className="text-sm font-semibold text-navy">
+                  <h3 className="text-sm font-semibold text-ink">
                     Topic-by-Topic Accuracy Breakdown
                   </h3>
-                  <p className="mt-1 text-xs text-navy-muted">
+                  <p className="mt-1 text-xs text-ink-muted">
                     Concepts below 75% accuracy appear in amber so you know exactly what to revise next.
                   </p>
                   <div className="mt-4 h-64 w-full">
@@ -1487,7 +1501,7 @@ export function SkillQuizModal({ skill, onClose, onProfileUpdated }: SkillQuizMo
                           type="category"
                           dataKey="topic"
                           width={125}
-                          tick={{ fontSize: 11, fill: '#0F1B2D' }}
+                          tick={{ fontSize: 11, fill: '#0D1117' }}
                         />
                         <Tooltip
                           formatter={(val: number) => [`${val}% accuracy`, 'Score']}
@@ -1502,7 +1516,7 @@ export function SkillQuizModal({ skill, onClose, onProfileUpdated }: SkillQuizMo
                           {topicBreakdown.map((entry) => (
                             <Cell
                               key={entry.topic}
-                              fill={entry.accuracy >= 75 ? '#0F766E' : '#D97706'}
+                              fill={entry.accuracy >= 75 ? '#1D4ED8' : '#B45309'}
                             />
                           ))}
                         </Bar>
@@ -1513,27 +1527,27 @@ export function SkillQuizModal({ skill, onClose, onProfileUpdated }: SkillQuizMo
 
                 <SpotlightCard className="space-y-4 p-6 lg:col-span-5">
                   <div>
-                    <h3 className="text-sm font-semibold text-navy">Exam Strength &amp; Lag Diagnostic</h3>
-                    <p className="mt-1 text-xs text-navy-secondary">
+                    <h3 className="text-sm font-semibold text-ink">Exam Strength &amp; Lag Diagnostic</h3>
+                    <p className="mt-1 text-xs text-ink-secondary">
                       Answered {result.feedback.filter((f) => f.selectedIndex >= 0).length} of {result.totalQuestions} questions in{' '}
-                      <span className="font-mono font-semibold text-navy">{formatCountdown(timeTakenSeconds)}</span>.
+                      <span className="font-mono font-semibold text-ink">{formatCountdown(timeTakenSeconds)}</span>.
                     </p>
                   </div>
 
                   <div>
-                    <p className="text-[11px] font-semibold uppercase tracking-wider text-teal">
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-cobalt">
                       Mastered Concepts (&gt;= 75%)
                     </p>
                     <div className="mt-2 flex flex-wrap gap-1.5">
                       {topicBreakdown.filter((t) => t.accuracy >= 75).length === 0 ? (
-                        <span className="text-xs text-navy-muted">None cleared &gt;=75% yet.</span>
+                        <span className="text-xs text-ink-muted">None cleared &gt;=75% yet.</span>
                       ) : (
                         topicBreakdown
                           .filter((t) => t.accuracy >= 75)
                           .map((t) => (
                             <span
                               key={t.topic}
-                              className="rounded-full border border-teal-border bg-teal-soft px-2.5 py-0.5 text-[11px] font-medium text-teal"
+                              className="rounded-full border border-cobalt-border bg-cobalt-soft px-2.5 py-0.5 text-[11px] font-medium text-cobalt"
                             >
                               {t.topic} ({t.correct}/{t.total})
                             </span>
@@ -1543,7 +1557,7 @@ export function SkillQuizModal({ skill, onClose, onProfileUpdated }: SkillQuizMo
                   </div>
 
                   <div>
-                    <p className="text-[11px] font-semibold uppercase tracking-wider text-saffron-deep">
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-signal-ochre">
                       Concepts Where You Lag (&lt; 75%)
                     </p>
                     <div className="mt-2 flex flex-wrap gap-1.5">
@@ -1564,9 +1578,9 @@ export function SkillQuizModal({ skill, onClose, onProfileUpdated }: SkillQuizMo
                     </div>
                   </div>
 
-                  <div className="rounded-2xl border hairline bg-surface-canvas p-3.5 text-xs">
-                    <p className="font-semibold text-navy">AI Proctoring Integrity Log</p>
-                    <p className="mt-1 text-navy-secondary">
+                  <div className="rounded-2xl border hairline bg-paper p-3.5 text-xs">
+                    <p className="font-semibold text-ink">AI Proctoring Integrity Log</p>
+                    <p className="mt-1 text-ink-secondary">
                       {proctoringEventsRef.current.length <= 1
                         ? 'No out-of-screen, multi-person, mobile phone, or focus warnings recorded.'
                         : `${proctoringEventsRef.current.length - 1} integrity event(s) logged and audited with the Placement Cell.`}
@@ -1578,7 +1592,7 @@ export function SkillQuizModal({ skill, onClose, onProfileUpdated }: SkillQuizMo
 
             {reportTab === 'CONCEPTS' && (
               <SpotlightCard className="p-6">
-                <h3 className="text-sm font-semibold text-navy">
+                <h3 className="text-sm font-semibold text-ink">
                   Missed concepts &amp; guided V2 study resources
                 </h3>
                 {result.missedTopics.length === 0 ? (
@@ -1606,23 +1620,23 @@ export function SkillQuizModal({ skill, onClose, onProfileUpdated }: SkillQuizMo
                         href={res.resourceUrl}
                         target="_blank"
                         rel="noreferrer"
-                        className="focus-ring group flex flex-col justify-between rounded-2xl border hairline bg-surface-canvas p-4 transition-colors hover:border-teal-border hover:bg-teal-soft/25"
+                        className="focus-ring group flex flex-col justify-between rounded-2xl border hairline bg-paper p-4 transition-colors hover:border-cobalt-border hover:bg-cobalt-soft/25"
                       >
                         <div>
-                          <div className="flex items-center justify-between gap-2 text-[11px] font-medium text-teal">
+                          <div className="flex items-center justify-between gap-2 text-[11px] font-medium text-cobalt">
                             <span>
                               {res.provider} · {res.resourceType}
                             </span>
                             <ExternalLink className="h-3.5 w-3.5 shrink-0" strokeWidth={1.6} />
                           </div>
-                          <p className="mt-1 text-xs font-semibold text-navy group-hover:text-teal">
+                          <p className="mt-1 text-xs font-semibold text-ink group-hover:text-cobalt">
                             {res.title}
                           </p>
-                          <p className="mt-1 text-[11px] leading-relaxed text-navy-secondary">
+                          <p className="mt-1 text-[11px] leading-relaxed text-ink-secondary">
                             {res.practiceTask}
                           </p>
                         </div>
-                        <span className="mt-2 font-mono text-[10px] text-navy-muted">
+                        <span className="mt-2 font-mono text-[10px] text-ink-muted">
                           Est. {res.estimatedMinutes} min
                         </span>
                       </a>
@@ -1634,7 +1648,7 @@ export function SkillQuizModal({ skill, onClose, onProfileUpdated }: SkillQuizMo
 
             {reportTab === 'REVIEW' && (
               <SpotlightCard className="p-6">
-                <h3 className="text-sm font-semibold text-navy">
+                <h3 className="text-sm font-semibold text-ink">
                   Detailed answer review ({result.score}/{result.totalQuestions} correct)
                 </h3>
                 <div className="mt-4 space-y-2.5">
@@ -1650,10 +1664,10 @@ export function SkillQuizModal({ skill, onClose, onProfileUpdated }: SkillQuizMo
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div>
-                          <span className="inline-block rounded-full border hairline bg-white/70 px-2 py-0.5 text-[10px] font-medium text-navy-muted">
+                          <span className="inline-block rounded-full border hairline bg-white/70 px-2 py-0.5 text-[10px] font-medium text-ink-muted">
                             {item.topic}
                           </span>
-                          <p className="mt-1.5 font-medium text-navy">
+                          <p className="mt-1.5 font-medium text-ink">
                             {item.questionId}. {item.prompt}
                           </p>
                         </div>
@@ -1663,9 +1677,9 @@ export function SkillQuizModal({ skill, onClose, onProfileUpdated }: SkillQuizMo
                           <XCircle className="h-4 w-4 shrink-0 text-amber-700" strokeWidth={1.8} />
                         )}
                       </div>
-                      <p className="mt-1.5 text-navy-secondary">
+                      <p className="mt-1.5 text-ink-secondary">
                         Your answer:{' '}
-                        <span className="font-medium text-navy">
+                        <span className="font-medium text-ink">
                           {item.selectedIndex >= 0
                             ? `${LETTERS[item.selectedIndex]}. ${item.options[item.selectedIndex]}`
                             : 'Unanswered'}
@@ -1675,7 +1689,7 @@ export function SkillQuizModal({ skill, onClose, onProfileUpdated }: SkillQuizMo
                           {LETTERS[item.correctIndex]}. {item.options[item.correctIndex]}
                         </span>
                       </p>
-                      <p className="mt-1 text-navy-muted">{item.explanation}</p>
+                      <p className="mt-1 text-ink-muted">{item.explanation}</p>
                     </div>
                   ))}
                 </div>
@@ -1688,20 +1702,20 @@ export function SkillQuizModal({ skill, onClose, onProfileUpdated }: SkillQuizMo
               {/* Header + 3-Step Pre-Exam Progress Stepper */}
               <div className="flex flex-wrap items-start justify-between gap-4 border-b hairline pb-5">
                 <div>
-                  <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-teal">
+                  <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-cobalt">
                     <ShieldCheck className="h-4 w-4" strokeWidth={1.7} />
                     Proctored Verification Setup
                   </div>
                   <BlurText
                     as="h2"
                     text={`${skill.name} — 20-MCQ Skill Exam`}
-                    className="mt-1.5 text-xl font-semibold text-navy sm:text-2xl"
+                    className="mt-1.5 text-xl font-semibold text-ink sm:text-2xl"
                   />
-                  <p className="mt-1 text-xs text-navy-secondary sm:text-sm">
+                  <p className="mt-1 text-xs text-ink-secondary sm:text-sm">
                     Complete camera/mic calibration, network quality verification, and exam briefing before entering fullscreen.
                   </p>
                 </div>
-                <span className="rounded-full border hairline bg-surface-canvas px-3 py-1 font-mono text-xs font-medium text-navy tabular-nums">
+                <span className="rounded-full border hairline bg-paper px-3 py-1 font-mono text-xs font-medium text-ink tabular-nums">
                   Pass &ge; {quiz.passingScore}/{quiz.totalQuestions} ({quiz.passingPercentage}%) · 10:00
                 </span>
               </div>
@@ -1737,20 +1751,20 @@ export function SkillQuizModal({ skill, onClose, onProfileUpdated }: SkillQuizMo
                       className={cn(
                         'flex items-center gap-2.5 rounded-2xl border px-3.5 py-2.5 text-xs transition-colors',
                         isCurrent
-                          ? 'border-teal bg-teal-soft/75 font-semibold text-navy shadow-sm'
+                          ? 'border-cobalt bg-cobalt-soft/75 font-semibold text-ink shadow-sm'
                           : step.done
                           ? 'border-emerald-200 bg-emerald-50/75 font-medium text-emerald-900'
-                          : 'hairline bg-surface-canvas text-navy-muted'
+                          : 'hairline bg-paper text-ink-muted'
                       )}
                     >
                       <span
                         className={cn(
                           'flex h-6 w-6 shrink-0 items-center justify-center rounded-full font-mono text-[11px] font-semibold',
                           isCurrent
-                            ? 'bg-teal text-white'
+                            ? 'bg-cobalt text-white'
                             : step.done
                             ? 'bg-emerald-600 text-white'
-                            : 'bg-surface-muted text-navy-secondary'
+                            : 'bg-paper-muted text-ink-secondary'
                         )}
                       >
                         {step.done ? <Check className="h-3.5 w-3.5" strokeWidth={2.2} /> : step.num}
@@ -1762,7 +1776,7 @@ export function SkillQuizModal({ skill, onClose, onProfileUpdated }: SkillQuizMo
               </div>
 
               {cooldownLeft > 0 && (
-                <div className="mt-4 flex items-center gap-2 rounded-2xl border border-saffron-border bg-saffron-soft px-4 py-3 text-xs font-medium text-saffron-deep">
+                <div className="mt-4 flex items-center gap-2 rounded-2xl border border-signal-ochre-border bg-signal-ochre-soft px-4 py-3 text-xs font-medium text-signal-ochre">
                   <Clock className="h-4 w-4 shrink-0" strokeWidth={1.7} />
                   Study cooldown active from previous attempt: {cooldownLeft}s remaining.
                 </div>
@@ -1780,11 +1794,11 @@ export function SkillQuizModal({ skill, onClose, onProfileUpdated }: SkillQuizMo
                   <div className="lg:col-span-6">
                     <div
                       className={cn(
-                        'relative aspect-video overflow-hidden rounded-2xl border bg-navy/95 flex items-center justify-center transition-all',
+                        'relative aspect-video overflow-hidden rounded-2xl border bg-obsidian/95 flex items-center justify-center transition-all',
                         cameraReady
                           ? faceLocked
-                            ? 'border-teal ring-2 ring-teal/35'
-                            : 'border-saffron-border ring-2 ring-saffron/30'
+                            ? 'border-cobalt ring-2 ring-cobalt/35'
+                            : 'border-signal-ochre-border ring-2 ring-signal-ochre/30'
                           : 'hairline'
                       )}
                     >
@@ -1806,8 +1820,8 @@ export function SkillQuizModal({ skill, onClose, onProfileUpdated }: SkillQuizMo
                             className={cn(
                               'absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium backdrop-blur-sm',
                               faceLocked
-                                ? 'bg-teal/90 text-white'
-                                : 'bg-navy/80 text-white/90'
+                                ? 'bg-cobalt/90 text-white'
+                                : 'bg-obsidian/80 text-white/90'
                             )}
                           >
                             <ScanFace className="h-3.5 w-3.5" />
@@ -1834,10 +1848,10 @@ export function SkillQuizModal({ skill, onClose, onProfileUpdated }: SkillQuizMo
                   </div>
 
                   <div className="space-y-3.5 lg:col-span-6">
-                    <div className="rounded-2xl border hairline bg-surface-canvas p-4">
+                    <div className="rounded-2xl border hairline bg-paper p-4">
                       <div className="flex items-center justify-between">
-                        <span className="inline-flex items-center gap-2 text-xs font-semibold text-navy">
-                          <Camera className="h-4 w-4 text-teal" strokeWidth={1.7} />
+                        <span className="inline-flex items-center gap-2 text-xs font-semibold text-ink">
+                          <Camera className="h-4 w-4 text-cobalt" strokeWidth={1.7} />
                           Webcam Proctor Feed
                         </span>
                         <span
@@ -1845,21 +1859,21 @@ export function SkillQuizModal({ skill, onClose, onProfileUpdated }: SkillQuizMo
                             'rounded-full px-2.5 py-0.5 text-[11px] font-medium',
                             cameraReady
                               ? 'border border-emerald-200 bg-emerald-50 text-emerald-800'
-                              : 'border hairline bg-surface-card text-navy-muted'
+                              : 'border hairline bg-paper-card text-ink-muted'
                           )}
                         >
                           {cameraReady ? 'Connected' : 'Pending'}
                         </span>
                       </div>
-                      <p className="mt-1.5 text-xs text-navy-secondary">
+                      <p className="mt-1.5 text-xs text-ink-secondary">
                         Keep your face well-lit and centered. Covering the lens, leaving the frame, or having extra people triggers warnings.
                       </p>
                     </div>
 
-                    <div className="rounded-2xl border hairline bg-surface-canvas p-4">
+                    <div className="rounded-2xl border hairline bg-paper p-4">
                       <div className="flex items-center justify-between">
-                        <span className="inline-flex items-center gap-2 text-xs font-semibold text-navy">
-                          <Mic className="h-4 w-4 text-teal" strokeWidth={1.7} />
+                        <span className="inline-flex items-center gap-2 text-xs font-semibold text-ink">
+                          <Mic className="h-4 w-4 text-cobalt" strokeWidth={1.7} />
                           Microphone Audio Stream
                         </span>
                         <span
@@ -1867,21 +1881,21 @@ export function SkillQuizModal({ skill, onClose, onProfileUpdated }: SkillQuizMo
                             'rounded-full px-2.5 py-0.5 text-[11px] font-medium',
                             micAvailable && !micMuted
                               ? 'border border-emerald-200 bg-emerald-50 text-emerald-800'
-                              : 'border hairline bg-surface-card text-navy-muted'
+                              : 'border hairline bg-paper-card text-ink-muted'
                           )}
                         >
                           {micAvailable && !micMuted ? 'Live & Unmuted' : 'Pending'}
                         </span>
                       </div>
                       <div className="mt-2.5 flex items-center gap-2.5">
-                        <Volume2 className="h-3.5 w-3.5 shrink-0 text-navy-muted" />
-                        <div className="h-2 flex-1 overflow-hidden rounded-full bg-surface-subtle">
+                        <Volume2 className="h-3.5 w-3.5 shrink-0 text-ink-muted" />
+                        <div className="h-2 flex-1 overflow-hidden rounded-full bg-paper-subtle">
                           <div
-                            className="h-full rounded-full bg-teal transition-all duration-75"
+                            className="h-full rounded-full bg-cobalt transition-all duration-75"
                             style={{ width: `${micAvailable && !micMuted ? Math.max(6, audioLevel) : 0}%` }}
                           />
                         </div>
-                        <span className="w-9 text-right font-mono text-[11px] text-navy-muted tabular-nums">
+                        <span className="w-9 text-right font-mono text-[11px] text-ink-muted tabular-nums">
                           {micAvailable && !micMuted ? `${audioLevel}%` : '0%'}
                         </span>
                       </div>
@@ -1891,7 +1905,7 @@ export function SkillQuizModal({ skill, onClose, onProfileUpdated }: SkillQuizMo
                       <button
                         type="button"
                         onClick={handleCloseModal}
-                        className="focus-ring rounded-full border hairline bg-surface-canvas px-4 py-2 text-xs font-medium text-navy hover:bg-surface-muted"
+                        className="focus-ring rounded-full border hairline bg-paper px-4 py-2 text-xs font-medium text-ink hover:bg-paper-muted"
                       >
                         Cancel
                       </button>
@@ -1910,7 +1924,7 @@ export function SkillQuizModal({ skill, onClose, onProfileUpdated }: SkillQuizMo
                             <button
                               type="button"
                               onClick={handleRequestMediaAndAudio}
-                              className="focus-ring inline-flex h-10 items-center gap-1.5 rounded-full border hairline bg-surface-canvas px-4 text-xs font-medium text-navy hover:bg-surface-muted"
+                              className="focus-ring inline-flex h-10 items-center gap-1.5 rounded-full border hairline bg-paper px-4 text-xs font-medium text-ink hover:bg-paper-muted"
                             >
                               <RefreshCw className="h-3.5 w-3.5" />
                               Re-check
@@ -1940,11 +1954,11 @@ export function SkillQuizModal({ skill, onClose, onProfileUpdated }: SkillQuizMo
                   className="mt-5 space-y-5"
                 >
                   <div className="grid gap-3.5 sm:grid-cols-3">
-                    <div className="rounded-2xl border hairline bg-surface-canvas p-4">
+                    <div className="rounded-2xl border hairline bg-paper p-4">
                       <div className="flex items-center justify-between">
-                        <span className="text-xs font-medium text-navy-muted">Link Status</span>
+                        <span className="text-xs font-medium text-ink-muted">Link Status</span>
                         {networkState.online && networkState.quality !== 'POOR' ? (
-                          <Wifi className="h-4 w-4 text-teal" />
+                          <Wifi className="h-4 w-4 text-cobalt" />
                         ) : (
                           <WifiOff className="h-4 w-4 text-red-600" />
                         )}
@@ -1953,10 +1967,10 @@ export function SkillQuizModal({ skill, onClose, onProfileUpdated }: SkillQuizMo
                         className={cn(
                           'mt-2 text-lg font-semibold',
                           networkState.checking
-                            ? 'text-navy'
+                            ? 'text-ink'
                             : networkState.quality === 'POOR'
                             ? 'text-red-700'
-                            : 'text-teal'
+                            : 'text-cobalt'
                         )}
                       >
                         {networkState.checking
@@ -1967,38 +1981,38 @@ export function SkillQuizModal({ skill, onClose, onProfileUpdated }: SkillQuizMo
                           ? 'Fair Connection'
                           : 'Poor Connectivity'}
                       </p>
-                      <p className="mt-0.5 text-[11px] text-navy-secondary">
+                      <p className="mt-0.5 text-[11px] text-ink-secondary">
                         Profile: {networkState.effectiveType.toUpperCase()}
                       </p>
                     </div>
 
-                    <div className="rounded-2xl border hairline bg-surface-canvas p-4">
+                    <div className="rounded-2xl border hairline bg-paper p-4">
                       <div className="flex items-center justify-between">
-                        <span className="text-xs font-medium text-navy-muted">Server Ping Latency</span>
-                        <Activity className="h-4 w-4 text-saffron-deep" />
+                        <span className="text-xs font-medium text-ink-muted">Server Ping Latency</span>
+                        <Activity className="h-4 w-4 text-signal-ochre" />
                       </div>
                       <div className="mt-2 flex items-baseline gap-1">
                         {networkState.latencyMs !== null ? (
                           <NumberTicker
                             value={networkState.latencyMs}
                             suffix=" ms"
-                            className="text-2xl font-semibold text-navy"
+                            className="text-2xl font-semibold text-ink"
                           />
                         ) : (
-                          <span className="font-mono text-2xl font-semibold text-navy-muted">
+                          <span className="font-mono text-2xl font-semibold text-ink-muted">
                             {networkState.checking ? '...' : '—'}
                           </span>
                         )}
                       </div>
-                      <p className="mt-0.5 text-[11px] text-navy-secondary">
+                      <p className="mt-0.5 text-[11px] text-ink-secondary">
                         Required &le; 900 ms average RTT
                       </p>
                     </div>
 
-                    <div className="rounded-2xl border hairline bg-surface-canvas p-4">
+                    <div className="rounded-2xl border hairline bg-paper p-4">
                       <div className="flex items-center justify-between">
-                        <span className="text-xs font-medium text-navy-muted">Download Throughput</span>
-                        <Gauge className="h-4 w-4 text-teal" />
+                        <span className="text-xs font-medium text-ink-muted">Download Throughput</span>
+                        <Gauge className="h-4 w-4 text-cobalt" />
                       </div>
                       <div className="mt-2 flex items-baseline gap-1">
                         {networkState.speedMbps !== null ? (
@@ -2006,15 +2020,15 @@ export function SkillQuizModal({ skill, onClose, onProfileUpdated }: SkillQuizMo
                             value={networkState.speedMbps}
                             decimals={1}
                             suffix=" Mbps"
-                            className="text-2xl font-semibold text-navy"
+                            className="text-2xl font-semibold text-ink"
                           />
                         ) : (
-                          <span className="font-mono text-2xl font-semibold text-navy-muted">
+                          <span className="font-mono text-2xl font-semibold text-ink-muted">
                             {networkState.checking ? '...' : '—'}
                           </span>
                         )}
                       </div>
-                      <p className="mt-0.5 text-[11px] text-navy-secondary">
+                      <p className="mt-0.5 text-[11px] text-ink-secondary">
                         Minimum 0.5 Mbps needed
                       </p>
                     </div>
@@ -2024,18 +2038,18 @@ export function SkillQuizModal({ skill, onClose, onProfileUpdated }: SkillQuizMo
                     className={cn(
                       'flex items-start gap-3 rounded-2xl border px-4 py-3.5 text-xs',
                       networkState.checking
-                        ? 'border-teal-border bg-teal-soft/50 text-navy'
+                        ? 'border-cobalt-border bg-cobalt-soft/50 text-ink'
                         : networkState.quality === 'POOR'
                         ? 'border-red-300 bg-red-50 text-red-900'
                         : networkState.quality === 'FAIR'
-                        ? 'border-saffron-border bg-saffron-soft text-saffron-deep'
+                        ? 'border-signal-ochre-border bg-signal-ochre-soft text-signal-ochre'
                         : 'border-emerald-200 bg-emerald-50 text-emerald-900'
                     )}
                   >
                     {networkState.quality === 'POOR' ? (
                       <WifiOff className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
                     ) : (
-                      <Wifi className="mt-0.5 h-4 w-4 shrink-0 text-teal" />
+                      <Wifi className="mt-0.5 h-4 w-4 shrink-0 text-cobalt" />
                     )}
                     <div>
                       <p className="font-semibold">
@@ -2053,7 +2067,7 @@ export function SkillQuizModal({ skill, onClose, onProfileUpdated }: SkillQuizMo
                     <button
                       type="button"
                       onClick={() => setSetupStep('MEDIA')}
-                      className="focus-ring inline-flex h-10 items-center gap-1.5 rounded-full border hairline bg-surface-canvas px-4 text-xs font-medium text-navy hover:bg-surface-muted"
+                      className="focus-ring inline-flex h-10 items-center gap-1.5 rounded-full border hairline bg-paper px-4 text-xs font-medium text-ink hover:bg-paper-muted"
                     >
                       <ChevronLeft className="h-4 w-4" />
                       Back to Camera &amp; Mic
@@ -2064,7 +2078,7 @@ export function SkillQuizModal({ skill, onClose, onProfileUpdated }: SkillQuizMo
                         type="button"
                         disabled={networkState.checking}
                         onClick={() => runConnectivityCheck()}
-                        className="focus-ring inline-flex h-10 items-center gap-1.5 rounded-full border hairline bg-surface-canvas px-4 text-xs font-medium text-navy hover:bg-surface-muted disabled:opacity-50"
+                        className="focus-ring inline-flex h-10 items-center gap-1.5 rounded-full border hairline bg-paper px-4 text-xs font-medium text-ink hover:bg-paper-muted disabled:opacity-50"
                       >
                         <RefreshCw className={cn('h-3.5 w-3.5', networkState.checking && 'animate-spin')} />
                         Re-test Speed
@@ -2097,38 +2111,38 @@ export function SkillQuizModal({ skill, onClose, onProfileUpdated }: SkillQuizMo
                   className="mt-5 space-y-5"
                 >
                   <div className="grid gap-3 sm:grid-cols-2">
-                    <div className="rounded-2xl border hairline bg-surface-canvas p-4">
-                      <p className="text-xs font-semibold text-navy">10-Minute Auto-Submit Timer &amp; 75% Pass</p>
-                      <p className="mt-1 text-xs text-navy-secondary">
+                    <div className="rounded-2xl border hairline bg-paper p-4">
+                      <p className="text-xs font-semibold text-ink">10-Minute Auto-Submit Timer &amp; 75% Pass</p>
+                      <p className="mt-1 text-xs text-ink-secondary">
                         Answer 20 randomized questions ({quiz.passingScore}/{quiz.totalQuestions} to pass). Test auto-submits when 10:00 expires.
                       </p>
                     </div>
-                    <div className="rounded-2xl border hairline bg-surface-canvas p-4">
-                      <p className="text-xs font-semibold text-navy">AI Face, Multi-Person &amp; Phone Rules</p>
-                      <p className="mt-1 text-xs text-navy-secondary">
+                    <div className="rounded-2xl border hairline bg-paper p-4">
+                      <p className="text-xs font-semibold text-ink">AI Face, Multi-Person &amp; Phone Rules</p>
+                      <p className="mt-1 text-xs text-ink-secondary">
                         Leaving frame or 2+ people triggers warnings before auto-submitting on the 3rd strike; mobile phone detection auto-submits on the 2nd strike.
                       </p>
                     </div>
-                    <div className="rounded-2xl border hairline bg-surface-canvas p-4">
-                      <p className="text-xs font-semibold text-navy">Strict Fullscreen &amp; Window Lock</p>
-                      <p className="mt-1 text-xs text-navy-secondary">
+                    <div className="rounded-2xl border hairline bg-paper p-4">
+                      <p className="text-xs font-semibold text-ink">Strict Fullscreen &amp; Window Lock</p>
+                      <p className="mt-1 text-xs text-ink-secondary">
                         Exiting fullscreen, switching tabs, muting mic, blocking camera, or losing window focus immediately submits the assessment.
                       </p>
                     </div>
-                    <div className="rounded-2xl border hairline bg-surface-canvas p-4">
-                      <p className="text-xs font-semibold text-navy">Shortcuts &amp; Question Review</p>
-                      <p className="mt-1 text-xs text-navy-secondary">
+                    <div className="rounded-2xl border hairline bg-paper p-4">
+                      <p className="text-xs font-semibold text-ink">Shortcuts &amp; Question Review</p>
+                      <p className="mt-1 text-xs text-ink-secondary">
                         Press <span className="font-mono">1–4</span> to pick an option, <span className="font-mono">←/→</span> to navigate, and <span className="font-mono">R</span> to mark for review.
                       </p>
                     </div>
                   </div>
 
-                  <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-teal-border/70 bg-teal-soft/35 p-3.5 text-xs text-navy">
+                  <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-cobalt-border/70 bg-cobalt-soft/35 p-3.5 text-xs text-ink">
                     <input
                       type="checkbox"
                       checked={instructionsAccepted}
                       onChange={(e) => setInstructionsAccepted(e.target.checked)}
-                      className="focus-ring mt-0.5 h-4 w-4 rounded border-teal text-teal"
+                      className="focus-ring mt-0.5 h-4 w-4 rounded border-cobalt text-cobalt"
                     />
                     <span className="leading-relaxed">
                       I have read the instructions, verified my camera/microphone and internet connectivity, and consent to entering locked fullscreen mode to start the {skill.name} exam.
@@ -2136,7 +2150,7 @@ export function SkillQuizModal({ skill, onClose, onProfileUpdated }: SkillQuizMo
                   </label>
 
                   {fullscreenRetryNeeded && (
-                    <div className="flex items-center gap-2.5 rounded-2xl border border-teal-border bg-teal-soft px-4 py-3 text-xs font-medium text-teal">
+                    <div className="flex items-center gap-2.5 rounded-2xl border border-cobalt-border bg-cobalt-soft px-4 py-3 text-xs font-medium text-cobalt">
                       <Maximize2 className="h-4 w-4 shrink-0" strokeWidth={1.7} />
                       Click the launch button once more to allow browser Fullscreen mode and begin your 10-minute exam.
                     </div>
@@ -2146,7 +2160,7 @@ export function SkillQuizModal({ skill, onClose, onProfileUpdated }: SkillQuizMo
                     <button
                       type="button"
                       onClick={() => setSetupStep('NETWORK')}
-                      className="focus-ring inline-flex h-10 items-center gap-1.5 rounded-full border hairline bg-surface-canvas px-4 text-xs font-medium text-navy hover:bg-surface-muted"
+                      className="focus-ring inline-flex h-10 items-center gap-1.5 rounded-full border hairline bg-paper px-4 text-xs font-medium text-ink hover:bg-paper-muted"
                     >
                       <ChevronLeft className="h-4 w-4" />
                       Back
@@ -2156,7 +2170,7 @@ export function SkillQuizModal({ skill, onClose, onProfileUpdated }: SkillQuizMo
                       <button
                         type="button"
                         onClick={handleCloseModal}
-                        className="focus-ring rounded-full border hairline bg-surface-canvas px-4 py-2 text-xs font-medium text-navy hover:bg-surface-muted"
+                        className="focus-ring rounded-full border hairline bg-paper px-4 py-2 text-xs font-medium text-ink hover:bg-paper-muted"
                       >
                         Cancel
                       </button>
@@ -2188,10 +2202,10 @@ export function SkillQuizModal({ skill, onClose, onProfileUpdated }: SkillQuizMo
               <div>
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b hairline pb-4">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="rounded-full bg-navy px-3 py-1 font-mono text-xs font-semibold text-white tabular-nums">
+                    <span className="rounded-full bg-obsidian px-3 py-1 font-mono text-xs font-semibold text-white tabular-nums">
                       Question {currentIndex + 1} / {quiz.totalQuestions}
                     </span>
-                    <span className="rounded-full border border-teal-border bg-teal-soft px-3 py-1 text-xs font-medium text-teal">
+                    <span className="rounded-full border border-cobalt-border bg-cobalt-soft px-3 py-1 text-xs font-medium text-cobalt">
                       {currentQuestion.topic}
                     </span>
                     {markedIndices[currentIndex] && (
@@ -2202,13 +2216,13 @@ export function SkillQuizModal({ skill, onClose, onProfileUpdated }: SkillQuizMo
                     )}
                   </div>
 
-                  <span className="font-mono text-xs font-medium text-navy-secondary tabular-nums">
+                  <span className="font-mono text-xs font-medium text-ink-secondary tabular-nums">
                     {answeredCount}/{quiz.totalQuestions} answered
                   </span>
                 </div>
 
                 <div className="mt-6">
-                  <p className="text-base font-medium leading-relaxed text-navy sm:text-lg">
+                  <p className="text-base font-medium leading-relaxed text-ink sm:text-lg">
                     {currentIndex + 1}. {currentQuestion.prompt}
                   </p>
 
@@ -2224,8 +2238,8 @@ export function SkillQuizModal({ skill, onClose, onProfileUpdated }: SkillQuizMo
                           className={cn(
                             'focus-ring flex w-full items-center gap-3.5 rounded-2xl border px-4 py-3.5 text-left text-sm transition-all sm:text-base',
                             selected
-                              ? 'border-green-600 bg-emerald-50/80 font-medium text-navy shadow-sm ring-1 ring-green-600/20'
-                              : 'hairline bg-surface-canvas text-navy-secondary hover:border-teal/40 hover:bg-surface-muted/80 hover:text-navy'
+                              ? 'border-green-600 bg-emerald-50/80 font-medium text-ink shadow-sm ring-1 ring-green-600/20'
+                              : 'hairline bg-paper text-ink-secondary hover:border-cobalt/40 hover:bg-paper-muted/80 hover:text-ink'
                           )}
                         >
                           <span
@@ -2233,7 +2247,7 @@ export function SkillQuizModal({ skill, onClose, onProfileUpdated }: SkillQuizMo
                               'flex h-7 w-7 shrink-0 items-center justify-center rounded-full border font-mono text-xs font-semibold',
                               selected
                                 ? 'border-green-600 bg-green-600 text-white'
-                                : 'hairline bg-surface-card text-navy-muted'
+                                : 'hairline bg-paper-card text-ink-muted'
                             )}
                           >
                             {LETTERS[optIdx]}
@@ -2256,7 +2270,7 @@ export function SkillQuizModal({ skill, onClose, onProfileUpdated }: SkillQuizMo
                       type="button"
                       disabled={currentIndex === 0}
                       onClick={() => setCurrentIndex((prev) => Math.max(0, prev - 1))}
-                      className="focus-ring inline-flex h-10 items-center gap-1.5 rounded-full border hairline bg-surface-canvas px-4 text-xs font-medium text-navy hover:bg-surface-muted disabled:opacity-40"
+                      className="focus-ring inline-flex h-10 items-center gap-1.5 rounded-full border hairline bg-paper px-4 text-xs font-medium text-ink hover:bg-paper-muted disabled:opacity-40"
                     >
                       <ChevronLeft className="h-4 w-4" />
                       Previous
@@ -2270,7 +2284,7 @@ export function SkillQuizModal({ skill, onClose, onProfileUpdated }: SkillQuizMo
                         'focus-ring inline-flex h-10 items-center gap-1.5 rounded-full border px-4 text-xs font-medium transition-colors',
                         markedIndices[currentIndex]
                           ? 'border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100'
-                          : 'hairline bg-surface-canvas text-navy-secondary hover:bg-surface-muted hover:text-navy'
+                          : 'hairline bg-paper text-ink-secondary hover:bg-paper-muted hover:text-ink'
                       )}
                     >
                       <Bookmark
@@ -2288,7 +2302,7 @@ export function SkillQuizModal({ skill, onClose, onProfileUpdated }: SkillQuizMo
                         onClick={() =>
                           setCurrentIndex((prev) => Math.min(quiz.totalQuestions - 1, prev + 1))
                         }
-                        className="focus-ring inline-flex h-10 items-center gap-1.5 rounded-full bg-navy px-5 text-xs font-medium text-white hover:bg-navy/90"
+                        className="focus-ring inline-flex h-10 items-center gap-1.5 rounded-full bg-obsidian px-5 text-xs font-medium text-white hover:bg-obsidian/90"
                       >
                         Save &amp; Next
                         <ChevronRight className="h-4 w-4" />
@@ -2306,7 +2320,7 @@ export function SkillQuizModal({ skill, onClose, onProfileUpdated }: SkillQuizMo
                     </ShimmerButton>
                   </div>
                 </div>
-                <p className="text-[11px] text-navy-muted">
+                <p className="text-[11px] text-ink-muted">
                   Shortcuts: <span className="font-mono">1–4</span> select option ·{' '}
                   <span className="font-mono">←/→</span> previous/next ·{' '}
                   <span className="font-mono">R</span> mark for review
@@ -2319,7 +2333,7 @@ export function SkillQuizModal({ skill, onClose, onProfileUpdated }: SkillQuizMo
               {/* Right Top Card: Live Camera + Microphone Button with Animated Equalizer */}
               <SpotlightCard className="p-4 sm:p-5">
                 <div className="flex items-center justify-between gap-2 border-b hairline pb-2.5">
-                  <span className="text-[11px] font-semibold uppercase tracking-wider text-navy-muted">
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
                     Camera &amp; Microphone
                   </span>
                   <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-medium text-green-700">
@@ -2333,11 +2347,11 @@ export function SkillQuizModal({ skill, onClose, onProfileUpdated }: SkillQuizMo
 
                 <div
                   className={cn(
-                    'mt-3 overflow-hidden rounded-2xl border bg-navy/95 aspect-video flex items-center justify-center relative transition-colors',
+                    'mt-3 overflow-hidden rounded-2xl border bg-obsidian/95 aspect-video flex items-center justify-center relative transition-colors',
                     cameraReady && !cameraWarning
                       ? faceLocked
-                        ? 'border-teal ring-2 ring-teal/35'
-                        : 'border-saffron-border ring-2 ring-saffron/30'
+                        ? 'border-cobalt ring-2 ring-cobalt/35'
+                        : 'border-signal-ochre-border ring-2 ring-signal-ochre/30'
                       : 'border-red-300 ring-2 ring-red-400/40'
                   )}
                 >
@@ -2366,11 +2380,11 @@ export function SkillQuizModal({ skill, onClose, onProfileUpdated }: SkillQuizMo
                     className={cn(
                       'absolute left-2.5 top-2.5 inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[10px] font-medium backdrop-blur-sm',
                       cameraReady && !cameraWarning
-                        ? 'bg-navy/80 text-white'
+                        ? 'bg-obsidian/80 text-white'
                         : 'bg-red-950/90 text-red-100'
                     )}
                   >
-                    <ScanFace className="h-3 w-3 text-teal-soft" />
+                    <ScanFace className="h-3 w-3 text-cobalt-soft" />
                     {aiStatusLabel}
                   </span>
                 </div>
@@ -2441,7 +2455,7 @@ export function SkillQuizModal({ skill, onClose, onProfileUpdated }: SkillQuizMo
                 </div>
 
                 <div className="mt-2.5">
-                  <div className="flex items-center justify-between text-[10px] text-navy-muted">
+                  <div className="flex items-center justify-between text-[10px] text-ink-muted">
                     <span>Voice input level (keep mic unmuted)</span>
                     <span className="font-mono tabular-nums">{audioLevel}%</span>
                   </div>
@@ -2458,19 +2472,19 @@ export function SkillQuizModal({ skill, onClose, onProfileUpdated }: SkillQuizMo
               <SpotlightCard className="flex flex-1 flex-col justify-between p-4 sm:p-5">
                 <div>
                   <div className="flex items-center justify-between gap-2 border-b hairline pb-2.5">
-                    <span className="text-[11px] font-semibold uppercase tracking-wider text-navy-muted">
+                    <span className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
                       Question Summary
                     </span>
-                    <span className="font-mono text-[11px] text-navy-muted tabular-nums">
+                    <span className="font-mono text-[11px] text-ink-muted tabular-nums">
                       Pass &ge; 75%
                     </span>
                   </div>
 
                   {/* 4 Explicit Summary Tiles */}
                   <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
-                    <div className="rounded-xl border hairline bg-surface-canvas px-3 py-2">
-                      <p className="text-[11px] text-navy-muted">Total questions</p>
-                      <p className="mt-0.5 font-mono text-base font-semibold text-navy tabular-nums">
+                    <div className="rounded-xl border hairline bg-paper px-3 py-2">
+                      <p className="text-[11px] text-ink-muted">Total questions</p>
+                      <p className="mt-0.5 font-mono text-base font-semibold text-ink tabular-nums">
                         {totalCount}
                       </p>
                     </div>
@@ -2492,12 +2506,12 @@ export function SkillQuizModal({ skill, onClose, onProfileUpdated }: SkillQuizMo
                         {markedCount}
                       </p>
                     </div>
-                    <div className="rounded-xl border hairline bg-surface-muted/70 px-3 py-2">
-                      <p className="inline-flex items-center gap-1 text-[11px] text-navy-muted">
+                    <div className="rounded-xl border hairline bg-paper-muted/70 px-3 py-2">
+                      <p className="inline-flex items-center gap-1 text-[11px] text-ink-muted">
                         <Circle className="h-3 w-3 shrink-0" aria-hidden="true" />
                         Unanswered
                       </p>
-                      <p className="mt-0.5 font-mono text-base font-semibold text-navy-secondary tabular-nums">
+                      <p className="mt-0.5 font-mono text-base font-semibold text-ink-secondary tabular-nums">
                         {unansweredCount}
                       </p>
                     </div>
@@ -2505,7 +2519,7 @@ export function SkillQuizModal({ skill, onClose, onProfileUpdated }: SkillQuizMo
 
                   {/* 1-20 Interactive Palette Grid */}
                   <div className="mt-4">
-                    <p className="mb-2 text-[11px] font-medium text-navy-secondary">
+                    <p className="mb-2 text-[11px] font-medium text-ink-secondary">
                       Question Navigator (1–{totalCount})
                     </p>
                     <div className="grid grid-cols-5 gap-1.5">
@@ -2530,12 +2544,12 @@ export function SkillQuizModal({ skill, onClose, onProfileUpdated }: SkillQuizMo
                             aria-label={`Question ${idx + 1}, ${stateLabel}${isCurrent ? ', current question' : ''}`}
                             className={cn(
                               'relative flex h-8 items-center justify-center rounded-xl border font-mono text-xs font-semibold transition-all tabular-nums focus-ring',
-                              isCurrent && 'ring-2 ring-navy ring-offset-1',
+                              isCurrent && 'ring-2 ring-obsidian ring-offset-1',
                               isMarked
                                 ? 'border-amber-300 bg-amber-100 text-amber-900'
                                 : isAnswered
                                 ? 'border-green-600 bg-green-600 text-white'
-                                : 'hairline bg-surface-canvas text-navy-secondary hover:bg-surface-muted'
+                                : 'hairline bg-paper text-ink-secondary hover:bg-paper-muted'
                             )}
                           >
                             {idx + 1}
@@ -2557,7 +2571,7 @@ export function SkillQuizModal({ skill, onClose, onProfileUpdated }: SkillQuizMo
                       })}
                     </div>
 
-                    <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-navy-muted">
+                    <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-ink-muted">
                       <span className="inline-flex items-center gap-1">
                         <span className="inline-flex h-3 w-3 items-center justify-center rounded-full bg-green-600 text-white">
                           <Check className="h-2 w-2" strokeWidth={3} aria-hidden="true" />
@@ -2603,7 +2617,7 @@ export function SkillQuizModal({ skill, onClose, onProfileUpdated }: SkillQuizMo
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[60] flex items-center justify-center bg-navy/60 p-4 backdrop-blur-xs"
+            className="fixed inset-0 z-[60] flex items-center justify-center bg-obsidian/60 p-4 backdrop-blur-xs"
             role="alertdialog"
             aria-modal="true"
             aria-labelledby="proctor-warning-title"
@@ -2612,7 +2626,7 @@ export function SkillQuizModal({ skill, onClose, onProfileUpdated }: SkillQuizMo
               initial={{ scale: 0.92, y: 12 }}
               animate={{ scale: 1, y: 0 }}
               exit={{ scale: 0.95, opacity: 0 }}
-              className="w-full max-w-md rounded-3xl border border-rose-200 bg-surface-card p-6 text-center shadow-2xl"
+              className="w-full max-w-md rounded-3xl border border-rose-200 bg-paper-card p-6 text-center shadow-2xl"
             >
               <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border border-rose-200 bg-rose-50 text-rose-600">
                 {warningPopup.kind === 'MOBILE_PHONE' ? (
@@ -2626,10 +2640,10 @@ export function SkillQuizModal({ skill, onClose, onProfileUpdated }: SkillQuizMo
               <span className="mt-3 inline-block rounded-full border border-rose-200 bg-rose-50 px-3 py-0.5 font-mono text-[11px] font-semibold text-rose-700">
                 {warningPopup.strikeText}
               </span>
-              <h3 id="proctor-warning-title" className="mt-2.5 text-lg font-semibold text-navy">
+              <h3 id="proctor-warning-title" className="mt-2.5 text-lg font-semibold text-ink">
                 {warningPopup.title}
               </h3>
-              <p className="mt-2 text-xs leading-relaxed text-navy-secondary">
+              <p className="mt-2 text-xs leading-relaxed text-ink-secondary">
                 {warningPopup.message}
               </p>
               <div className="mt-5 flex justify-center">

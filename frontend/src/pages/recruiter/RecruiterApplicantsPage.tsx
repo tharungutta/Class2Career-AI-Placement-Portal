@@ -1,14 +1,23 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { ArrowLeft, CheckCircle2, Columns2, Download, ExternalLink, FileText, Save, X, XCircle } from 'lucide-react'
+import {
+  ArrowLeft,
+  CheckCircle2,
+  Columns2,
+  Download,
+  ExternalLink,
+  FileText,
+  Save,
+  XCircle,
+} from 'lucide-react'
 import { recruiterApi } from '@/api/endpoints'
 import { ApiError } from '@/api/client'
-import { AppShell } from '@/components/layout/AppShell'
+import { WorkspaceShell } from '@/components/layout/WorkspaceShell'
+import { MorphingDialog } from '@/components/ui/MotionPrimitives'
 import { ProfileAvatar } from '@/components/ui/ProfileAvatar'
-import { SpotlightCard } from '@/components/ui/SpotlightCard'
 import { ApplicationStatusBadge } from '@/components/ui/StatusBadge'
 import { EmptyState, ErrorBanner, LoadingState, SuccessBanner } from '@/components/ui/States'
-import { formatDateTime } from '@/lib/utils'
+import { cn, formatDateTime } from '@/lib/utils'
 import type { ApplicationStatus, RecruiterApplicantDto } from '@/types/api'
 
 interface EvalDraft {
@@ -22,6 +31,7 @@ export function RecruiterApplicantsPage() {
   const { id } = useParams()
   const postingId = Number(id)
   const [applicants, setApplicants] = useState<RecruiterApplicantDto[]>([])
+  const [activeAppId, setActiveAppId] = useState<number | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [message, setMessage] = useState<string | null>(null)
@@ -60,6 +70,7 @@ export function RecruiterApplicantsPage() {
       setApplicants(data)
       syncEvalDrafts(data)
       setSelectedIds([])
+      setActiveAppId(data[0]?.applicationId ?? null)
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Unable to load applicants')
     } finally {
@@ -78,6 +89,11 @@ export function RecruiterApplicantsPage() {
     if (minCgpa && Number(a.cgpa ?? 0) < Number(minCgpa)) return false
     return true
   })
+
+  const activeApplicant =
+    filteredApplicants.find((a) => a.applicationId === activeAppId) ??
+    filteredApplicants[0] ??
+    null
 
   const toggleSelect = (appId: number) => {
     setSelectedIds((prev) =>
@@ -122,7 +138,7 @@ export function RecruiterApplicantsPage() {
         setApplicants((prev) => prev.map((a) => updatedMap.get(a.applicationId) ?? a))
         setSelectedIds([])
         setBulkNote('')
-        setMessage(`Updated ${updatedMap.size} candidate(s) to ${target.toLowerCase()}`)
+        setMessage(`Updated ${updatedMap.size} candidate(s) to ${target.toLowerCase()}.`)
       }
     } finally {
       setBulkBusy(false)
@@ -202,7 +218,7 @@ export function RecruiterApplicantsPage() {
         updated.hiringRounds && updated.hiringRounds.length > 0 && updated.status === 'SHORTLISTED'
           ? ` (${updated.hiringRounds[updated.currentRoundIndex ?? 0] ?? `Round ${(updated.currentRoundIndex ?? 0) + 1}`})`
           : ''
-      setMessage(`Updated ${updated.studentName} to ${label}${roundLabel}`)
+      setMessage(`Updated ${updated.studentName} to ${label}${roundLabel}.`)
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Unable to update application status')
     } finally {
@@ -238,18 +254,18 @@ export function RecruiterApplicantsPage() {
   const selectedCompareList = applicants.filter((a) => selectedIds.includes(a.applicationId))
 
   return (
-    <AppShell
-      title="Applicants"
-      subtitle="Filter by skill match, ATS score, or CGPA, compare candidates side by side, and save interview scorecards."
+    <WorkspaceShell
+      title="Candidate evaluation workbench"
+      subtitle="Filter by skill match, ATS score, or CGPA, score interview rounds, and move candidates through your pipeline."
       actions={
         <div className="flex flex-wrap items-center gap-2">
           {selectedIds.length >= 2 && (
             <button
               type="button"
               onClick={() => setShowCompare(true)}
-              className="focus-ring inline-flex h-9 items-center gap-1.5 rounded-xl border border-saffron-border bg-saffron-soft px-3 text-xs font-medium text-saffron-deep hover:bg-saffron/20"
+              className="focus-ring inline-flex h-9 items-center gap-1.5 rounded-lg border border-cobalt-border bg-cobalt-soft px-3 text-xs font-medium text-cobalt hover:bg-cobalt hover:text-white"
             >
-              <Columns2 className="h-3.5 w-3.5" strokeWidth={1.6} />
+              <Columns2 className="h-3.5 w-3.5" />
               Compare ({selectedIds.length})
             </button>
           )}
@@ -257,18 +273,18 @@ export function RecruiterApplicantsPage() {
             <button
               type="button"
               onClick={handleExportCsv}
-              className="focus-ring inline-flex h-9 items-center gap-1.5 rounded-xl border border-teal-border bg-teal-soft px-3 text-xs font-medium text-teal hover:bg-teal hover:text-white"
+              className="focus-ring inline-flex h-9 items-center gap-1.5 rounded-lg border hairline bg-paper-card px-3 text-xs font-medium text-ink hover:bg-paper-muted"
             >
-              <Download className="h-3.5 w-3.5" strokeWidth={1.6} />
+              <Download className="h-3.5 w-3.5 text-cobalt" />
               Export CSV {selectedIds.length > 0 ? `(${selectedIds.length})` : ''}
             </button>
           )}
           <Link
             to="/recruiter/postings"
-            className="focus-ring inline-flex h-9 items-center gap-1.5 rounded-xl border hairline bg-surface-card px-3 text-sm font-medium text-navy hover:bg-surface-muted"
+            className="focus-ring inline-flex h-9 items-center gap-1.5 rounded-lg border hairline bg-paper-card px-3 text-xs font-medium text-ink hover:bg-paper-muted"
           >
-            <ArrowLeft className="h-4 w-4" strokeWidth={1.5} />
-            All postings
+            <ArrowLeft className="h-3.5 w-3.5" />
+            Postings
           </Link>
         </div>
       }
@@ -282,14 +298,15 @@ export function RecruiterApplicantsPage() {
         ) : applicants.length === 0 ? (
           <EmptyState
             title="No applicants yet"
-            description="Student applications for this posting will appear here once submitted."
+            description="Student applications appear here as soon as eligible candidates apply."
           />
         ) : (
           <div className="space-y-4">
-            <div className="space-y-3 rounded-2xl border hairline bg-surface-card p-3.5">
+            {/* Compact Filter & Bulk Action Toolbar */}
+            <div className="panel-surface space-y-3 rounded-xl p-3.5">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex flex-wrap items-center gap-2">
-                  <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border hairline bg-surface-canvas px-2.5 py-1.5 text-xs font-medium text-navy">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border hairline bg-paper px-2.5 py-1.5 text-xs font-medium text-ink">
                     <input
                       type="checkbox"
                       checked={
@@ -297,7 +314,7 @@ export function RecruiterApplicantsPage() {
                         filteredApplicants.every((a) => selectedIds.includes(a.applicationId))
                       }
                       onChange={toggleSelectAllVisible}
-                      className="h-3.5 w-3.5 accent-teal"
+                      className="h-3.5 w-3.5 accent-cobalt"
                     />
                     Select all ({filteredApplicants.length})
                   </label>
@@ -307,11 +324,12 @@ export function RecruiterApplicantsPage() {
                       key={tab}
                       type="button"
                       onClick={() => setStatusFilter(tab)}
-                      className={
+                      className={cn(
+                        'focus-ring rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors',
                         statusFilter === tab
-                          ? 'focus-ring rounded-lg bg-navy px-2.5 py-1 text-xs font-medium text-white'
-                          : 'focus-ring rounded-lg border hairline bg-surface-canvas px-2.5 py-1 text-xs font-medium text-navy-secondary hover:bg-surface-muted'
-                      }
+                          ? 'bg-obsidian text-white'
+                          : 'border hairline bg-paper text-ink-secondary hover:bg-paper-muted'
+                      )}
                     >
                       {tab === 'ALL' ? 'All' : tab.charAt(0) + tab.slice(1).toLowerCase()}
                     </button>
@@ -319,7 +337,7 @@ export function RecruiterApplicantsPage() {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 text-xs">
-                  <label className="inline-flex items-center gap-1.5 text-navy-secondary">
+                  <label className="inline-flex items-center gap-1.5 text-ink-secondary">
                     Min Match%
                     <input
                       type="number"
@@ -327,11 +345,11 @@ export function RecruiterApplicantsPage() {
                       max={100}
                       value={minMatch}
                       onChange={(e) => setMinMatch(e.target.value)}
-                      placeholder="e.g. 75"
-                      className="focus-ring h-8 w-16 rounded-lg border hairline bg-surface-canvas px-2 font-mono text-xs text-navy"
+                      placeholder="75"
+                      className="focus-ring h-8 w-16 rounded-lg border hairline bg-paper px-2 font-mono text-xs text-ink"
                     />
                   </label>
-                  <label className="inline-flex items-center gap-1.5 text-navy-secondary">
+                  <label className="inline-flex items-center gap-1.5 text-ink-secondary">
                     Min ATS%
                     <input
                       type="number"
@@ -339,11 +357,11 @@ export function RecruiterApplicantsPage() {
                       max={100}
                       value={minAts}
                       onChange={(e) => setMinAts(e.target.value)}
-                      placeholder="e.g. 80"
-                      className="focus-ring h-8 w-16 rounded-lg border hairline bg-surface-canvas px-2 font-mono text-xs text-navy"
+                      placeholder="80"
+                      className="focus-ring h-8 w-16 rounded-lg border hairline bg-paper px-2 font-mono text-xs text-ink"
                     />
                   </label>
-                  <label className="inline-flex items-center gap-1.5 text-navy-secondary">
+                  <label className="inline-flex items-center gap-1.5 text-ink-secondary">
                     Min CGPA
                     <input
                       type="number"
@@ -352,8 +370,8 @@ export function RecruiterApplicantsPage() {
                       max={10}
                       value={minCgpa}
                       onChange={(e) => setMinCgpa(e.target.value)}
-                      placeholder="e.g. 7.5"
-                      className="focus-ring h-8 w-16 rounded-lg border hairline bg-surface-canvas px-2 font-mono text-xs text-navy"
+                      placeholder="7.5"
+                      className="focus-ring h-8 w-16 rounded-lg border hairline bg-paper px-2 font-mono text-xs text-ink"
                     />
                   </label>
                 </div>
@@ -365,15 +383,15 @@ export function RecruiterApplicantsPage() {
                     type="text"
                     value={bulkNote}
                     onChange={(e) => setBulkNote(e.target.value)}
-                    placeholder="Optional note for selected"
+                    placeholder="Optional note for selected candidates"
                     aria-label="Bulk status update note"
-                    className="focus-ring h-8 flex-1 min-w-48 rounded-lg border hairline bg-surface-canvas px-2.5 text-xs text-navy"
+                    className="focus-ring h-8 min-w-48 flex-1 rounded-lg border hairline bg-paper px-2.5 text-xs text-ink"
                   />
                   <button
                     type="button"
                     disabled={bulkBusy}
                     onClick={() => handleBulkTransition('SHORTLISTED')}
-                    className="focus-ring h-8 rounded-lg bg-teal px-3 text-xs font-medium text-white hover:bg-teal-hover disabled:opacity-50"
+                    className="focus-ring h-8 rounded-lg bg-cobalt px-3 text-xs font-medium text-white hover:bg-cobalt-hover disabled:opacity-50"
                   >
                     Shortlist ({selectedIds.length})
                   </button>
@@ -381,7 +399,7 @@ export function RecruiterApplicantsPage() {
                     type="button"
                     disabled={bulkBusy}
                     onClick={() => handleBulkTransition('SELECTED')}
-                    className="focus-ring h-8 rounded-lg border border-emerald-300 bg-emerald-50 px-3 text-xs font-medium text-emerald-800 hover:bg-emerald-100 disabled:opacity-50"
+                    className="focus-ring h-8 rounded-lg border border-signal-emerald-border bg-signal-emerald-soft px-3 text-xs font-medium text-signal-emerald disabled:opacity-50"
                   >
                     Select
                   </button>
@@ -389,7 +407,7 @@ export function RecruiterApplicantsPage() {
                     type="button"
                     disabled={bulkBusy}
                     onClick={() => handleBulkTransition('REJECTED')}
-                    className="focus-ring h-8 rounded-lg border border-red-200 bg-red-50 px-3 text-xs font-medium text-red-700 hover:bg-red-100 disabled:opacity-50"
+                    className="focus-ring h-8 rounded-lg border border-signal-crimson-border bg-signal-crimson-soft px-3 text-xs font-medium text-signal-crimson disabled:opacity-50"
                   >
                     Reject
                   </button>
@@ -397,385 +415,432 @@ export function RecruiterApplicantsPage() {
               )}
             </div>
 
-            {filteredApplicants.map((applicant) => {
-              const allowedNext: ApplicationStatus[] =
-                applicant.status === 'APPLIED'
-                  ? ['SHORTLISTED', 'REJECTED']
-                  : applicant.status === 'SHORTLISTED'
-                  ? ['SELECTED', 'REJECTED']
-                  : []
-              const draft = evalDrafts[applicant.applicationId] ?? {
-                dsaScore: '',
-                systemDesignScore: '',
-                hrScore: '',
-                evaluationSummary: '',
-              }
-
-              return (
-                <SpotlightCard key={applicant.applicationId} className="p-6">
-                  <div className="flex flex-wrap items-start justify-between gap-3 border-b hairline pb-4">
-                    <div className="flex items-center gap-3.5">
-                      <input
-                        type="checkbox"
-                        checked={selectedIds.includes(applicant.applicationId)}
-                        onChange={() => toggleSelect(applicant.applicationId)}
-                        aria-label={`Select ${applicant.studentName}`}
-                        className="h-4 w-4 shrink-0 accent-teal"
-                      />
-                      <ProfileAvatar
-                        name={applicant.studentName}
-                        hasPhoto={applicant.hasPhoto}
-                        photoUrl={applicant.photoUrl}
-                        size="md"
-                      />
-                      <div>
-                        <div className="flex flex-wrap items-center gap-2.5">
-                          <h2 className="text-lg font-medium text-navy">{applicant.studentName}</h2>
-                          <ApplicationStatusBadge status={applicant.status} />
-                          {applicant.atsScore !== null && (
-                            <span className="rounded-full border border-teal-border bg-teal-soft px-2 py-0.5 font-mono text-[11px] font-medium text-teal tabular-nums">
-                              ATS {Number(applicant.atsScore).toFixed(0)}%
-                            </span>
-                          )}
-                        </div>
-                        <p className="mt-1 text-xs text-navy-secondary">
-                          {applicant.studentEmail}
-                          {applicant.department ? ` · ${applicant.department}` : ''}
-                          {applicant.graduationYear ? ` · Class of ${applicant.graduationYear}` : ''}
-                          {applicant.cgpa !== null ? ` · CGPA ${applicant.cgpa.toFixed(2)}` : ''}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-2">
-                      {applicant.hasResume && applicant.resumeUrl && (
-                        <a
-                          href={applicant.resumeUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="focus-ring inline-flex items-center gap-1.5 rounded-lg border border-teal-border bg-teal-soft px-2.5 py-1 text-xs font-medium text-teal hover:bg-teal hover:text-white"
-                        >
-                          <FileText className="h-3.5 w-3.5" strokeWidth={1.5} />
-                          Resume
-                          <ExternalLink className="h-3 w-3" strokeWidth={1.5} />
-                        </a>
-                      )}
-                      <span className="font-mono text-xs text-navy-muted tabular-nums">
-                        Applied {formatDateTime(applicant.appliedAt)}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="mt-4 grid gap-4 md:grid-cols-2">
-                    <div className="rounded-xl border hairline bg-surface-canvas p-4">
-                      <div className="flex items-center justify-between">
-                        <h3 className="text-xs font-medium text-navy-secondary">Skill match</h3>
-                        <span className="font-mono text-sm font-medium text-teal tabular-nums">
-                          {applicant.skillMatch.matchPercentage === null
-                            ? 'No skills specified'
-                            : `${applicant.skillMatch.matchPercentage}% (${applicant.skillMatch.matchedCount}/${applicant.skillMatch.requiredCount})`}
-                        </span>
-                      </div>
-                      <p className="mt-1.5 text-xs text-navy-secondary">
-                        {applicant.skillMatch.explanation}
-                      </p>
-                    </div>
-
-                    <div className="rounded-xl border hairline bg-surface-canvas p-4">
-                      <div className="flex items-center justify-between">
-                        <h3 className="text-xs font-medium text-navy-secondary">
-                          Academic eligibility
-                        </h3>
-                        <span
-                          className={`inline-flex items-center gap-1 text-xs font-medium ${
-                            applicant.eligibility.eligible ? 'text-emerald-700' : 'text-amber-800'
-                          }`}
-                        >
-                          {applicant.eligibility.eligible ? (
-                            <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={1.75} />
-                          ) : (
-                            <XCircle className="h-3.5 w-3.5" strokeWidth={1.75} />
-                          )}
-                          {applicant.eligibility.eligible ? 'Eligible' : 'Criteria unmet'}
-                        </span>
-                      </div>
-                      <p className="mt-1.5 text-xs text-navy-secondary">
-                        {applicant.eligibility.summary}
-                      </p>
-                    </div>
-                  </div>
-
-                  {applicant.coverNote && (
-                    <p className="mt-3 rounded-xl border hairline bg-surface-canvas px-3.5 py-2.5 text-xs text-navy-secondary">
-                      <span className="font-medium text-navy">Candidate note:</span>{' '}
-                      {applicant.coverNote}
-                    </p>
-                  )}
-
-                  {/* Interview Evaluation Scorecard */}
-                  <div className="mt-4 rounded-xl border hairline bg-surface-canvas p-3.5">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-xs font-semibold text-navy">Interview scorecard (/10)</span>
-                      <button
-                        type="button"
-                        disabled={savingEvalId === applicant.applicationId}
-                        onClick={() => handleSaveEvaluation(applicant.applicationId)}
-                        className="focus-ring inline-flex h-7 items-center gap-1 rounded-lg border hairline bg-surface-card px-2.5 text-[11px] font-medium text-teal hover:bg-teal-soft disabled:opacity-50"
+            {filteredApplicants.length === 0 ? (
+              <EmptyState
+                title="No candidates match current filters"
+                description="Relax one of your status, skill match, ATS, or CGPA thresholds."
+              />
+            ) : (
+              /* Master-Detail Split View */
+              <div className="grid gap-5 lg:grid-cols-12 lg:items-start">
+                {/* Left 5 cols: Candidate Queue */}
+                <div className="panel-surface divide-y hairline overflow-hidden rounded-xl lg:col-span-5">
+                  {filteredApplicants.map((applicant) => {
+                    const isActive = activeApplicant?.applicationId === applicant.applicationId
+                    return (
+                      <div
+                        key={applicant.applicationId}
+                        className={cn(
+                          'flex items-start gap-3 p-4 transition-colors',
+                          isActive ? 'bg-cobalt-soft/60' : 'hover:bg-paper/80'
+                        )}
                       >
-                        <Save className="h-3 w-3" />
-                        {savingEvalId === applicant.applicationId ? 'Saving...' : 'Save scorecard'}
-                      </button>
-                    </div>
-                    <div className="mt-2.5 grid gap-2 sm:grid-cols-6">
-                      <label className="text-[11px] text-navy-muted">
-                        DSA
                         <input
-                          type="number"
-                          min={0}
-                          max={10}
-                          value={draft.dsaScore}
-                          onChange={(e) =>
-                            setEvalDrafts((prev) => ({
-                              ...prev,
-                              [applicant.applicationId]: { ...draft, dsaScore: e.target.value },
-                            }))
-                          }
-                          className="focus-ring mt-1 h-8 w-full rounded-lg border hairline bg-surface-card px-2 font-mono text-xs text-navy"
+                          type="checkbox"
+                          checked={selectedIds.includes(applicant.applicationId)}
+                          onChange={() => toggleSelect(applicant.applicationId)}
+                          aria-label={`Select ${applicant.studentName}`}
+                          className="mt-1 h-4 w-4 shrink-0 accent-cobalt"
                         />
-                      </label>
-                      <label className="text-[11px] text-navy-muted">
-                        Sys Design
-                        <input
-                          type="number"
-                          min={0}
-                          max={10}
-                          value={draft.systemDesignScore}
-                          onChange={(e) =>
-                            setEvalDrafts((prev) => ({
-                              ...prev,
-                              [applicant.applicationId]: { ...draft, systemDesignScore: e.target.value },
-                            }))
-                          }
-                          className="focus-ring mt-1 h-8 w-full rounded-lg border hairline bg-surface-card px-2 font-mono text-xs text-navy"
-                        />
-                      </label>
-                      <label className="text-[11px] text-navy-muted">
-                        HR
-                        <input
-                          type="number"
-                          min={0}
-                          max={10}
-                          value={draft.hrScore}
-                          onChange={(e) =>
-                            setEvalDrafts((prev) => ({
-                              ...prev,
-                              [applicant.applicationId]: { ...draft, hrScore: e.target.value },
-                            }))
-                          }
-                          className="focus-ring mt-1 h-8 w-full rounded-lg border hairline bg-surface-card px-2 font-mono text-xs text-navy"
-                        />
-                      </label>
-                      <label className="text-[11px] text-navy-muted sm:col-span-3">
-                        Interviewer evaluation note
-                        <input
-                          type="text"
-                          value={draft.evaluationSummary}
-                          onChange={(e) =>
-                            setEvalDrafts((prev) => ({
-                              ...prev,
-                              [applicant.applicationId]: { ...draft, evaluationSummary: e.target.value },
-                            }))
-                          }
-                          placeholder="Round performance notes for audit..."
-                          className="focus-ring mt-1 h-8 w-full rounded-lg border hairline bg-surface-card px-2.5 text-xs text-navy"
-                        />
-                      </label>
-                    </div>
-                  </div>
-
-                  {applicant.hiringRounds && applicant.hiringRounds.length > 0 && (
-                    <div className="mt-4 rounded-xl border hairline bg-surface-canvas p-3.5">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="text-[11px] font-semibold uppercase tracking-wider text-navy-muted">
-                          Hiring rounds ({applicant.hiringRounds.length} stages)
-                        </span>
-                        {applicant.status === 'SHORTLISTED' &&
-                          (applicant.currentRoundIndex ?? 0) < applicant.hiringRounds.length - 1 && (
-                            <button
-                              type="button"
-                              disabled={updatingId === applicant.applicationId}
-                              onClick={() =>
-                                handleTransition(
-                                  applicant.applicationId,
-                                  'SHORTLISTED',
-                                  (applicant.currentRoundIndex ?? 0) + 1
-                                )
-                              }
-                              className="focus-ring inline-flex h-7 items-center gap-1 rounded-full border border-teal-border bg-teal-soft px-3 text-[11px] font-medium text-teal hover:bg-teal hover:text-white disabled:opacity-50"
-                            >
-                              Advance to Round {(applicant.currentRoundIndex ?? 0) + 2}
-                            </button>
-                          )}
-                      </div>
-                      <div className="mt-2 flex flex-wrap gap-1.5">
-                        {applicant.hiringRounds.map((rnd, rIdx) => {
-                          const curIdx = applicant.currentRoundIndex ?? 0
-                          const done =
-                            applicant.status === 'SELECTED' ||
-                            (applicant.status === 'SHORTLISTED' && rIdx < curIdx)
-                          const active =
-                            (applicant.status === 'SHORTLISTED' && rIdx === curIdx) ||
-                            (applicant.status === 'APPLIED' && rIdx === 0)
-                          return (
-                            <span
-                              key={`${applicant.applicationId}-rnd-${rIdx}`}
-                              className={
-                                done
-                                  ? 'rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-medium text-emerald-700'
-                                  : active
-                                  ? 'rounded-full border border-teal bg-teal-soft px-2.5 py-0.5 text-[11px] font-semibold text-teal'
-                                  : 'rounded-full border hairline bg-surface-card px-2.5 py-0.5 text-[11px] text-navy-muted'
-                              }
-                            >
-                              {rIdx + 1}. {rnd}
-                            </span>
-                          )
-                        })}
-                      </div>
-                    </div>
-                  )}
-
-                  {allowedNext.length > 0 && (
-                    <div className="mt-4 flex flex-wrap items-center gap-2 border-t hairline pt-4">
-                      <input
-                        type="text"
-                        value={notes[applicant.applicationId] || ''}
-                        onChange={(e) =>
-                          setNotes((prev) => ({
-                            ...prev,
-                            [applicant.applicationId]: e.target.value,
-                          }))
-                        }
-                        placeholder="Optional status note for timeline"
-                        aria-label={`Status note for ${applicant.studentName}`}
-                        className="focus-ring h-9 min-w-56 flex-1 rounded-xl border hairline bg-surface-canvas px-3 text-xs text-navy"
-                      />
-                      {allowedNext.map((target) => (
                         <button
-                          key={target}
                           type="button"
-                          disabled={updatingId === applicant.applicationId}
-                          onClick={() => handleTransition(applicant.applicationId, target)}
-                          className={
-                            target === 'REJECTED'
-                              ? 'focus-ring h-9 rounded-xl border border-red-200 bg-red-50 px-3.5 text-xs font-medium text-red-700 hover:bg-red-100 disabled:opacity-50'
-                              : 'focus-ring h-9 rounded-xl bg-teal px-3.5 text-xs font-medium text-white hover:bg-teal-hover disabled:opacity-50'
-                          }
+                          onClick={() => setActiveAppId(applicant.applicationId)}
+                          className="focus-ring min-w-0 flex-1 text-left"
                         >
-                          {target === 'SHORTLISTED'
-                            ? 'Shortlist'
-                            : target === 'SELECTED'
-                            ? 'Select candidate'
-                            : 'Reject'}
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="truncate text-sm font-semibold text-ink">
+                              {applicant.studentName}
+                            </span>
+                            <ApplicationStatusBadge status={applicant.status} />
+                          </div>
+                          <p className="mt-0.5 truncate text-xs text-ink-secondary">
+                            {applicant.department || 'Dept unset'}
+                            {applicant.cgpa !== null ? ` · CGPA ${applicant.cgpa.toFixed(2)}` : ''}
+                          </p>
+                          <div className="mt-2 flex flex-wrap items-center gap-2 font-mono text-[11px] tabular-nums">
+                            <span className="rounded border hairline bg-paper-card px-1.5 py-0.5 text-ink">
+                              Match {applicant.skillMatch.matchPercentage ?? '—'}%
+                            </span>
+                            {applicant.atsScore !== null && (
+                              <span className="rounded border border-cobalt-border bg-cobalt-soft px-1.5 py-0.5 text-cobalt">
+                                ATS {Number(applicant.atsScore).toFixed(0)}%
+                              </span>
+                            )}
+                            <span
+                              className={
+                                applicant.eligibility.eligible
+                                  ? 'text-signal-emerald'
+                                  : 'text-signal-ochre'
+                              }
+                            >
+                              {applicant.eligibility.eligible ? 'Eligible' : 'Unmet'}
+                            </span>
+                          </div>
                         </button>
-                      ))}
-                    </div>
-                  )}
-
-                  <div className="mt-4 border-t hairline pt-3">
-                    <p className="text-xs font-medium text-navy-muted">Status history</p>
-                    <ul className="mt-1.5 space-y-1 text-xs text-navy-secondary">
-                      {applicant.history.map((h) => (
-                        <li key={h.id} className="flex flex-wrap items-center justify-between gap-2">
-                          <span>
-                            {h.fromStatus ? `${h.fromStatus} -> ${h.toStatus}` : h.toStatus} ·{' '}
-                            {h.changedByName}
-                            {h.note ? ` (${h.note})` : ''}
-                          </span>
-                          <span className="font-mono text-navy-muted tabular-nums">
-                            {formatDateTime(h.changedAt)}
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                </SpotlightCard>
-              )
-            })}
-          </div>
-        )}
-
-        {showCompare && selectedCompareList.length >= 2 && (
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Side-by-side candidate comparison"
-            className="fixed inset-0 z-50 flex items-center justify-center bg-navy/50 p-4 backdrop-blur-xs"
-          >
-            <div className="max-h-[85vh] w-full max-w-5xl overflow-auto rounded-3xl border hairline bg-surface-card p-6 shadow-2xl">
-              <div className="flex items-center justify-between border-b hairline pb-4">
-                <div>
-                  <h2 className="text-base font-semibold text-navy">
-                    Side-by-side candidate comparison ({selectedCompareList.length})
-                  </h2>
-                  <p className="text-xs text-navy-muted">
-                    Compare academic standing, ATS compatibility, skill match, and round scores.
-                  </p>
+                      </div>
+                    )
+                  })}
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setShowCompare(false)}
-                  aria-label="Close comparison"
-                  className="focus-ring rounded-lg border hairline p-1.5 text-navy hover:bg-surface-muted"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
 
-              <div className="mt-4 overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead className="border-b hairline text-[11px] uppercase tracking-wider text-navy-muted">
-                    <tr>
-                      <th className="py-2 pr-4">Candidate</th>
-                      <th className="px-3 py-2">Branch / Year</th>
-                      <th className="px-3 py-2 text-right">CGPA</th>
-                      <th className="px-3 py-2 text-right">ATS %</th>
-                      <th className="px-3 py-2 text-right">Skill Match</th>
-                      <th className="px-3 py-2 text-right">DSA / Sys / HR</th>
-                      <th className="pl-3 py-2">Status</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y hairline">
-                    {selectedCompareList.map((c) => (
-                      <tr key={c.applicationId}>
-                        <td className="py-3 pr-4 font-medium text-navy">{c.studentName}</td>
-                        <td className="px-3 py-3 text-navy-secondary">
-                          {c.department || '—'} {c.graduationYear ? `· ${c.graduationYear}` : ''}
-                        </td>
-                        <td className="px-3 py-3 text-right font-mono tabular-nums">
-                          {c.cgpa !== null ? c.cgpa.toFixed(2) : '—'}
-                        </td>
-                        <td className="px-3 py-3 text-right font-mono text-teal tabular-nums">
-                          {c.atsScore !== null ? `${Number(c.atsScore).toFixed(0)}%` : '—'}
-                        </td>
-                        <td className="px-3 py-3 text-right font-mono tabular-nums">
-                          {c.skillMatch.matchPercentage !== null ? `${c.skillMatch.matchPercentage}%` : '—'}
-                        </td>
-                        <td className="px-3 py-3 text-right font-mono tabular-nums">
-                          {c.dsaScore ?? '–'} / {c.systemDesignScore ?? '–'} / {c.hrScore ?? '–'}
-                        </td>
-                        <td className="pl-3 py-3">
-                          <ApplicationStatusBadge status={c.status} />
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+                {/* Right 7 cols: Sticky Evaluation Dossier */}
+                {activeApplicant && (() => {
+                  const allowedNext: ApplicationStatus[] =
+                    activeApplicant.status === 'APPLIED'
+                      ? ['SHORTLISTED', 'REJECTED']
+                      : activeApplicant.status === 'SHORTLISTED'
+                      ? ['SELECTED', 'REJECTED']
+                      : []
+                  const draft = evalDrafts[activeApplicant.applicationId] ?? {
+                    dsaScore: '',
+                    systemDesignScore: '',
+                    hrScore: '',
+                    evaluationSummary: '',
+                  }
+
+                  return (
+                    <div className="panel-surface space-y-5 rounded-xl p-6 lg:sticky lg:top-20 lg:col-span-7">
+                      <div className="flex flex-wrap items-start justify-between gap-3 border-b hairline pb-4">
+                        <div className="flex items-center gap-3.5">
+                          <ProfileAvatar
+                            name={activeApplicant.studentName}
+                            hasPhoto={activeApplicant.hasPhoto}
+                            photoUrl={activeApplicant.photoUrl}
+                            size="md"
+                          />
+                          <div>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <h2 className="text-lg font-semibold text-ink">
+                                {activeApplicant.studentName}
+                              </h2>
+                              <ApplicationStatusBadge status={activeApplicant.status} />
+                            </div>
+                            <p className="mt-0.5 text-xs text-ink-secondary">
+                              {activeApplicant.studentEmail}
+                              {activeApplicant.department ? ` · ${activeApplicant.department}` : ''}
+                              {activeApplicant.graduationYear ? ` · Class of ${activeApplicant.graduationYear}` : ''}
+                              {activeApplicant.cgpa !== null ? ` · CGPA ${activeApplicant.cgpa.toFixed(2)}` : ''}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2">
+                          {activeApplicant.hasResume && activeApplicant.resumeUrl && (
+                            <a
+                              href={activeApplicant.resumeUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="focus-ring inline-flex h-8 items-center gap-1.5 rounded-lg border border-cobalt-border bg-cobalt-soft px-3 text-xs font-medium text-cobalt hover:bg-cobalt hover:text-white"
+                            >
+                              <FileText className="h-3.5 w-3.5" />
+                              Resume
+                              <ExternalLink className="h-3 w-3" />
+                            </a>
+                          )}
+                          <span className="font-mono text-[11px] text-ink-muted tabular-nums">
+                            {formatDateTime(activeApplicant.appliedAt)}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <div className="rounded-lg border hairline bg-paper p-3.5">
+                          <div className="flex items-center justify-between text-xs">
+                            <span className="font-medium text-ink-secondary">Skill match</span>
+                            <span className="font-mono font-semibold text-cobalt tabular-nums">
+                              {activeApplicant.skillMatch.matchPercentage === null
+                                ? 'Open'
+                                : `${activeApplicant.skillMatch.matchPercentage}% (${activeApplicant.skillMatch.matchedCount}/${activeApplicant.skillMatch.requiredCount})`}
+                            </span>
+                          </div>
+                          <p className="mt-1.5 text-xs text-ink-secondary">
+                            {activeApplicant.skillMatch.explanation}
+                          </p>
+                        </div>
+
+                        <div className="rounded-lg border hairline bg-paper p-3.5">
+                          <div className="flex items-center justify-between text-xs">
+                            <span className="font-medium text-ink-secondary">Academic eligibility</span>
+                            <span
+                              className={cn(
+                                'inline-flex items-center gap-1 font-medium',
+                                activeApplicant.eligibility.eligible
+                                  ? 'text-signal-emerald'
+                                  : 'text-signal-ochre'
+                              )}
+                            >
+                              {activeApplicant.eligibility.eligible ? (
+                                <CheckCircle2 className="h-3.5 w-3.5" />
+                              ) : (
+                                <XCircle className="h-3.5 w-3.5" />
+                              )}
+                              {activeApplicant.eligibility.eligible ? 'Eligible' : 'Unmet'}
+                            </span>
+                          </div>
+                          <p className="mt-1.5 text-xs text-ink-secondary">
+                            {activeApplicant.eligibility.summary}
+                          </p>
+                        </div>
+                      </div>
+
+                      {activeApplicant.coverNote && (
+                        <p className="rounded-lg border hairline bg-paper px-3.5 py-2.5 text-xs text-ink-secondary">
+                          <span className="font-semibold text-ink">Candidate note:</span>{' '}
+                          {activeApplicant.coverNote}
+                        </p>
+                      )}
+
+                      {/* Scorecard */}
+                      <div className="rounded-xl border hairline bg-paper p-4">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-xs font-semibold text-ink">Interview scorecard (/10)</span>
+                          <button
+                            type="button"
+                            disabled={savingEvalId === activeApplicant.applicationId}
+                            onClick={() => handleSaveEvaluation(activeApplicant.applicationId)}
+                            className="focus-ring inline-flex h-7 items-center gap-1 rounded-lg border hairline bg-paper-card px-2.5 text-[11px] font-medium text-cobalt hover:bg-cobalt-soft disabled:opacity-50"
+                          >
+                            <Save className="h-3 w-3" />
+                            {savingEvalId === activeApplicant.applicationId ? 'Saving...' : 'Save scorecard'}
+                          </button>
+                        </div>
+                        <div className="mt-3 grid gap-2.5 sm:grid-cols-6">
+                          <label className="text-[11px] text-ink-muted">
+                            DSA
+                            <input
+                              type="number"
+                              min={0}
+                              max={10}
+                              value={draft.dsaScore}
+                              onChange={(e) =>
+                                setEvalDrafts((prev) => ({
+                                  ...prev,
+                                  [activeApplicant.applicationId]: { ...draft, dsaScore: e.target.value },
+                                }))
+                              }
+                              className="focus-ring mt-1 h-8 w-full rounded-lg border hairline bg-paper-card px-2 font-mono text-xs text-ink"
+                            />
+                          </label>
+                          <label className="text-[11px] text-ink-muted">
+                            Sys Design
+                            <input
+                              type="number"
+                              min={0}
+                              max={10}
+                              value={draft.systemDesignScore}
+                              onChange={(e) =>
+                                setEvalDrafts((prev) => ({
+                                  ...prev,
+                                  [activeApplicant.applicationId]: {
+                                    ...draft,
+                                    systemDesignScore: e.target.value,
+                                  },
+                                }))
+                              }
+                              className="focus-ring mt-1 h-8 w-full rounded-lg border hairline bg-paper-card px-2 font-mono text-xs text-ink"
+                            />
+                          </label>
+                          <label className="text-[11px] text-ink-muted">
+                            HR
+                            <input
+                              type="number"
+                              min={0}
+                              max={10}
+                              value={draft.hrScore}
+                              onChange={(e) =>
+                                setEvalDrafts((prev) => ({
+                                  ...prev,
+                                  [activeApplicant.applicationId]: { ...draft, hrScore: e.target.value },
+                                }))
+                              }
+                              className="focus-ring mt-1 h-8 w-full rounded-lg border hairline bg-paper-card px-2 font-mono text-xs text-ink"
+                            />
+                          </label>
+                          <label className="text-[11px] text-ink-muted sm:col-span-3">
+                            Evaluation note
+                            <input
+                              type="text"
+                              value={draft.evaluationSummary}
+                              onChange={(e) =>
+                                setEvalDrafts((prev) => ({
+                                  ...prev,
+                                  [activeApplicant.applicationId]: {
+                                    ...draft,
+                                    evaluationSummary: e.target.value,
+                                  },
+                                }))
+                              }
+                              placeholder="Round performance notes"
+                              className="focus-ring mt-1 h-8 w-full rounded-lg border hairline bg-paper-card px-2.5 text-xs text-ink"
+                            />
+                          </label>
+                        </div>
+                      </div>
+
+                      {activeApplicant.hiringRounds && activeApplicant.hiringRounds.length > 0 && (
+                        <div className="rounded-xl border hairline bg-paper p-4">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="text-xs font-medium text-ink-muted">
+                              Hiring rounds ({activeApplicant.hiringRounds.length} stages)
+                            </span>
+                            {activeApplicant.status === 'SHORTLISTED' &&
+                              (activeApplicant.currentRoundIndex ?? 0) <
+                                activeApplicant.hiringRounds.length - 1 && (
+                                <button
+                                  type="button"
+                                  disabled={updatingId === activeApplicant.applicationId}
+                                  onClick={() =>
+                                    handleTransition(
+                                      activeApplicant.applicationId,
+                                      'SHORTLISTED',
+                                      (activeApplicant.currentRoundIndex ?? 0) + 1
+                                    )
+                                  }
+                                  className="focus-ring inline-flex h-7 items-center rounded-lg border border-cobalt-border bg-cobalt-soft px-3 text-[11px] font-medium text-cobalt hover:bg-cobalt hover:text-white disabled:opacity-50"
+                                >
+                                  Advance to Round {(activeApplicant.currentRoundIndex ?? 0) + 2}
+                                </button>
+                              )}
+                          </div>
+                          <div className="mt-2.5 flex flex-wrap gap-1.5">
+                            {activeApplicant.hiringRounds.map((rnd, rIdx) => {
+                              const curIdx = activeApplicant.currentRoundIndex ?? 0
+                              const done =
+                                activeApplicant.status === 'SELECTED' ||
+                                (activeApplicant.status === 'SHORTLISTED' && rIdx < curIdx)
+                              const active =
+                                (activeApplicant.status === 'SHORTLISTED' && rIdx === curIdx) ||
+                                (activeApplicant.status === 'APPLIED' && rIdx === 0)
+                              return (
+                                <span
+                                  key={`${activeApplicant.applicationId}-rnd-${rIdx}`}
+                                  className={cn(
+                                    'rounded-md border px-2 py-0.5 text-[11px] font-medium',
+                                    done
+                                      ? 'border-signal-emerald-border bg-signal-emerald-soft text-signal-emerald'
+                                      : active
+                                      ? 'border-cobalt-border bg-cobalt-soft text-cobalt'
+                                      : 'hairline bg-paper-card text-ink-muted'
+                                  )}
+                                >
+                                  {rIdx + 1}. {rnd}
+                                </span>
+                              )
+                            })}
+                          </div>
+                        </div>
+                      )}
+
+                      {allowedNext.length > 0 && (
+                        <div className="flex flex-wrap items-center gap-2 border-t hairline pt-4">
+                          <input
+                            type="text"
+                            value={notes[activeApplicant.applicationId] || ''}
+                            onChange={(e) =>
+                              setNotes((prev) => ({
+                                ...prev,
+                                [activeApplicant.applicationId]: e.target.value,
+                              }))
+                            }
+                            placeholder="Optional status note for student timeline"
+                            className="focus-ring h-9 min-w-48 flex-1 rounded-lg border hairline bg-paper px-3 text-xs text-ink"
+                          />
+                          {allowedNext.map((target) => (
+                            <button
+                              key={target}
+                              type="button"
+                              disabled={updatingId === activeApplicant.applicationId}
+                              onClick={() => handleTransition(activeApplicant.applicationId, target)}
+                              className={cn(
+                                'focus-ring h-9 rounded-lg px-3.5 text-xs font-medium disabled:opacity-50',
+                                target === 'REJECTED'
+                                  ? 'border border-signal-crimson-border bg-signal-crimson-soft text-signal-crimson'
+                                  : 'bg-cobalt text-white hover:bg-cobalt-hover'
+                              )}
+                            >
+                              {target === 'SHORTLISTED'
+                                ? 'Shortlist'
+                                : target === 'SELECTED'
+                                ? 'Select candidate'
+                                : 'Reject'}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+
+                      <div className="border-t hairline pt-3">
+                        <p className="text-xs font-medium text-ink-muted">Status history</p>
+                        <ul className="mt-1.5 space-y-1 text-xs text-ink-secondary">
+                          {activeApplicant.history.map((h) => (
+                            <li key={h.id} className="flex flex-wrap items-center justify-between gap-2">
+                              <span>
+                                {h.fromStatus ? `${h.fromStatus} -> ${h.toStatus}` : h.toStatus} ·{' '}
+                                {h.changedByName}
+                                {h.note ? ` (${h.note})` : ''}
+                              </span>
+                              <span className="font-mono text-ink-muted tabular-nums">
+                                {formatDateTime(h.changedAt)}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    </div>
+                  )
+                })()}
               </div>
-            </div>
+            )}
           </div>
         )}
+
+        <MorphingDialog
+          open={showCompare && selectedCompareList.length >= 2}
+          onClose={() => setShowCompare(false)}
+          title={`Side-by-side comparison (${selectedCompareList.length})`}
+          subtitle="Compare academic standing, ATS compatibility, skill match, and round scorecards."
+          maxWidth="max-w-5xl"
+        >
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="border-b hairline text-ink-muted">
+                <tr>
+                  <th className="py-2 pr-4 font-medium">Candidate</th>
+                  <th className="px-3 py-2 font-medium">Branch / Year</th>
+                  <th className="px-3 py-2 text-right font-medium">CGPA</th>
+                  <th className="px-3 py-2 text-right font-medium">ATS %</th>
+                  <th className="px-3 py-2 text-right font-medium">Skill Match</th>
+                  <th className="px-3 py-2 text-right font-medium">DSA / Sys / HR</th>
+                  <th className="pl-3 py-2 font-medium">Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y hairline">
+                {selectedCompareList.map((c) => (
+                  <tr key={c.applicationId}>
+                    <td className="py-3 pr-4 font-semibold text-ink">{c.studentName}</td>
+                    <td className="px-3 py-3 text-ink-secondary">
+                      {c.department || '—'} {c.graduationYear ? `· ${c.graduationYear}` : ''}
+                    </td>
+                    <td className="px-3 py-3 text-right font-mono tabular-nums">
+                      {c.cgpa !== null ? c.cgpa.toFixed(2) : '—'}
+                    </td>
+                    <td className="px-3 py-3 text-right font-mono text-cobalt tabular-nums">
+                      {c.atsScore !== null ? `${Number(c.atsScore).toFixed(0)}%` : '—'}
+                    </td>
+                    <td className="px-3 py-3 text-right font-mono tabular-nums">
+                      {c.skillMatch.matchPercentage !== null ? `${c.skillMatch.matchPercentage}%` : '—'}
+                    </td>
+                    <td className="px-3 py-3 text-right font-mono tabular-nums">
+                      {c.dsaScore ?? '–'} / {c.systemDesignScore ?? '–'} / {c.hrScore ?? '–'}
+                    </td>
+                    <td className="pl-3 py-3">
+                      <ApplicationStatusBadge status={c.status} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </MorphingDialog>
       </div>
-    </AppShell>
+    </WorkspaceShell>
   )
 }

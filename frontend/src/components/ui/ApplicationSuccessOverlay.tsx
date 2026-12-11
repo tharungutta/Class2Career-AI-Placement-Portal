@@ -1,9 +1,6 @@
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { Link } from 'react-router-dom'
-import { ArrowRight, Sparkles, X } from 'lucide-react'
-import { BlurText } from '@/components/ui/BlurText'
-import { ShimmerButton } from '@/components/ui/ShimmerButton'
-import { SpotlightCard } from '@/components/ui/SpotlightCard'
+import { ArrowRight, Check, Sparkles, X } from 'lucide-react'
 
 interface ApplicationSuccessOverlayProps {
   open: boolean
@@ -13,19 +10,6 @@ interface ApplicationSuccessOverlayProps {
   onClose: () => void
 }
 
-const SPARKS = [
-  { x: -64, y: -46, delay: 0.12, color: 'bg-teal' },
-  { x: 68, y: -40, delay: 0.16, color: 'bg-saffron' },
-  { x: -72, y: 24, delay: 0.2, color: 'bg-saffron' },
-  { x: 74, y: 30, delay: 0.18, color: 'bg-teal' },
-  { x: 0, y: -72, delay: 0.1, color: 'bg-emerald-500' },
-  { x: -34, y: 66, delay: 0.24, color: 'bg-teal' },
-  { x: 38, y: 62, delay: 0.22, color: 'bg-saffron' },
-]
-
-/**
- * Celebratory Motion Primitives overlay displayed right after submitting an application.
- */
 export function ApplicationSuccessOverlay({
   open,
   postingTitle,
@@ -42,116 +26,71 @@ export function ApplicationSuccessOverlay({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-navy/50 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-obsidian/55 p-4 backdrop-blur-[2px]"
           role="dialog"
           aria-modal="true"
           aria-labelledby="applied-success-heading"
         >
           <motion.div
-            initial={reducedMotion ? false : { opacity: 0, scale: 0.9, y: 20 }}
+            initial={reducedMotion ? false : { opacity: 0, scale: 0.96, y: 10 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.94, y: 12 }}
-            transition={{ type: 'spring', stiffness: 280, damping: 22 }}
-            className="w-full max-w-md"
+            exit={{ opacity: 0, scale: 0.96, y: 8 }}
+            transition={{ duration: reducedMotion ? 0 : 0.22, ease: [0.22, 1, 0.36, 1] }}
+            className="relative w-full max-w-md rounded-2xl border hairline bg-paper-card p-7 text-center shadow-2xl"
           >
-            <SpotlightCard className="relative p-7 text-center sm:p-8">
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close application confirmation"
+              className="focus-ring absolute right-4 top-4 flex h-8 w-8 items-center justify-center rounded-lg border hairline bg-paper text-ink-muted hover:bg-paper-muted hover:text-ink"
+            >
+              <X className="h-4 w-4" strokeWidth={1.6} />
+            </button>
+
+            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-xl border border-signal-emerald-border bg-signal-emerald-soft text-signal-emerald">
+              <Check className="h-7 w-7" strokeWidth={2.2} />
+            </div>
+
+            <p className="mt-4 font-mono text-xs font-medium text-signal-emerald">
+              ATS verified submission
+            </p>
+            <h2
+              id="applied-success-heading"
+              className="mt-1.5 font-display text-xl font-bold tracking-tight text-ink"
+            >
+              Application submitted
+            </h2>
+            <p className="mt-2 text-sm text-ink-secondary">
+              Your application for <span className="font-medium text-ink">{postingTitle}</span> at{' '}
+              <span className="font-medium text-ink">{companyName}</span> is now live in your tracker.
+            </p>
+
+            <div className="mt-6 flex flex-col gap-2.5">
               <button
                 type="button"
-                onClick={onClose}
-                aria-label="Close application confirmation"
-                className="focus-ring absolute right-4 top-4 flex h-8 w-8 items-center justify-center rounded-full border hairline bg-surface-canvas text-navy-muted hover:bg-surface-muted hover:text-navy"
+                onClick={onOpenRoadmap}
+                className="focus-ring inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-lg bg-cobalt px-4 text-sm font-medium text-white transition-colors hover:bg-cobalt-hover"
               >
-                <X className="h-4 w-4" strokeWidth={1.75} />
+                <Sparkles className="h-4 w-4" strokeWidth={1.6} />
+                Open AI preparation roadmap
               </button>
-
-              <div className="relative mx-auto flex h-24 w-24 items-center justify-center">
-                {!reducedMotion && (
-                  <>
-                    <motion.span
-                      aria-hidden="true"
-                      initial={{ scale: 0.7, opacity: 0.65 }}
-                      animate={{ scale: 1.55, opacity: 0 }}
-                      transition={{ duration: 1.4, repeat: Infinity, ease: 'easeOut' }}
-                      className="absolute inset-0 rounded-full border-2 border-teal/40"
-                    />
-                    <motion.span
-                      aria-hidden="true"
-                      initial={{ scale: 0.8, opacity: 0.5 }}
-                      animate={{ scale: 1.85, opacity: 0 }}
-                      transition={{ duration: 1.4, delay: 0.35, repeat: Infinity, ease: 'easeOut' }}
-                      className="absolute inset-0 rounded-full border border-saffron/45"
-                    />
-                    {SPARKS.map((s, idx) => (
-                      <motion.span
-                        key={idx}
-                        aria-hidden="true"
-                        initial={{ x: 0, y: 0, scale: 0, opacity: 0 }}
-                        animate={{ x: s.x, y: s.y, scale: [0, 1.25, 0.8], opacity: [0, 1, 0] }}
-                        transition={{ duration: 0.95, delay: s.delay, ease: 'easeOut' }}
-                        className={`absolute h-2.5 w-2.5 rounded-full ${s.color}`}
-                      />
-                    ))}
-                  </>
-                )}
-
-                <div className="relative z-10 flex h-20 w-20 items-center justify-center rounded-full bg-gradient-to-br from-teal to-emerald-600 text-white shadow-lg ring-4 ring-teal-soft">
-                  <svg viewBox="0 0 36 36" className="h-10 w-10" fill="none">
-                    <motion.path
-                      d="M9 18.5L15.2 24.5L27 12"
-                      stroke="white"
-                      strokeWidth="3.2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      initial={reducedMotion ? false : { pathLength: 0 }}
-                      animate={{ pathLength: 1 }}
-                      transition={{ duration: 0.45, delay: 0.15, ease: 'easeOut' }}
-                    />
-                  </svg>
-                </div>
-              </div>
-
-              <div className="mt-4 inline-flex items-center gap-1.5 rounded-full border border-saffron-border bg-saffron-soft px-3 py-1 text-xs font-medium text-saffron-deep">
-                <Sparkles className="h-3.5 w-3.5" strokeWidth={1.75} />
-                ATS Verified Submission
-              </div>
-
-              <BlurText
-                as="h2"
-                text="Applied successfully!"
-                className="mt-3 justify-center text-2xl font-semibold tracking-tight text-navy"
-              />
-              <p className="mt-2 text-sm text-navy-secondary">
-                Your application for <span className="font-medium text-navy">{postingTitle}</span>{' '}
-                at <span className="font-medium text-navy">{companyName}</span> has been recorded.
-              </p>
-
-              <div className="mt-6 flex flex-col gap-2.5">
-                <ShimmerButton
-                  type="button"
-                  onClick={onOpenRoadmap}
-                  className="w-full rounded-full"
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <Link
+                  to="/student/applications"
+                  className="focus-ring inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-lg bg-obsidian px-4 text-xs font-medium text-white hover:bg-obsidian-muted"
                 >
-                  <Sparkles className="h-4 w-4" strokeWidth={1.7} />
-                  Open AI Preparation Roadmap
-                </ShimmerButton>
-                <div className="flex flex-col gap-2 sm:flex-row">
-                  <Link
-                    to="/student/applications"
-                    className="focus-ring inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-full border hairline bg-navy px-4 text-xs font-medium text-white hover:bg-navy/90"
-                  >
-                    Track status
-                    <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.7} />
-                  </Link>
-                  <button
-                    type="button"
-                    onClick={onClose}
-                    className="focus-ring inline-flex h-10 flex-1 items-center justify-center rounded-full border hairline bg-surface-canvas px-4 text-xs font-medium text-navy hover:bg-surface-muted"
-                  >
-                    View timeline
-                  </button>
-                </div>
+                  Track status
+                  <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.6} />
+                </Link>
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="focus-ring inline-flex h-9 flex-1 items-center justify-center rounded-lg border hairline bg-paper px-4 text-xs font-medium text-ink hover:bg-paper-muted"
+                >
+                  Stay on role
+                </button>
               </div>
-            </SpotlightCard>
+            </div>
           </motion.div>
         </motion.div>
       )}

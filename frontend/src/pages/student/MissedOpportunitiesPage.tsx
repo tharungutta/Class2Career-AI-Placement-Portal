@@ -2,10 +2,8 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowRight, CalendarX2, ClockAlert, MapPin, Sparkles } from 'lucide-react'
 import { studentApi } from '@/api/endpoints'
-import { AppShell } from '@/components/layout/AppShell'
+import { WorkspaceShell } from '@/components/layout/WorkspaceShell'
 import { AiPrepRoadmapModal } from '@/components/ui/AiPrepRoadmapModal'
-import { InViewFade } from '@/components/ui/InViewFade'
-import { SpotlightCard } from '@/components/ui/SpotlightCard'
 import { EligibilityBadge, PostingTypeLabel } from '@/components/ui/StatusBadge'
 import { EmptyState, ErrorBanner, LoadingState } from '@/components/ui/States'
 import { formatDate } from '@/lib/utils'
@@ -39,31 +37,29 @@ export function MissedOpportunitiesPage() {
   }, [loadMissed])
 
   return (
-    <AppShell
+    <WorkspaceShell
       title="Missed opportunities"
-      subtitle="Published roles whose application deadline passed before you applied. Review required skills and prepare early for upcoming drives."
+      subtitle="Closed-deadline postings archived separately so you can inspect required skills and prepare early."
       actions={
         <Link
           to="/opportunities"
-          className="focus-ring inline-flex h-9 items-center gap-1.5 rounded-full border hairline bg-surface-card px-4 text-xs font-medium text-navy transition-colors hover:border-teal/40 hover:bg-teal-soft/50 hover:text-teal"
+          className="focus-ring inline-flex h-9 items-center gap-1.5 rounded-lg border hairline bg-paper-card px-3.5 text-xs font-medium text-ink hover:bg-paper-muted"
         >
-          Browse open opportunities
-          <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.6} />
+          Open opportunities
+          <ArrowRight className="h-3.5 w-3.5" />
         </Link>
       }
     >
-      <div className="space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-amber-200 bg-amber-50/75 px-5 py-4 text-xs text-amber-900">
-          <div className="flex items-start gap-3">
-            <ClockAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" strokeWidth={1.75} />
-            <div>
-              <p className="font-medium text-navy">
-                Deadlines completed ({postings.length} closed role{postings.length === 1 ? '' : 's'})
-              </p>
-              <p className="mt-0.5 text-navy-secondary">
-                Applications are closed for these roles. Use AI Prep or inspect skill gaps so you are ready when similar cohorts open next.
-              </p>
-            </div>
+      <div className="space-y-5">
+        <div className="flex items-start gap-3 rounded-xl border border-signal-ochre-border bg-signal-ochre-soft px-4 py-3.5 text-xs">
+          <ClockAlert className="mt-0.5 h-4 w-4 shrink-0 text-signal-ochre" strokeWidth={1.7} />
+          <div>
+            <p className="font-semibold text-ink">
+              Archived deadlines ({postings.length} closed role{postings.length === 1 ? '' : 's'})
+            </p>
+            <p className="mt-0.5 text-ink-secondary">
+              Use AI Prep or inspect skill gaps on these roles so you are verified ahead of similar upcoming drives.
+            </p>
           </div>
         </div>
 
@@ -74,112 +70,100 @@ export function MissedOpportunitiesPage() {
         ) : postings.length === 0 ? (
           <EmptyState
             title="No missed opportunities"
-            description="Every published opportunity with a past deadline is either applied to or none have closed yet."
+            description="No published opportunities have closed without your application."
             action={
               <Link
                 to="/opportunities"
-                className="focus-ring inline-flex h-9 items-center rounded-xl bg-teal px-4 text-xs font-medium text-white hover:bg-teal-hover"
+                className="focus-ring inline-flex h-9 items-center rounded-lg bg-cobalt px-4 text-xs font-medium text-white hover:bg-cobalt-hover"
               >
                 Explore open roles
               </Link>
             }
           />
         ) : (
-          <div className="grid gap-4 md:grid-cols-2">
-            {postings.map((posting, idx) => {
+          <div className="panel-surface divide-y hairline overflow-hidden rounded-xl">
+            {postings.map((posting) => {
               const daysAgo = Math.abs(posting.daysRemaining ?? 1)
               return (
-                <InViewFade key={posting.id} delay={Math.min(idx * 0.04, 0.2)}>
-                  <SpotlightCard className="flex h-full flex-col justify-between p-6">
-                    <div>
-                      <div className="flex flex-wrap items-start justify-between gap-2">
-                        <div>
-                          <div className="flex flex-wrap items-center gap-2">
-                            <h2 className="text-base font-medium text-navy">{posting.title}</h2>
-                            <PostingTypeLabel type={posting.postingType} />
-                          </div>
-                          <p className="mt-0.5 text-sm text-navy-secondary">{posting.companyName}</p>
-                        </div>
-
-                        <span className="inline-flex items-center gap-1 rounded-full border border-rose-200 bg-rose-50 px-2.5 py-0.5 font-mono text-[11px] font-medium text-rose-700 tabular-nums">
-                          <CalendarX2 className="h-3 w-3" strokeWidth={1.6} />
-                          Closed · {daysAgo}d ago
-                        </span>
-                      </div>
-
-                      <div className="mt-3 flex flex-wrap items-center gap-3 text-xs text-navy-secondary">
-                        <span className="inline-flex items-center gap-1">
-                          <MapPin className="h-3.5 w-3.5 text-navy-muted" strokeWidth={1.5} />
-                          {posting.location}
-                        </span>
-                        {posting.compensation && (
-                          <span className="font-mono text-navy-muted tabular-nums">
-                            {posting.compensation}
-                          </span>
-                        )}
-                        {posting.applicationDeadline && (
-                          <span className="font-mono text-[11px] text-navy-muted tabular-nums">
-                            Deadline {formatDate(posting.applicationDeadline)}
-                          </span>
-                        )}
-                      </div>
-
-                      <div className="mt-4 flex flex-wrap gap-1.5">
-                        {posting.requiredSkills.length === 0 ? (
-                          <span className="text-xs text-navy-muted">No required skills specified.</span>
-                        ) : (
-                          posting.requiredSkills.map((skill) => (
-                            <span
-                              key={skill.id}
-                              className="rounded-lg border hairline bg-surface-canvas px-2 py-0.5 text-xs text-navy-secondary"
-                            >
-                              {skill.name}
-                            </span>
-                          ))
-                        )}
-                      </div>
+                <div
+                  key={posting.id}
+                  className="flex flex-col justify-between gap-4 p-5 lg:flex-row lg:items-center"
+                >
+                  <div className="min-w-0 flex-1 space-y-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-mono text-xs font-semibold text-ink-secondary">
+                        {posting.companyName}
+                      </span>
+                      <PostingTypeLabel type={posting.postingType} />
+                      <span className="inline-flex items-center gap-1 rounded-md border border-signal-crimson-border bg-signal-crimson-soft px-2 py-0.5 font-mono text-[11px] font-medium text-signal-crimson tabular-nums">
+                        <CalendarX2 className="h-3 w-3" />
+                        Closed {daysAgo}d ago
+                      </span>
                     </div>
 
-                    <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t hairline pt-4">
-                      <div className="flex flex-wrap items-center gap-2 text-xs">
-                        {posting.skillMatch && (
-                          <span className="rounded-lg border border-teal-border bg-teal-soft px-2 py-0.5 font-mono font-medium text-teal tabular-nums">
-                            {posting.skillMatch.matchPercentage === null
-                              ? 'No skills specified'
-                              : `${posting.skillMatch.matchPercentage}% match`}
-                          </span>
-                        )}
-                        {posting.eligibility && posting.eligibility.hasCriteria && (
-                          <EligibilityBadge eligible={posting.eligibility.eligible} />
-                        )}
-                      </div>
+                    <h2 className="text-base font-semibold text-ink">{posting.title}</h2>
 
-                      <div className="flex flex-wrap items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setAiRoadmapTarget({
-                              id: posting.id,
-                              title: posting.title,
-                              companyName: posting.companyName,
-                            })
-                          }
-                          className="focus-ring inline-flex items-center gap-1 rounded-full border border-saffron-border bg-saffron-soft px-3 py-1 text-xs font-medium text-saffron-deep hover:bg-saffron/20"
-                        >
-                          <Sparkles className="h-3 w-3" strokeWidth={1.7} />
-                          AI Prep
-                        </button>
-                        <Link
-                          to={`/opportunities/${posting.id}`}
-                          className="focus-ring inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-xs font-medium text-teal hover:bg-teal-soft/60"
-                        >
-                          Inspect skill gap
-                          <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.5} />
-                        </Link>
-                      </div>
+                    <div className="flex flex-wrap items-center gap-3 text-xs text-ink-secondary">
+                      <span className="inline-flex items-center gap-1">
+                        <MapPin className="h-3.5 w-3.5 text-ink-muted" />
+                        {posting.location}
+                      </span>
+                      {posting.compensation && (
+                        <span className="font-mono text-ink tabular-nums">{posting.compensation}</span>
+                      )}
+                      {posting.applicationDeadline && (
+                        <span className="font-mono text-[11px] text-ink-muted tabular-nums">
+                          Deadline {formatDate(posting.applicationDeadline)}
+                        </span>
+                      )}
                     </div>
-                  </SpotlightCard>
-                </InViewFade>
+
+                    <div className="flex flex-wrap gap-1.5">
+                      {posting.requiredSkills.map((skill) => (
+                        <span
+                          key={skill.id}
+                          className="rounded-md border hairline bg-paper px-2 py-0.5 text-xs text-ink-secondary"
+                        >
+                          {skill.name}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="flex shrink-0 flex-wrap items-center gap-2.5">
+                    {posting.skillMatch && (
+                      <span className="rounded-md border border-cobalt-border bg-cobalt-soft px-2.5 py-1 font-mono text-xs font-medium text-cobalt tabular-nums">
+                        {posting.skillMatch.matchPercentage === null
+                          ? 'Open skills'
+                          : `${posting.skillMatch.matchPercentage}% match`}
+                      </span>
+                    )}
+                    {posting.eligibility && posting.eligibility.hasCriteria && (
+                      <EligibilityBadge eligible={posting.eligibility.eligible} />
+                    )}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setAiRoadmapTarget({
+                          id: posting.id,
+                          title: posting.title,
+                          companyName: posting.companyName,
+                        })
+                      }
+                      className="focus-ring inline-flex h-8 items-center gap-1 rounded-lg border hairline bg-paper px-3 text-xs font-medium text-ink hover:bg-paper-muted"
+                    >
+                      <Sparkles className="h-3.5 w-3.5 text-cobalt" />
+                      AI Prep
+                    </button>
+                    <Link
+                      to={`/opportunities/${posting.id}`}
+                      className="focus-ring inline-flex h-8 items-center gap-1 rounded-lg bg-obsidian px-3 text-xs font-medium text-white hover:bg-obsidian-muted"
+                    >
+                      Skill gap
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </Link>
+                  </div>
+                </div>
               )
             })}
           </div>
@@ -192,6 +176,6 @@ export function MissedOpportunitiesPage() {
           onClose={() => setAiRoadmapTarget(null)}
         />
       </div>
-    </AppShell>
+    </WorkspaceShell>
   )
 }

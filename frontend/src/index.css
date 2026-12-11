@@ -5,32 +5,37 @@
 @layer base {
   :root {
     color-scheme: light;
-    --surface-canvas: #faf7f2;
-    --surface-card: #ffffff;
-    --surface-muted: #f4efe6;
-    --ink-primary: #0f1b2d;
-    --ink-secondary: #415067;
-    --ink-muted: #66758b;
-    --accent-teal: #0f766e;
-    --accent-saffron: #d97706;
-    --border-hairline: rgba(15, 27, 45, 0.09);
+    --bg-paper: #f3f1ec;
+    --bg-card: #fcfbf8;
+    --bg-muted: #e9e6df;
+    --bg-obsidian: #1e293b;
+    --ink-primary: #111827;
+    --ink-secondary: #4b5563;
+    --ink-muted: #6b7280;
+    --accent-signal: #dc3e26;
+    --border-hairline: rgba(17, 24, 39, 0.1);
   }
 
   html {
-    font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
-    background-color: var(--surface-canvas);
+    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    background-color: var(--bg-paper);
     color: var(--ink-primary);
+    scroll-behavior: smooth;
   }
 
   body {
     margin: 0;
     min-height: 100vh;
-    background-color: var(--surface-canvas);
-    background-image:
-      radial-gradient(ellipse 80% 50% at 15% -10%, rgba(217, 119, 6, 0.06), transparent 60%),
-      radial-gradient(ellipse 65% 45% at 85% 0%, rgba(15, 118, 110, 0.06), transparent 60%);
+    background-color: var(--bg-paper);
     color: var(--ink-primary);
-    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: 'Bricolage Grotesque', 'Plus Jakarta Sans', system-ui, sans-serif;
   }
 }
 
@@ -39,32 +44,59 @@
 }
 
 .hairline {
-  border-color: rgba(15, 27, 45, 0.09);
+  border-color: var(--border-hairline);
 }
 
 .focus-ring:focus-visible {
-  outline: 2px solid #0f766e;
+  outline: 2px solid #dc3e26;
   outline-offset: 2px;
 }
 
-.card-elevated {
-  box-shadow: 0 1px 2px rgba(15, 27, 45, 0.04), 0 8px 24px -8px rgba(15, 27, 45, 0.06);
+.panel-surface {
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-hairline);
+  box-shadow: 0 1px 2px rgba(17, 18, 20, 0.04);
+}
+
+.panel-elevated {
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-hairline);
+  box-shadow:
+    0 2px 4px rgba(17, 18, 20, 0.04),
+    0 20px 44px -20px rgba(17, 18, 20, 0.16);
+}
+
+.editorial-grid-bg {
+  background-image:
+    linear-gradient(to right, rgba(17, 18, 20, 0.055) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(17, 18, 20, 0.055) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+.dot-grid-subtle {
+  background-image: radial-gradient(rgba(15, 23, 42, 0.14) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+
+@keyframes c2cBootBar {
+  0% {
+    transform: translateX(-110%);
+  }
+  100% {
+    transform: translateX(230%);
+  }
 }
 
 @media (prefers-contrast: more) {
   :root {
-    --ink-primary: #060b14;
-    --ink-secondary: #1e293b;
-    --ink-muted: #334155;
-    --border-hairline: rgba(15, 27, 45, 0.24);
-  }
-
-  .hairline {
-    border-color: rgba(15, 27, 45, 0.24);
+    --ink-primary: #000000;
+    --ink-secondary: #1f2328;
+    --ink-muted: #3b4048;
+    --border-hairline: rgba(17, 18, 20, 0.28);
   }
 
   .focus-ring:focus-visible {
-    outline: 3px solid #0f766e;
+    outline: 3px solid #dc3e26;
     outline-offset: 2px;
   }
 }
@@ -78,52 +110,4 @@
     transition-duration: 0.001ms !important;
     scroll-behavior: auto !important;
   }
-}
-
-@keyframes pp-logo-float {
-  0%,
-  100% {
-    transform: translateY(0px) scale(1);
-  }
-  50% {
-    transform: translateY(-5px) scale(1.03);
-  }
-}
-
-@keyframes pp-dot-bounce {
-  0%,
-  75%,
-  100% {
-    transform: translateY(0px) scale(1);
-    opacity: 0.85;
-  }
-  35% {
-    transform: translateY(-13px) scale(1.18);
-    opacity: 1;
-  }
-}
-
-@keyframes pp-shadow-pulse {
-  0%,
-  75%,
-  100% {
-    transform: scaleX(1);
-    opacity: 0.22;
-  }
-  35% {
-    transform: scaleX(0.6);
-    opacity: 0.08;
-  }
-}
-
-.pp-logo-float {
-  animation: pp-logo-float 2.4s ease-in-out infinite;
-}
-
-.pp-dot-bounce {
-  animation: pp-dot-bounce 1.2s cubic-bezier(0.28, 0.84, 0.42, 1) infinite;
-}
-
-.pp-shadow-pulse {
-  animation: pp-shadow-pulse 1.2s cubic-bezier(0.28, 0.84, 0.42, 1) infinite;
 }

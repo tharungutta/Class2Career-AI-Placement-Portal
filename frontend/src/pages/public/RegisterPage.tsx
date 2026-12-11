@@ -1,15 +1,11 @@
 import React, { useState } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
-import { ArrowLeft, Eye, EyeOff } from 'lucide-react'
+import { ArrowLeft, CheckCircle2, Eye, EyeOff } from 'lucide-react'
 import { useAuth, dashboardPathForRole } from '@/context/AuthContext'
 import { ApiError } from '@/api/client'
-import { AnimatedTabs } from '@/components/ui/AnimatedTabs'
-import { BlurText } from '@/components/ui/BlurText'
+import { AnimatedTabs } from '@/components/ui/MotionPrimitives'
 import { BrandLogo } from '@/components/ui/BrandLogo'
 import { GoogleSignInButton } from '@/components/ui/GoogleSignInButton'
-import { ShimmerButton } from '@/components/ui/ShimmerButton'
-import { SpotlightCard } from '@/components/ui/SpotlightCard'
-import { SubtleHeroGrid } from '@/components/ui/SubtleHeroGrid'
 import { ErrorBanner } from '@/components/ui/States'
 
 const ROLE_TABS = [
@@ -65,27 +61,60 @@ export function RegisterPage() {
   }
 
   return (
-    <SubtleHeroGrid>
-      <div className="flex min-h-screen flex-col justify-center px-4 py-12">
+    <div className="min-h-screen bg-paper lg:grid lg:grid-cols-12">
+      <aside className="hidden bg-gradient-to-br from-slate-900 via-[#1E293B] to-slate-800 p-10 text-white lg:col-span-5 lg:flex lg:flex-col lg:justify-between">
+        <div>
+          <Link to="/" className="focus-ring inline-flex rounded-lg">
+            <BrandLogo size="lg" inverted />
+          </Link>
+
+          <div className="mt-12 max-w-md">
+            <h2 className="font-display text-4xl font-extrabold leading-tight tracking-tight text-white">
+              Class <span className="font-serif font-normal italic text-slate-300">to</span>{' '}
+              <span className="text-cobalt">Career</span>
+            </h2>
+            <p className="mt-3 text-base leading-relaxed text-slate-300">
+              Set up your student or recruiter workspace in seconds.
+            </p>
+            <ul className="mt-8 space-y-3 text-sm text-slate-300">
+              {[
+                'Students: unlock ATS resume scanning & 20-MCQ proctoring',
+                'Recruiters: prepare postings and verify your company profile',
+                'Placement officer accounts are provisioned by backend config',
+              ].map((item) => (
+                <li key={item} className="flex items-start gap-2.5">
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" strokeWidth={1.8} />
+                  <span>{item}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+
+        <p className="font-mono text-xs text-slate-400">
+          Direct MySQL persistence · Zero mock data
+        </p>
+      </aside>
+
+      <main className="flex flex-col justify-center px-4 py-10 sm:px-8 lg:col-span-7">
         <div className="mx-auto w-full max-w-lg">
           <div className="flex items-center justify-between gap-3">
-            <Link to="/" className="focus-ring inline-flex items-center rounded-full px-1 py-1">
-              <BrandLogo size="md" />
+            <Link to="/" className="focus-ring rounded-lg lg:hidden">
+              <BrandLogo size="sm" />
             </Link>
-
             <Link
               to="/"
-              className="focus-ring inline-flex h-9 items-center gap-1.5 rounded-full border hairline bg-surface-card px-3.5 text-xs font-medium text-navy shadow-sm transition-colors hover:border-teal/40 hover:bg-surface-muted"
+              className="focus-ring ml-auto inline-flex h-8 items-center gap-1.5 rounded-lg border hairline bg-paper-card px-3 text-xs font-medium text-ink-secondary hover:bg-paper-muted hover:text-ink"
             >
-              <ArrowLeft className="h-3.5 w-3.5 text-teal" strokeWidth={1.75} />
-              Back to home
+              <ArrowLeft className="h-3.5 w-3.5" strokeWidth={1.6} />
+              Home
             </Link>
           </div>
 
-          <SpotlightCard className="mt-6 rounded-3xl p-7">
-            <BlurText text="Create account" className="text-2xl font-medium tracking-tight text-navy" />
-            <p className="mt-1 text-sm text-navy-secondary">
-              Register as a student or recruiter. Placement officer accounts are provisioned by backend configuration.
+          <div className="panel-elevated mt-6 rounded-2xl p-6 sm:p-8">
+            <h1 className="text-xl font-semibold tracking-tight text-ink">Create account</h1>
+            <p className="mt-1 text-sm text-ink-secondary">
+              Register as a student or recruiter. Placement officer accounts are provisioned separately.
             </p>
 
             {error && (
@@ -106,7 +135,7 @@ export function RegisterPage() {
 
             <form onSubmit={handleSubmit} className="mt-5 space-y-4">
               <div>
-                <label htmlFor="reg-name" className="block text-sm font-medium text-navy">
+                <label htmlFor="reg-name" className="block text-sm font-medium text-ink">
                   Full name
                 </label>
                 <input
@@ -115,12 +144,12 @@ export function RegisterPage() {
                   required
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
-                  className="focus-ring mt-1.5 h-10 w-full rounded-xl border hairline bg-surface-canvas px-3 text-sm text-navy"
+                  className="focus-ring mt-1.5 h-10 w-full rounded-lg border hairline bg-paper px-3 text-sm text-ink"
                 />
               </div>
 
               <div>
-                <label htmlFor="reg-email" className="block text-sm font-medium text-navy">
+                <label htmlFor="reg-email" className="block text-sm font-medium text-ink">
                   Email address
                 </label>
                 <input
@@ -129,12 +158,12 @@ export function RegisterPage() {
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className="focus-ring mt-1.5 h-10 w-full rounded-xl border hairline bg-surface-canvas px-3 text-sm text-navy"
+                  className="focus-ring mt-1.5 h-10 w-full rounded-lg border hairline bg-paper px-3 text-sm text-ink"
                 />
               </div>
 
               <div>
-                <label htmlFor="reg-password" className="block text-sm font-medium text-navy">
+                <label htmlFor="reg-password" className="block text-sm font-medium text-ink">
                   Password (minimum 8 characters)
                 </label>
                 <div className="relative mt-1.5">
@@ -145,18 +174,18 @@ export function RegisterPage() {
                     minLength={8}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    className="focus-ring h-10 w-full rounded-2xl border hairline bg-surface-canvas pl-3 pr-10 text-sm text-navy"
+                    className="focus-ring h-10 w-full rounded-lg border hairline bg-paper pl-3 pr-10 text-sm text-ink"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword((prev) => !prev)}
                     aria-label={showPassword ? 'Hide password' : 'Show password'}
-                    className="focus-ring absolute right-1.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-navy-muted hover:bg-surface-muted hover:text-navy"
+                    className="focus-ring absolute right-2 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-md text-ink-muted hover:bg-paper-muted hover:text-ink"
                   >
                     {showPassword ? (
-                      <EyeOff className="h-4 w-4" strokeWidth={1.7} />
+                      <EyeOff className="h-4 w-4" strokeWidth={1.6} />
                     ) : (
-                      <Eye className="h-4 w-4" strokeWidth={1.7} />
+                      <Eye className="h-4 w-4" strokeWidth={1.6} />
                     )}
                   </button>
                 </div>
@@ -164,7 +193,7 @@ export function RegisterPage() {
 
               {role === 'RECRUITER' ? (
                 <div>
-                  <label htmlFor="reg-company" className="block text-sm font-medium text-navy">
+                  <label htmlFor="reg-company" className="block text-sm font-medium text-ink">
                     Company name
                   </label>
                   <input
@@ -173,13 +202,13 @@ export function RegisterPage() {
                     required
                     value={companyName}
                     onChange={(e) => setCompanyName(e.target.value)}
-                    className="focus-ring mt-1.5 h-10 w-full rounded-xl border hairline bg-surface-canvas px-3 text-sm text-navy"
+                    className="focus-ring mt-1.5 h-10 w-full rounded-lg border hairline bg-paper px-3 text-sm text-ink"
                   />
                 </div>
               ) : (
                 <div className="grid gap-3 sm:grid-cols-3">
-                  <div className="sm:col-span-1">
-                    <label htmlFor="reg-dept" className="block text-sm font-medium text-navy">
+                  <div>
+                    <label htmlFor="reg-dept" className="block text-sm font-medium text-ink">
                       Department
                     </label>
                     <input
@@ -188,11 +217,11 @@ export function RegisterPage() {
                       value={department}
                       onChange={(e) => setDepartment(e.target.value)}
                       placeholder="Computer Science"
-                      className="focus-ring mt-1.5 h-10 w-full rounded-xl border hairline bg-surface-canvas px-3 text-sm text-navy"
+                      className="focus-ring mt-1.5 h-10 w-full rounded-lg border hairline bg-paper px-3 text-sm text-ink"
                     />
                   </div>
                   <div>
-                    <label htmlFor="reg-year" className="block text-sm font-medium text-navy">
+                    <label htmlFor="reg-year" className="block text-sm font-medium text-ink">
                       Graduation year
                     </label>
                     <input
@@ -202,11 +231,11 @@ export function RegisterPage() {
                       max={2035}
                       value={graduationYear}
                       onChange={(e) => setGraduationYear(e.target.value)}
-                      className="focus-ring mt-1.5 h-10 w-full rounded-xl border hairline bg-surface-canvas px-3 text-sm text-navy tabular-nums"
+                      className="focus-ring mt-1.5 h-10 w-full rounded-lg border hairline bg-paper px-3 text-sm text-ink tabular-nums"
                     />
                   </div>
                   <div>
-                    <label htmlFor="reg-cgpa" className="block text-sm font-medium text-navy">
+                    <label htmlFor="reg-cgpa" className="block text-sm font-medium text-ink">
                       CGPA
                     </label>
                     <input
@@ -218,15 +247,19 @@ export function RegisterPage() {
                       value={cgpa}
                       onChange={(e) => setCgpa(e.target.value)}
                       placeholder="8.20"
-                      className="focus-ring mt-1.5 h-10 w-full rounded-xl border hairline bg-surface-canvas px-3 text-sm text-navy tabular-nums"
+                      className="focus-ring mt-1.5 h-10 w-full rounded-lg border hairline bg-paper px-3 text-sm text-ink tabular-nums"
                     />
                   </div>
                 </div>
               )}
 
-              <ShimmerButton type="submit" disabled={submitting} className="w-full">
+              <button
+                type="submit"
+                disabled={submitting}
+                className="focus-ring flex h-10 w-full items-center justify-center rounded-lg bg-cobalt text-sm font-medium text-white transition-colors hover:bg-cobalt-hover disabled:opacity-50"
+              >
                 {submitting ? 'Creating account...' : 'Create account'}
-              </ShimmerButton>
+              </button>
             </form>
 
             <GoogleSignInButton
@@ -249,15 +282,15 @@ export function RegisterPage() {
               }}
             />
 
-            <p className="mt-5 text-center text-sm text-navy-secondary">
+            <p className="mt-5 text-center text-sm text-ink-secondary">
               Already registered?{' '}
-              <Link to="/login" className="font-medium text-teal hover:underline">
+              <Link to="/login" className="font-medium text-cobalt hover:underline">
                 Sign in
               </Link>
             </p>
-          </SpotlightCard>
+          </div>
         </div>
-      </div>
-    </SubtleHeroGrid>
+      </main>
+    </div>
   )
 }

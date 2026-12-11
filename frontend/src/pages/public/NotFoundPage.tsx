@@ -1,11 +1,8 @@
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { ArrowLeft, Briefcase, Compass } from 'lucide-react'
 import { dashboardPathForRole, useAuth } from '@/context/AuthContext'
-import { BlurText } from '@/components/ui/BlurText'
 import { BrandLogo } from '@/components/ui/BrandLogo'
-import { ShimmerButton } from '@/components/ui/ShimmerButton'
-import { SpotlightCard } from '@/components/ui/SpotlightCard'
-import { SubtleHeroGrid } from '@/components/ui/SubtleHeroGrid'
+import { InteractiveDotCanvas } from '@/components/ui/AceternityPrimitives'
 
 export function NotFoundPage() {
   const { user } = useAuth()
@@ -13,66 +10,55 @@ export function NotFoundPage() {
   const location = useLocation()
 
   const homePath = user ? dashboardPathForRole(user.role) : '/'
-  const homeLabel = user ? 'Go to dashboard' : 'Back to home'
+  const homeLabel = user ? 'Go to workspace' : 'Back to home'
 
   return (
-    <SubtleHeroGrid>
-      <div className="flex min-h-screen flex-col justify-center px-4 py-12">
-        <div className="mx-auto w-full max-w-lg text-center">
-          <div className="flex justify-center">
-            <Link to={homePath} className="focus-ring inline-flex items-center rounded-2xl px-2 py-1">
-              <BrandLogo size="md" />
-            </Link>
+    <InteractiveDotCanvas className="flex min-h-screen flex-col justify-center px-4 py-12">
+      <div className="mx-auto w-full max-w-lg text-center">
+        <div className="flex justify-center">
+          <Link to={homePath} className="focus-ring rounded-lg p-1">
+            <BrandLogo size="md" />
+          </Link>
+        </div>
+
+        <div className="panel-elevated mt-6 rounded-2xl p-8 sm:p-10">
+          <div className="mx-auto inline-flex items-center gap-2 rounded-md border border-cobalt-border bg-cobalt-soft px-3 py-1 font-mono text-xs font-medium text-cobalt">
+            <Compass className="h-3.5 w-3.5" strokeWidth={1.6} aria-hidden="true" />
+            404 · Route not found
           </div>
 
-          <SpotlightCard className="mt-6 rounded-3xl p-8 sm:p-10">
-            <div className="mx-auto inline-flex items-center gap-2 rounded-full border border-saffron-border bg-saffron-soft px-3.5 py-1 text-xs font-medium text-saffron-deep">
-              <Compass className="h-3.5 w-3.5" strokeWidth={1.7} aria-hidden="true" />
-              Page Not Found
-            </div>
+          <h1 className="mt-4 font-display text-3xl font-bold tracking-tight text-ink">
+            This career route does not exist
+          </h1>
 
-            <p
-              aria-hidden="true"
-              className="mt-5 font-mono text-6xl font-bold tracking-tight text-[#5C0645] sm:text-7xl"
+          <p className="mt-3 text-sm leading-relaxed text-ink-secondary">
+            No page matches{' '}
+            <code className="rounded border hairline bg-paper-muted px-1.5 py-0.5 font-mono text-xs text-ink">
+              {location.pathname}
+            </code>
+            .
+          </p>
+
+          <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
+            <button
+              type="button"
+              onClick={() => navigate(homePath)}
+              className="focus-ring inline-flex h-10 items-center gap-2 rounded-lg bg-cobalt px-5 text-sm font-medium text-white hover:bg-cobalt-hover"
             >
-              404
-            </p>
+              <ArrowLeft className="h-4 w-4" strokeWidth={1.6} />
+              {homeLabel}
+            </button>
 
-            <BlurText
-              as="h1"
-              text="This career trail isn't on our map"
-              className="mt-3 justify-center text-2xl font-medium tracking-tight text-navy"
-            />
-
-            <p className="mt-3 text-sm leading-relaxed text-navy-secondary">
-              No route matches{' '}
-              <code className="rounded-md border hairline bg-surface-canvas px-1.5 py-0.5 font-mono text-xs text-navy">
-                {location.pathname}
-              </code>
-              . It may have been moved or typed incorrectly.
-            </p>
-
-            <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
-              <ShimmerButton
-                type="button"
-                onClick={() => navigate(homePath)}
-                className="h-10 rounded-full px-5 text-sm"
-              >
-                <ArrowLeft className="h-4 w-4" strokeWidth={1.7} />
-                {homeLabel}
-              </ShimmerButton>
-
-              <Link
-                to="/opportunities"
-                className="focus-ring inline-flex h-10 items-center gap-1.5 rounded-full border hairline bg-surface-canvas px-5 text-sm font-medium text-navy transition-colors hover:border-teal/40 hover:bg-teal-soft/50 hover:text-teal"
-              >
-                <Briefcase className="h-4 w-4" strokeWidth={1.6} />
-                Browse opportunities
-              </Link>
-            </div>
-          </SpotlightCard>
+            <Link
+              to="/opportunities"
+              className="focus-ring inline-flex h-10 items-center gap-2 rounded-lg border hairline bg-paper px-4 text-sm font-medium text-ink hover:bg-paper-muted"
+            >
+              <Briefcase className="h-4 w-4 text-ink-secondary" strokeWidth={1.6} />
+              Browse opportunities
+            </Link>
+          </div>
         </div>
       </div>
-    </SubtleHeroGrid>
+    </InteractiveDotCanvas>
   )
 }

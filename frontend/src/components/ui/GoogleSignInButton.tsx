@@ -113,7 +113,7 @@ export function GoogleSignInButton({ onCredential, disabled }: GoogleSignInButto
       theme: 'outline',
       size: 'large',
       text: 'continue_with',
-      shape: 'pill',
+      shape: 'rectangular',
       width: targetWidth,
       logo_alignment: 'left',
     })
@@ -124,11 +124,9 @@ export function GoogleSignInButton({ onCredential, disabled }: GoogleSignInButto
   return (
     <div className={disabled ? 'pointer-events-none opacity-60' : undefined}>
       <div className="my-4 flex items-center gap-3">
-        <span className="h-px flex-1 bg-surface-subtle" />
-        <span className="text-[11px] font-medium uppercase tracking-wider text-navy-muted">
-          or
-        </span>
-        <span className="h-px flex-1 bg-surface-subtle" />
+        <span className="h-px flex-1 bg-paper-subtle" />
+        <span className="text-xs text-ink-muted">Or continue with</span>
+        <span className="h-px flex-1 bg-paper-subtle" />
       </div>
 
       <div

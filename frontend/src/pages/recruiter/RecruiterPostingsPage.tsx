@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ClockAlert, Copy, PlusCircle } from 'lucide-react'
+import { ClockAlert, Copy, Plus } from 'lucide-react'
 import { recruiterApi } from '@/api/endpoints'
 import { ApiError } from '@/api/client'
-import { AppShell } from '@/components/layout/AppShell'
+import { WorkspaceShell } from '@/components/layout/WorkspaceShell'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { PostingStatusBadge, PostingTypeLabel } from '@/components/ui/StatusBadge'
 import { EmptyState, ErrorBanner, LoadingState, SuccessBanner } from '@/components/ui/States'
@@ -59,7 +59,7 @@ export function RecruiterPostingsPage() {
     try {
       const updated = await recruiterApi.closePosting(closeTarget.id)
       setPostings((prev) => prev.map((p) => (p.id === updated.id ? updated : p)))
-      setMessage(`Closed "${updated.title}". New applications are no longer accepted.`)
+      setMessage(`Closed "${updated.title}". New applications are disabled.`)
       setCloseTarget(null)
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Unable to close posting')
@@ -81,27 +81,27 @@ export function RecruiterPostingsPage() {
   }
 
   return (
-    <AppShell
+    <WorkspaceShell
       title="Job postings"
-      subtitle="Create, edit, publish, and close your company's campus openings."
+      subtitle="Create, edit, clone, publish, and close your company's campus openings."
       actions={
         <Link
           to="/recruiter/postings/new"
-          className="focus-ring inline-flex h-9 items-center gap-1.5 rounded-lg bg-teal px-3.5 text-sm font-medium text-white hover:bg-teal-hover"
+          className="focus-ring inline-flex h-9 items-center gap-1.5 rounded-lg bg-cobalt px-3.5 text-xs font-medium text-white hover:bg-cobalt-hover"
         >
-          <PlusCircle className="h-4 w-4" strokeWidth={1.5} />
+          <Plus className="h-3.5 w-3.5" strokeWidth={1.8} />
           New posting
         </Link>
       }
     >
       <div className="space-y-4">
         {company && !company.verified && (
-          <div className="flex items-start gap-2.5 rounded-2xl border border-amber-200 bg-amber-50/80 px-4 py-3 text-xs text-amber-900">
-            <ClockAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
+          <div className="flex items-start gap-2.5 rounded-xl border border-signal-ochre-border bg-signal-ochre-soft px-4 py-3 text-xs text-signal-ochre">
+            <ClockAlert className="mt-0.5 h-4 w-4 shrink-0" />
             <div>
-              <p className="font-medium">Account awaiting Admin verification</p>
-              <p className="mt-0.5 text-amber-800/90">
-                You can prepare draft postings anytime. Public publishing unlocks once the campus Placement Officer verifies your company profile.
+              <p className="font-semibold text-ink">Account awaiting placement officer verification</p>
+              <p className="mt-0.5 text-ink-secondary">
+                You can prepare draft postings now. Public publishing unlocks once the campus Placement Officer verifies your profile.
               </p>
             </div>
           </div>
@@ -114,72 +114,71 @@ export function RecruiterPostingsPage() {
         ) : postings.length === 0 ? (
           <EmptyState
             title="No postings yet"
-            description="Create a job or internship posting to define required skills and eligibility criteria."
+            description="Create a job or internship posting to define required skills and academic criteria."
             action={
               <Link
                 to="/recruiter/postings/new"
-                className="focus-ring inline-flex h-9 items-center rounded-lg bg-teal px-4 text-sm font-medium text-white hover:bg-teal-hover"
+                className="focus-ring inline-flex h-9 items-center rounded-lg bg-cobalt px-4 text-xs font-medium text-white hover:bg-cobalt-hover"
               >
                 Create posting
               </Link>
             }
           />
         ) : (
-          <div className="overflow-hidden rounded-2xl border hairline bg-surface-card">
+          <div className="panel-surface overflow-hidden rounded-xl">
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead className="border-b hairline bg-surface-muted/60 text-xs font-medium text-navy-secondary">
+              <table className="w-full text-left text-xs">
+                <thead className="border-b hairline bg-paper-muted text-ink-secondary">
                   <tr>
-                    <th className="px-5 py-3">Role</th>
-                    <th className="px-5 py-3">Type</th>
-                    <th className="px-5 py-3">Status</th>
-                    <th className="px-5 py-3">Skills</th>
-                    <th className="px-5 py-3 text-right">Applicants</th>
-                    <th className="px-5 py-3 text-right">Actions</th>
+                    <th className="px-5 py-3 font-medium">Role</th>
+                    <th className="px-4 py-3 font-medium">Type</th>
+                    <th className="px-4 py-3 font-medium">Status</th>
+                    <th className="px-4 py-3 font-medium">Required skills</th>
+                    <th className="px-4 py-3 text-right font-medium">Applicants</th>
+                    <th className="px-5 py-3 text-right font-medium">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y hairline">
                   {postings.map((posting) => (
-                    <tr key={posting.id} className="hover:bg-surface-canvas/70">
+                    <tr key={posting.id} className="hover:bg-paper/70">
                       <td className="px-5 py-3.5">
-                        <p className="font-medium text-navy">{posting.title}</p>
-                        <p className="text-xs text-navy-muted">{posting.location}</p>
+                        <p className="text-sm font-semibold text-ink">{posting.title}</p>
+                        <p className="text-xs text-ink-muted">{posting.location}</p>
                       </td>
-                      <td className="px-5 py-3.5">
+                      <td className="px-4 py-3.5">
                         <PostingTypeLabel type={posting.postingType} />
                       </td>
-                      <td className="px-5 py-3.5">
+                      <td className="px-4 py-3.5">
                         <PostingStatusBadge status={posting.status} />
                       </td>
-                      <td className="px-5 py-3.5">
-                        <span className="font-mono text-xs text-navy-secondary tabular-nums">
+                      <td className="px-4 py-3.5">
+                        <span className="font-mono text-xs text-ink-secondary">
                           {posting.requiredSkills.length === 0
                             ? 'None specified'
                             : posting.requiredSkills.map((s) => s.name).join(', ')}
                         </span>
                       </td>
-                      <td className="px-5 py-3.5 text-right font-mono text-sm text-navy tabular-nums">
+                      <td className="px-4 py-3.5 text-right font-mono text-sm font-semibold text-ink tabular-nums">
                         {posting.applicantCount}
                       </td>
                       <td className="px-5 py-3.5">
-                        <div className="flex flex-wrap items-center justify-end gap-2">
+                        <div className="flex flex-wrap items-center justify-end gap-1.5">
                           <Link
                             to={`/recruiter/postings/${posting.id}/applicants`}
-                            className="focus-ring rounded-full border hairline bg-surface-canvas px-3 py-1 text-xs font-medium text-navy hover:bg-surface-muted"
+                            className="focus-ring rounded-lg border hairline bg-paper px-2.5 py-1 text-xs font-medium text-ink hover:bg-paper-muted"
                           >
                             Applicants
                           </Link>
                           <Link
                             to={`/recruiter/postings/${posting.id}/edit`}
-                            className="focus-ring rounded-full border hairline bg-surface-canvas px-3 py-1 text-xs font-medium text-navy hover:bg-surface-muted"
+                            className="focus-ring rounded-lg border hairline bg-paper px-2.5 py-1 text-xs font-medium text-ink hover:bg-paper-muted"
                           >
                             Edit
                           </Link>
                           <button
                             type="button"
                             onClick={() => handleClone(posting)}
-                            title="Clone as draft for a new drive"
-                            className="focus-ring inline-flex items-center gap-1 rounded-full border hairline bg-surface-canvas px-3 py-1 text-xs font-medium text-navy hover:bg-surface-muted"
+                            className="focus-ring inline-flex items-center gap-1 rounded-lg border hairline bg-paper px-2.5 py-1 text-xs font-medium text-ink hover:bg-paper-muted"
                           >
                             <Copy className="h-3 w-3" />
                             Clone
@@ -188,7 +187,7 @@ export function RecruiterPostingsPage() {
                             <button
                               type="button"
                               onClick={() => handlePublish(posting)}
-                              className="focus-ring rounded-full bg-teal px-3 py-1 text-xs font-medium text-white hover:bg-teal-hover"
+                              className="focus-ring rounded-lg bg-cobalt px-2.5 py-1 text-xs font-medium text-white hover:bg-cobalt-hover"
                             >
                               Publish
                             </button>
@@ -197,7 +196,7 @@ export function RecruiterPostingsPage() {
                             <button
                               type="button"
                               onClick={() => setCloseTarget(posting)}
-                              className="focus-ring rounded-full border border-red-200 bg-red-50 px-3 py-1 text-xs font-medium text-red-700 hover:bg-red-100"
+                              className="focus-ring rounded-lg border border-signal-crimson-border bg-signal-crimson-soft px-2.5 py-1 text-xs font-medium text-signal-crimson"
                             >
                               Close
                             </button>
@@ -218,7 +217,7 @@ export function RecruiterPostingsPage() {
         title="Close this posting"
         description={
           closeTarget
-            ? `Closing "${closeTarget.title}" hides it from the public opportunities list and prevents new student applications. Existing applicants remain accessible.`
+            ? `Closing "${closeTarget.title}" hides it from public opportunities and stops new applications. Existing applicants remain accessible.`
             : ''
         }
         confirmLabel="Close posting"
@@ -227,6 +226,6 @@ export function RecruiterPostingsPage() {
         onConfirm={handleConfirmClose}
         onClose={() => setCloseTarget(null)}
       />
-    </AppShell>
+    </WorkspaceShell>
   )
 }

@@ -13,20 +13,6 @@ interface StageStep {
   note?: string | null
 }
 
-function companyInitialTone(name: string): string {
-  const palette = [
-    'bg-gradient-to-br from-teal to-emerald-600 text-white',
-    'bg-gradient-to-br from-saffron to-amber-600 text-white',
-    'bg-gradient-to-br from-navy to-slate-700 text-white',
-    'bg-gradient-to-br from-[#5C0645] to-[#F15B4C] text-white',
-  ]
-  let hash = 0
-  for (let i = 0; i < name.length; i++) {
-    hash = (hash * 31 + name.charCodeAt(i)) | 0
-  }
-  return palette[Math.abs(hash) % palette.length]
-}
-
 function buildSteps(app: StudentApplicationDto): StageStep[] {
   const findEvent = (target: ApplicationStatus) =>
     app.history.find((h) => h.toStatus === target)
@@ -92,7 +78,6 @@ function buildSteps(app: StudentApplicationDto): StageStep[] {
           note: rIdx === idx ? shortlistedEvt?.note : undefined,
         })
       } else {
-        // APPLIED
         roundSteps.push({
           key: `round-${rIdx}`,
           label: `Round ${rIdx + 1}: ${roundName}`,
@@ -116,7 +101,7 @@ function buildSteps(app: StudentApplicationDto): StageStep[] {
     if (shortlistedEvt) {
       steps.push({
         key: 'shortlisted',
-        label: 'Shortlisted · Application Screening',
+        label: 'Shortlisted — Application Screening',
         state: 'completed',
         dateText: formatDate(shortlistedEvt.changedAt),
         note: shortlistedEvt.note,
@@ -150,7 +135,7 @@ function buildSteps(app: StudentApplicationDto): StageStep[] {
       },
       {
         key: 'shortlisted',
-        label: 'Shortlisted · Interview Evaluation',
+        label: 'Shortlisted — Interview Evaluation',
         state: 'completed',
         dateText: formatDate(shortlistedEvt?.changedAt ?? selectedEvt?.changedAt ?? app.updatedAt),
         note: shortlistedEvt?.note,
@@ -190,7 +175,6 @@ function buildSteps(app: StudentApplicationDto): StageStep[] {
     ]
   }
 
-  // APPLIED
   return [
     {
       key: 'applied',
@@ -206,7 +190,7 @@ function buildSteps(app: StudentApplicationDto): StageStep[] {
     },
     {
       key: 'awaiting',
-      label: 'Awaiting for Recruiter Action',
+      label: 'Awaiting Recruiter Action',
       state: 'pending',
     },
   ]
@@ -217,9 +201,6 @@ interface ApplicationStatusTrackerProps {
   showHeader?: boolean
 }
 
-/**
- * Vertical milestone tracker modeled after clean campus placement job-tracker timelines.
- */
 export function ApplicationStatusTracker({
   application,
   showHeader = true,
@@ -231,31 +212,28 @@ export function ApplicationStatusTracker({
     <div className="space-y-4">
       {showHeader && (
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="flex items-start gap-3.5">
+          <div className="flex items-start gap-3">
             <div
-              className={cn(
-                'flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-lg font-semibold shadow-sm',
-                companyInitialTone(application.companyName)
-              )}
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border hairline bg-obsidian font-mono text-sm font-semibold text-white"
               aria-hidden="true"
             >
               {initial}
             </div>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-base font-semibold text-navy">
+                <span className="text-base font-semibold text-ink">
                   {application.companyName}
                 </span>
                 <PostingTypeLabel type={application.postingType} />
               </div>
               <Link
                 to={`/opportunities/${application.postingId}`}
-                className="focus-ring mt-0.5 block truncate rounded text-sm font-medium text-navy-secondary hover:text-teal"
+                className="focus-ring mt-0.5 block truncate rounded text-sm font-medium text-ink-secondary hover:text-cobalt"
               >
                 {application.postingTitle} · {application.location}
               </Link>
-              <span className="mt-1.5 inline-block rounded-full border hairline bg-surface-muted px-2.5 py-0.5 font-mono text-[11px] font-medium text-navy-muted tabular-nums">
-                {formatDate(application.appliedAt)}
+              <span className="mt-1 inline-block font-mono text-[11px] text-ink-muted tabular-nums">
+                Applied {formatDate(application.appliedAt)}
               </span>
             </div>
           </div>
@@ -263,9 +241,7 @@ export function ApplicationStatusTracker({
       )}
 
       <div>
-        <p className="text-[11px] font-semibold uppercase tracking-wider text-navy-muted">
-          Application status
-        </p>
+        <p className="text-xs font-medium text-ink-muted">Application progression</p>
 
         <ol className="mt-3">
           {steps.map((step, idx) => {
@@ -279,8 +255,8 @@ export function ApplicationStatusTracker({
                   <span
                     aria-hidden="true"
                     className={cn(
-                      'absolute left-[7px] top-[18px] bottom-0 w-[2px] rounded-full',
-                      nextDone ? 'bg-[#22C55E]' : 'bg-slate-200'
+                      'absolute bottom-0 left-[7px] top-[18px] w-[2px] rounded-full',
+                      nextDone ? 'bg-signal-emerald' : 'bg-paper-subtle'
                     )}
                   />
                 )}
@@ -288,17 +264,17 @@ export function ApplicationStatusTracker({
                 <div className="flex items-start gap-3">
                   <span className="relative z-10 mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center">
                     {step.state === 'completed' ? (
-                      <span className="h-3.5 w-3.5 rounded-full bg-[#16A34A] shadow-[0_0_0_3px_rgba(34,197,94,0.18)]" />
+                      <span className="h-3 w-3 rounded-full bg-signal-emerald" />
                     ) : step.state === 'active' ? (
-                      <span className="flex h-4 w-4 items-center justify-center rounded-full border-[2.5px] border-[#16A34A] bg-white shadow-[0_0_0_2px_rgba(34,197,94,0.14)]">
-                        <span className="h-1.5 w-1.5 rounded-full bg-[#16A34A]" />
+                      <span className="flex h-4 w-4 items-center justify-center rounded-full border-2 border-cobalt bg-white">
+                        <span className="h-1.5 w-1.5 rounded-full bg-cobalt" />
                       </span>
                     ) : step.state === 'rejected' ? (
-                      <span className="flex h-4 w-4 items-center justify-center rounded-full border-[2.5px] border-red-500 bg-white">
-                        <span className="h-1.5 w-1.5 rounded-full bg-red-500" />
+                      <span className="flex h-4 w-4 items-center justify-center rounded-full border-2 border-signal-crimson bg-white">
+                        <span className="h-1.5 w-1.5 rounded-full bg-signal-crimson" />
                       </span>
                     ) : (
-                      <span className="h-3 w-3 rounded-full border-2 border-slate-300 bg-white" />
+                      <span className="h-3 w-3 rounded-full border-2 border-paper-subtle bg-white" />
                     )}
                   </span>
 
@@ -306,9 +282,7 @@ export function ApplicationStatusTracker({
                     <p
                       className={cn(
                         'text-sm leading-5',
-                        step.state === 'pending'
-                          ? 'text-navy-muted'
-                          : 'font-medium text-navy'
+                        step.state === 'pending' ? 'text-ink-muted' : 'font-medium text-ink'
                       )}
                     >
                       {step.label}
@@ -316,25 +290,25 @@ export function ApplicationStatusTracker({
                     {step.note && (
                       <div
                         className={cn(
-                          'mt-1.5 rounded-xl border px-3 py-2 text-xs',
+                          'mt-1.5 rounded-lg border px-3 py-2 text-xs',
                           step.state === 'rejected'
-                            ? 'border-red-200/80 bg-red-50/65 text-red-900'
-                            : 'border-teal-border/80 bg-teal-soft/45 text-navy'
+                            ? 'border-signal-crimson-border bg-signal-crimson-soft text-ink'
+                            : 'border-cobalt-border bg-cobalt-soft text-ink'
                         )}
                       >
                         <p className="inline-flex items-center gap-1.5 font-medium">
-                          <MessageSquareText className="h-3.5 w-3.5 shrink-0" strokeWidth={1.7} aria-hidden="true" />
+                          <MessageSquareText className="h-3.5 w-3.5 shrink-0 text-ink-secondary" strokeWidth={1.6} aria-hidden="true" />
                           <span>Recruiter note:</span>
-                          <span className="font-normal text-navy-secondary">{step.note}</span>
+                          <span className="font-normal text-ink-secondary">{step.note}</span>
                         </p>
                         {step.state === 'rejected' && (
                           <div className="mt-1">
                             <Link
                               to={`/opportunities/${application.postingId}`}
-                              className="focus-ring inline-flex items-center gap-1 text-[11px] font-medium text-teal hover:underline"
+                              className="focus-ring inline-flex items-center gap-1 text-[11px] font-medium text-cobalt hover:underline"
                             >
-                              <Sparkles className="h-3 w-3" strokeWidth={1.7} />
-                              Inspect skill gap &amp; AI Prep roadmap →
+                              <Sparkles className="h-3 w-3" strokeWidth={1.6} />
+                              Inspect skill gap &amp; AI Prep roadmap
                             </Link>
                           </div>
                         )}
@@ -347,21 +321,21 @@ export function ApplicationStatusTracker({
                   {step.pillLabel && (
                     <span
                       className={cn(
-                        'inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-medium',
+                        'inline-flex items-center rounded-md border px-2 py-0.5 text-[11px] font-medium',
                         step.state === 'rejected'
-                          ? 'border-red-200 bg-red-50 text-red-700'
+                          ? 'border-signal-crimson-border bg-signal-crimson-soft text-signal-crimson'
                           : step.pillLabel === 'Selected'
-                          ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
+                          ? 'border-signal-emerald-border bg-signal-emerald-soft text-signal-emerald'
                           : step.pillLabel === 'Shortlisted'
-                          ? 'border-teal-border bg-teal-soft text-teal'
-                          : 'border-saffron-border bg-saffron-soft text-saffron-deep'
+                          ? 'border-cobalt-border bg-cobalt-soft text-cobalt'
+                          : 'border-signal-ochre-border bg-signal-ochre-soft text-signal-ochre'
                       )}
                     >
                       {step.pillLabel}
                     </span>
                   )}
                   {step.dateText && (
-                    <span className="font-mono text-xs text-navy-muted tabular-nums">
+                    <span className="font-mono text-xs text-ink-muted tabular-nums">
                       {step.dateText}
                     </span>
                   )}

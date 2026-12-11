@@ -2,14 +2,11 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   ArrowRight,
-  Award,
   BellRing,
-  Briefcase,
   Building2,
   CheckCircle2,
   Download,
   ExternalLink,
-  FileCheck2,
   FileText,
   Megaphone,
   ShieldAlert,
@@ -33,15 +30,13 @@ import {
   YAxis,
 } from 'recharts'
 import { adminApi } from '@/api/endpoints'
-import { AppShell } from '@/components/layout/AppShell'
-import { AnimatedTabs } from '@/components/ui/AnimatedTabs'
-import { InViewFade } from '@/components/ui/InViewFade'
-import { MetricStatCard } from '@/components/ui/MetricStatCard'
+import { WorkspaceShell } from '@/components/layout/WorkspaceShell'
+import { BorderBeamBar } from '@/components/ui/MagicPrimitives'
+import { AnimatedTabs, MorphingDialog, NumberTicker } from '@/components/ui/MotionPrimitives'
 import { ProfileAvatar } from '@/components/ui/ProfileAvatar'
-import { SpotlightCard } from '@/components/ui/SpotlightCard'
 import { ApplicationStatusBadge, PostingTypeLabel } from '@/components/ui/StatusBadge'
 import { EmptyState, ErrorBanner, LoadingState, SuccessBanner } from '@/components/ui/States'
-import { formatDate } from '@/lib/utils'
+import { cn, formatDate } from '@/lib/utils'
 import type {
   AdminApplicationRecordDto,
   AdminDashboardDto,
@@ -56,13 +51,6 @@ import type {
 type DrilldownKind = 'openings' | 'applications' | 'shortlisted' | 'selected' | null
 type AppStageTab = 'ALL' | ApplicationStatus
 type AnalyticsTab = 'FUNNEL' | 'SKILL_GAPS' | 'SUPPLY_DEMAND' | 'COMPANIES'
-type GovernanceTab = 'PROCTORING' | 'POLICY' | 'REMINDERS'
-
-const GOVERNANCE_TABS: { label: string; value: GovernanceTab }[] = [
-  { label: 'Proctoring & Audit Trail', value: 'PROCTORING' },
-  { label: 'Offer Policy Rules', value: 'POLICY' },
-  { label: 'Drive Reminders (<48h)', value: 'REMINDERS' },
-]
 
 const DRILLDOWN_TITLES: Record<Exclude<DrilldownKind, null>, string> = {
   openings: 'Published job & internship openings',
@@ -72,17 +60,17 @@ const DRILLDOWN_TITLES: Record<Exclude<DrilldownKind, null>, string> = {
 }
 
 const STAGE_ORDER: { status: ApplicationStatus; title: string; badgeClass: string }[] = [
-  { status: 'APPLIED', title: 'Applied · Awaiting Review', badgeClass: 'border-slate-300 bg-surface-muted text-navy' },
-  { status: 'SHORTLISTED', title: 'Shortlisted', badgeClass: 'border-teal-border bg-teal-soft text-teal' },
-  { status: 'SELECTED', title: 'Selected', badgeClass: 'border-emerald-300 bg-emerald-50 text-emerald-800' },
-  { status: 'REJECTED', title: 'Rejected', badgeClass: 'border-red-200 bg-red-50 text-red-700' },
+  { status: 'APPLIED', title: 'Applied — Awaiting Review', badgeClass: 'border-paper-subtle bg-paper-muted text-ink' },
+  { status: 'SHORTLISTED', title: 'Shortlisted', badgeClass: 'border-cobalt-border bg-cobalt-soft text-cobalt' },
+  { status: 'SELECTED', title: 'Selected', badgeClass: 'border-signal-emerald-border bg-signal-emerald-soft text-signal-emerald' },
+  { status: 'REJECTED', title: 'Rejected', badgeClass: 'border-signal-crimson-border bg-signal-crimson-soft text-signal-crimson' },
 ]
 
 const ANALYTICS_TABS: { label: string; value: AnalyticsTab }[] = [
-  { label: 'Hiring Funnel & Trend', value: 'FUNNEL' },
-  { label: 'Common Skill Gaps', value: 'SKILL_GAPS' },
-  { label: 'Demand vs Supply', value: 'SUPPLY_DEMAND' },
-  { label: 'Top Companies', value: 'COMPANIES' },
+  { label: 'Hiring funnel', value: 'FUNNEL' },
+  { label: 'Skill gaps', value: 'SKILL_GAPS' },
+  { label: 'Demand vs supply', value: 'SUPPLY_DEMAND' },
+  { label: 'Top companies', value: 'COMPANIES' },
 ]
 
 export function AdminDashboardPage() {
@@ -94,7 +82,6 @@ export function AdminDashboardPage() {
   const [broadcastingId, setBroadcastingId] = useState<number | null>(null)
 
   const [analyticsTab, setAnalyticsTab] = useState<AnalyticsTab>('FUNNEL')
-  const [governanceTab, setGovernanceTab] = useState<GovernanceTab>('PROCTORING')
   const [proctoringLogs, setProctoringLogs] = useState<AdminProctoringLogDto[]>([])
   const [overridingAttemptId, setOverridingAttemptId] = useState<number | null>(null)
   const [proofPreview, setProofPreview] = useState<{ title: string; image: string } | null>(null)
@@ -232,7 +219,7 @@ export function AdminDashboardPage() {
   const renderAppRow = (app: AdminApplicationRecordDto) => (
     <div
       key={app.applicationId}
-      className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border hairline bg-surface-canvas/85 px-4 py-3 text-xs transition-colors hover:bg-surface-muted/45"
+      className="flex flex-wrap items-center justify-between gap-3 rounded-lg border hairline bg-paper px-4 py-3 text-xs"
     >
       <div className="flex items-center gap-3">
         <ProfileAvatar
@@ -243,19 +230,19 @@ export function AdminDashboardPage() {
         />
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <span className="font-semibold text-navy">{app.studentName}</span>
+            <span className="font-semibold text-ink">{app.studentName}</span>
             <ApplicationStatusBadge status={app.status} />
           </div>
-          <p className="mt-0.5 text-navy-secondary">
+          <p className="mt-0.5 text-ink-secondary">
             {app.studentEmail}
             {app.department ? ` · ${app.department}` : ''}
             {app.cgpa !== null ? ` · CGPA ${Number(app.cgpa).toFixed(2)}` : ''}
           </p>
-          <p className="mt-0.5 text-[11px] text-navy-muted">
+          <p className="mt-0.5 text-[11px] text-ink-muted">
             Role:{' '}
             <Link
               to={`/opportunities/${app.postingId}`}
-              className="font-medium text-navy hover:text-teal"
+              className="font-medium text-ink hover:text-cobalt"
             >
               {app.postingTitle}
             </Link>{' '}
@@ -270,7 +257,7 @@ export function AdminDashboardPage() {
           href={app.resumeUrl}
           target="_blank"
           rel="noreferrer"
-          className="focus-ring inline-flex h-8 items-center gap-1.5 rounded-lg border border-teal-border bg-teal-soft px-2.5 font-medium text-teal hover:bg-teal hover:text-white"
+          className="focus-ring inline-flex h-8 items-center gap-1.5 rounded-lg border border-cobalt-border bg-cobalt-soft px-2.5 font-medium text-cobalt hover:bg-cobalt hover:text-white"
         >
           <FileText className="h-3.5 w-3.5" />
           Resume
@@ -281,709 +268,700 @@ export function AdminDashboardPage() {
   )
 
   const totalAppsDenom = Math.max(1, data?.totalApplications ?? 1)
-  const shortlistRate = Math.round((((data?.shortlistedCount ?? 0) + (data?.selectedCount ?? 0)) / totalAppsDenom) * 100)
+  const shortlistRate = Math.round(
+    (((data?.shortlistedCount ?? 0) + (data?.selectedCount ?? 0)) / totalAppsDenom) * 100
+  )
   const selectionRate = Math.round(((data?.selectedCount ?? 0) / totalAppsDenom) * 100)
 
   return (
-    <AppShell
-      title="Placement overview"
-      subtitle="Live campus hiring pipeline, funnel conversion, and skill supply-vs-demand analytics."
+    <WorkspaceShell
+      title="Placement intelligence"
+      subtitle="Campus-wide hiring conversion, department performance, proctoring integrity, and offer policy controls."
       actions={
         <div className="flex flex-wrap items-center gap-2">
           <Link
             to="/admin/students"
-            className="focus-ring inline-flex h-9 items-center gap-1.5 rounded-xl border border-teal-border bg-teal-soft px-3.5 text-xs font-medium text-teal hover:bg-teal hover:text-white"
+            className="focus-ring inline-flex h-9 items-center gap-1.5 rounded-lg border hairline bg-paper-card px-3 text-xs font-medium text-ink hover:bg-paper-muted"
           >
-            <Users className="h-3.5 w-3.5" strokeWidth={1.6} />
-            Students directory
+            <Users className="h-3.5 w-3.5 text-cobalt" strokeWidth={1.6} />
+            Students
           </Link>
           <Link
             to="/admin/recruiters"
-            className="focus-ring inline-flex h-9 items-center gap-1.5 rounded-xl border border-saffron-border bg-saffron-soft px-3.5 text-xs font-medium text-saffron-deep hover:bg-saffron/20"
+            className="focus-ring inline-flex h-9 items-center gap-1.5 rounded-lg bg-obsidian px-3.5 text-xs font-medium text-white hover:bg-obsidian-muted"
           >
             <UserCheck className="h-3.5 w-3.5" strokeWidth={1.6} />
-            Recruiters &amp; roles
-          </Link>
-          <Link
-            to="/companies"
-            className="focus-ring inline-flex h-9 items-center rounded-xl border hairline bg-surface-card px-3.5 text-xs font-medium text-navy hover:bg-surface-muted"
-          >
-            Company directory
+            Recruiters &amp; approvals
           </Link>
         </div>
       }
     >
       {loading ? (
-        <LoadingState label="Computing placement cell metrics" />
+        <LoadingState label="Computing campus placement telemetry" />
       ) : error || !data ? (
         <ErrorBanner message={error || 'Metrics unavailable'} onRetry={load} />
       ) : (
         <div className="space-y-6">
           {broadcastMsg && <SuccessBanner message={broadcastMsg} />}
 
-          <InViewFade>
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              <button
-                type="button"
-                onClick={() => openDrilldown('openings')}
-                aria-expanded={activeDrilldown === 'openings'}
-                className="focus-ring rounded-2xl text-left transition-transform hover:-translate-y-0.5"
-              >
-                <MetricStatCard
-                  label="Published openings"
-                  value={data.publishedOpenings}
-                  caption={`${data.jobCount} ${data.jobCount === 1 ? 'job' : 'jobs'} · ${data.internshipCount} ${
-                    data.internshipCount === 1 ? 'internship' : 'internships'
-                  }`}
-                  icon={Briefcase}
-                  accent="navy"
-                  active={activeDrilldown === 'openings'}
-                />
-              </button>
-
-              <button
-                type="button"
-                onClick={() => openDrilldown('applications')}
-                aria-expanded={activeDrilldown === 'applications'}
-                className="focus-ring rounded-2xl text-left transition-transform hover:-translate-y-0.5"
-              >
-                <MetricStatCard
-                  label="Total applications"
-                  value={data.totalApplications}
-                  caption={`${data.appliedCount} awaiting review`}
-                  icon={FileCheck2}
-                  accent="saffron"
-                  active={activeDrilldown === 'applications'}
-                />
-              </button>
-
-              <button
-                type="button"
-                onClick={() => openDrilldown('shortlisted')}
-                aria-expanded={activeDrilldown === 'shortlisted'}
-                className="focus-ring rounded-2xl text-left transition-transform hover:-translate-y-0.5"
-              >
-                <MetricStatCard
-                  label="Shortlisted"
-                  value={data.shortlistedCount}
-                  caption={`${data.upcomingDrivesCount} upcoming drives`}
-                  icon={CheckCircle2}
-                  accent="teal"
-                  active={activeDrilldown === 'shortlisted'}
-                />
-              </button>
-
-              <button
-                type="button"
-                onClick={() => openDrilldown('selected')}
-                aria-expanded={activeDrilldown === 'selected'}
-                className="focus-ring rounded-2xl text-left transition-transform hover:-translate-y-0.5"
-              >
-                <MetricStatCard
-                  label="Selected"
-                  value={data.selectedCount}
-                  caption={`${data.rejectedCount} rejected`}
-                  icon={Award}
-                  accent="navy"
-                  active={activeDrilldown === 'selected'}
-                />
-              </button>
-            </div>
-          </InViewFade>
-
-          {activeDrilldown && (
-            <InViewFade>
-              <SpotlightCard className="p-6">
+          {/* Top Broadsheet Focal Row: 8-Col Porcelain Chart Observatory + 4-Col Interactive Ledger Stack */}
+          <div className="grid gap-6 lg:grid-cols-12 lg:items-start">
+            {/* Left 8 cols: Crisp Porcelain Telemetry Observatory */}
+            <section className="panel-elevated overflow-hidden rounded-2xl lg:col-span-8">
+              <BorderBeamBar />
+              <div className="p-6">
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b hairline pb-4">
-                  <div>
-                    <h2 className="text-base font-semibold text-navy">
-                      {DRILLDOWN_TITLES[activeDrilldown]}
-                    </h2>
-                    <p className="mt-0.5 text-xs text-navy-muted">
-                      {activeDrilldown === 'applications'
-                        ? 'Grouped by candidate stage across Applied, Shortlisted, Selected, and Rejected.'
-                        : 'Live records matching this metric.'}
-                    </p>
+                  <div className="flex items-center gap-2">
+                    <TrendingUp className="h-4 w-4 text-cobalt" strokeWidth={1.8} />
+                    <div>
+                      <h2 className="font-display text-base font-bold text-ink">
+                        Campus hiring telemetry
+                      </h2>
+                      <p className="text-xs text-ink-secondary">
+                        Velocity, common missing skills, supply-vs-demand, and partner company output
+                      </p>
+                    </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setActiveDrilldown(null)}
-                    className="focus-ring inline-flex h-8 items-center gap-1 rounded-full border hairline bg-surface-canvas px-3 text-xs font-medium text-navy hover:bg-surface-muted"
-                  >
-                    <X className="h-3.5 w-3.5" />
-                    Close
-                  </button>
+                  <AnimatedTabs
+                    tabs={ANALYTICS_TABS}
+                    value={analyticsTab}
+                    onChange={setAnalyticsTab}
+                    layoutGroupId="admin-analytics-tabs"
+                  />
                 </div>
 
-                {drilldownLoading ? (
-                  <div className="mt-4">
-                    <LoadingState label="Fetching detailed records" />
-                  </div>
-                ) : activeDrilldown === 'openings' ? (
-                  drilldownOpenings.length === 0 ? (
-                    <p className="mt-4 text-sm text-navy-muted">No published openings found.</p>
-                  ) : (
-                    <div className="mt-4 grid gap-3 md:grid-cols-2">
-                      {drilldownOpenings.map((p) => (
-                        <div
-                          key={p.id}
-                          className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border hairline bg-surface-canvas px-4 py-3.5 text-xs transition-colors hover:bg-surface-muted/45"
-                        >
-                          <div className="min-w-0">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <Link
-                                to={`/opportunities/${p.id}`}
-                                className="focus-ring font-semibold text-navy hover:text-teal"
-                              >
-                                {p.title}
-                              </Link>
-                              <PostingTypeLabel type={p.postingType} />
-                            </div>
-                            <p className="mt-0.5 text-navy-secondary">
-                              {p.companyName} · {p.location}
-                              {p.compensation ? ` · ${p.compensation}` : ''}
-                            </p>
-                            <p className="mt-1 font-mono text-[11px] text-navy-muted tabular-nums">
-                              {p.applicantCount} applicant{p.applicantCount === 1 ? '' : 's'}
-                              {p.applicationDeadline ? ` · Deadline ${formatDate(p.applicationDeadline)}` : ''}
-                            </p>
-                          </div>
-                          <div className="flex flex-wrap items-center gap-2">
-                            <button
-                              type="button"
-                              disabled={broadcastingId === p.id}
-                              onClick={() => handleBroadcast(p.id)}
-                              className="focus-ring inline-flex h-8 items-center gap-1 rounded-lg border border-saffron-border bg-saffron-soft px-2.5 font-medium text-saffron-deep hover:bg-saffron/20 disabled:opacity-50"
-                            >
-                              <Megaphone className="h-3.5 w-3.5" />
-                              {broadcastingId === p.id ? 'Sending...' : 'Notify eligible'}
-                            </button>
-                            <Link
-                              to={`/opportunities/${p.id}`}
-                              className="focus-ring inline-flex items-center gap-1 font-medium text-teal hover:underline"
-                            >
-                              Details
-                              <ArrowRight className="h-3.5 w-3.5" />
-                            </Link>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )
-                ) : activeDrilldown === 'applications' ? (
-                  drilldownApps.length === 0 ? (
-                    <p className="mt-4 text-sm text-navy-muted">No applications submitted yet.</p>
-                  ) : (
-                    <div className="mt-4 space-y-5">
-                      <AnimatedTabs
-                        tabs={[
-                          { label: `All (${stageCounts.ALL})`, value: 'ALL' },
-                          { label: `Applied (${stageCounts.APPLIED})`, value: 'APPLIED' },
-                          { label: `Shortlisted (${stageCounts.SHORTLISTED})`, value: 'SHORTLISTED' },
-                          { label: `Selected (${stageCounts.SELECTED})`, value: 'SELECTED' },
-                          { label: `Rejected (${stageCounts.REJECTED})`, value: 'REJECTED' },
-                        ]}
-                        value={appStageTab}
-                        onChange={setAppStageTab}
-                        layoutGroupId="admin-app-stage-tabs"
-                        className="w-full overflow-x-auto"
-                      />
-
-                      {appStageTab === 'ALL' ? (
-                        <div className="space-y-5">
-                          {STAGE_ORDER.map((section) => {
-                            const list = drilldownApps.filter((a) => a.status === section.status)
-                            if (list.length === 0) return null
-                            return (
-                              <div key={section.status} className="space-y-2.5">
-                                <div className="flex items-center gap-2">
-                                  <span
-                                    className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium ${section.badgeClass}`}
-                                  >
-                                    {section.title}
-                                  </span>
-                                  <span className="font-mono text-xs text-navy-muted tabular-nums">
-                                    {list.length} candidate{list.length === 1 ? '' : 's'}
-                                  </span>
-                                </div>
-                                <div className="space-y-2">{list.map(renderAppRow)}</div>
-                              </div>
-                            )
-                          })}
-                        </div>
-                      ) : (
-                        <div className="space-y-2">
-                          {drilldownApps.filter((a) => a.status === appStageTab).length === 0 ? (
-                            <p className="py-4 text-center text-xs text-navy-muted">
-                              No applications in this stage.
-                            </p>
-                          ) : (
-                            drilldownApps
-                              .filter((a) => a.status === appStageTab)
-                              .map(renderAppRow)
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  )
-                ) : drilldownApps.length === 0 ? (
-                  <p className="mt-4 text-sm text-navy-muted">No records in this status yet.</p>
-                ) : (
-                  <div className="mt-4 space-y-2">{drilldownApps.map(renderAppRow)}</div>
-                )}
-              </SpotlightCard>
-            </InViewFade>
-          )}
-
-          {/* Switchable Analytics Hub powered by AnimatedTabs & Recharts */}
-          <InViewFade delay={0.08}>
-            <SpotlightCard className="p-6">
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b hairline pb-4">
-                <div className="flex items-center gap-2">
-                  <TrendingUp className="h-4 w-4 text-teal" strokeWidth={1.7} />
-                  <div>
-                    <h2 className="text-base font-medium text-navy">Placement cell analytics</h2>
-                    <p className="text-xs text-navy-secondary">
-                      Conversion funnel, daily velocity, skill supply-vs-demand, and partner company hiring volume.
-                    </p>
-                  </div>
-                </div>
-                <AnimatedTabs
-                  tabs={ANALYTICS_TABS}
-                  value={analyticsTab}
-                  onChange={setAnalyticsTab}
-                  layoutGroupId="admin-analytics-tabs"
-                />
-              </div>
-
-              {analyticsTab === 'FUNNEL' && (
-                <div className="mt-5 grid gap-6 lg:grid-cols-12">
-                  <div className="space-y-4 lg:col-span-5">
-                    <div className="rounded-2xl border hairline bg-surface-canvas p-4">
-                      <p className="text-xs font-medium text-navy-muted">Pipeline conversion rates</p>
-                      <div className="mt-3 space-y-3 text-xs">
+                {analyticsTab === 'FUNNEL' && (
+                  <div className="mt-5 grid gap-6 lg:grid-cols-12">
+                    <div className="space-y-3 rounded-xl border hairline bg-paper p-4 lg:col-span-4">
+                      <p className="text-xs font-medium text-ink-muted">Pipeline conversion</p>
+                      <div className="space-y-3 text-xs">
                         <div>
-                          <div className="flex justify-between font-medium text-navy">
-                            <span>Applied (baseline)</span>
-                            <span className="font-mono tabular-nums">{data.totalApplications} (100%)</span>
+                          <div className="flex justify-between font-medium text-ink">
+                            <span>Applied</span>
+                            <span className="font-mono tabular-nums">{data.totalApplications}</span>
                           </div>
-                          <div className="mt-1 h-2 rounded-full bg-navy" />
+                          <div className="mt-1 h-1.5 rounded-full bg-obsidian/70" />
                         </div>
                         <div>
-                          <div className="flex justify-between font-medium text-navy">
-                            <span>Progressed to Shortlist / Offer</span>
-                            <span className="font-mono text-teal tabular-nums">
-                              {data.shortlistedCount + data.selectedCount} ({data.totalApplications > 0 ? shortlistRate : 0}%)
+                          <div className="flex justify-between font-medium text-ink">
+                            <span>Shortlisted / Offer</span>
+                            <span className="font-mono text-cobalt tabular-nums">
+                              {data.shortlistedCount + data.selectedCount} ({shortlistRate}%)
                             </span>
                           </div>
-                          <div className="mt-1 h-2 w-full overflow-hidden rounded-full bg-surface-muted">
+                          <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-paper-subtle">
                             <div
-                              className="h-full rounded-full bg-teal"
+                              className="h-full rounded-full bg-cobalt"
                               style={{ width: `${data.totalApplications > 0 ? shortlistRate : 0}%` }}
                             />
                           </div>
                         </div>
                         <div>
-                          <div className="flex justify-between font-medium text-navy">
-                            <span>Final Offers Selected</span>
-                            <span className="font-mono text-emerald-700 tabular-nums">
-                              {data.selectedCount} ({data.totalApplications > 0 ? selectionRate : 0}%)
+                          <div className="flex justify-between font-medium text-ink">
+                            <span>Selected</span>
+                            <span className="font-mono text-signal-emerald tabular-nums">
+                              {data.selectedCount} ({selectionRate}%)
                             </span>
                           </div>
-                          <div className="mt-1 h-2 w-full overflow-hidden rounded-full bg-surface-muted">
+                          <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-paper-subtle">
                             <div
-                              className="h-full rounded-full bg-emerald-600"
+                              className="h-full rounded-full bg-signal-emerald"
                               style={{ width: `${data.totalApplications > 0 ? selectionRate : 0}%` }}
                             />
                           </div>
                         </div>
                       </div>
                     </div>
-                  </div>
 
-                  <div className="lg:col-span-7">
-                    <p className="mb-2 text-xs font-medium text-navy-muted">Daily applications trend</p>
-                    {data.dailyApplicationTrend.length === 0 ? (
-                      <EmptyState
-                        title="No application activity yet"
-                        description="Daily application and selection trends appear once students apply."
-                      />
-                    ) : (
-                      <div className="h-64 w-full">
-                        <ResponsiveContainer width="100%" height="100%">
-                          <AreaChart data={data.dailyApplicationTrend} margin={{ top: 8, right: 12, left: -12, bottom: 0 }}>
-                            <CartesianGrid strokeDasharray="3 3" stroke="rgba(15, 27, 45, 0.08)" />
-                            <XAxis dataKey="dateLabel" tick={{ fontSize: 11, fill: '#66758B' }} />
-                            <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#66758B' }} />
-                            <Tooltip
-                              contentStyle={{
-                                backgroundColor: '#FFFFFF',
-                                borderColor: 'rgba(15, 27, 45, 0.12)',
-                                borderRadius: '10px',
-                                fontSize: '12px',
-                              }}
-                            />
-                            <Area
-                              type="monotone"
-                              dataKey="applicationsCount"
-                              name="Applications"
-                              stroke="#0F766E"
-                              fill="#0F766E"
-                              fillOpacity={0.14}
-                              strokeWidth={2}
-                            />
-                            <Area
-                              type="monotone"
-                              dataKey="selectedCount"
-                              name="Selected"
-                              stroke="#D97706"
-                              fill="#D97706"
-                              fillOpacity={0.12}
-                              strokeWidth={2}
-                            />
-                          </AreaChart>
-                        </ResponsiveContainer>
-                      </div>
-                    )}
+                    <div className="lg:col-span-8">
+                      {data.dailyApplicationTrend.length === 0 ? (
+                        <EmptyState
+                          title="No application activity yet"
+                          description="Daily application and selection trends appear once students apply."
+                        />
+                      ) : (
+                        <div className="h-72 w-full">
+                          <ResponsiveContainer width="100%" height="100%">
+                            <AreaChart
+                              data={data.dailyApplicationTrend}
+                              margin={{ top: 8, right: 12, left: -12, bottom: 0 }}
+                            >
+                              <CartesianGrid strokeDasharray="3 3" stroke="rgba(15, 23, 42, 0.08)" />
+                              <XAxis dataKey="dateLabel" tick={{ fontSize: 11, fill: '#64748B' }} />
+                              <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#64748B' }} />
+                              <Tooltip
+                                contentStyle={{
+                                  backgroundColor: '#FFFFFF',
+                                  borderColor: 'rgba(15, 23, 42, 0.12)',
+                                  borderRadius: '10px',
+                                  color: '#0F172A',
+                                  fontSize: '12px',
+                                }}
+                              />
+                              <Area
+                                type="monotone"
+                                dataKey="applicationsCount"
+                                name="Applications"
+                                stroke="#1E293B"
+                                fill="#1E293B"
+                                fillOpacity={0.12}
+                                strokeWidth={2}
+                              />
+                              <Area
+                                type="monotone"
+                                dataKey="selectedCount"
+                                name="Selected"
+                                stroke="#0E7C5B"
+                                fill="#0E7C5B"
+                                fillOpacity={0.14}
+                                strokeWidth={2}
+                              />
+                            </AreaChart>
+                          </ResponsiveContainer>
+                        </div>
+                      )}
+                    </div>
                   </div>
-                </div>
-              )}
+                )}
 
-              {analyticsTab === 'SKILL_GAPS' && (
-                <div className="mt-5 grid gap-6 lg:grid-cols-12">
-                  <div className="lg:col-span-8">
-                    {data.commonMissingSkills.length === 0 ? (
+                {analyticsTab === 'SKILL_GAPS' && (
+                  <div className="mt-5 grid gap-6 lg:grid-cols-12">
+                    <div className="lg:col-span-8">
+                      {data.commonMissingSkills.length === 0 ? (
+                        <EmptyState
+                          title="No missing skill gaps recorded yet"
+                          description="Skill-gap counts appear once students apply to published openings."
+                        />
+                      ) : (
+                        <div className="h-72 w-full">
+                          <ResponsiveContainer width="100%" height="100%">
+                            <BarChart
+                              data={data.commonMissingSkills}
+                              layout="vertical"
+                              margin={{ top: 4, right: 20, left: 16, bottom: 4 }}
+                            >
+                              <CartesianGrid strokeDasharray="3 3" stroke="rgba(15, 23, 42, 0.08)" horizontal={false} />
+                              <XAxis type="number" allowDecimals={false} tick={{ fontSize: 11, fill: '#64748B' }} axisLine={false} tickLine={false} />
+                              <YAxis type="category" dataKey="skillName" width={115} tick={{ fontSize: 11, fill: '#0F172A' }} axisLine={false} tickLine={false} />
+                              <Tooltip
+                                cursor={{ fill: 'rgba(79, 70, 229, 0.06)' }}
+                                contentStyle={{
+                                  backgroundColor: '#FFFFFF',
+                                  borderColor: 'rgba(15, 23, 42, 0.12)',
+                                  borderRadius: '10px',
+                                  color: '#0F172A',
+                                  fontSize: '12px',
+                                }}
+                              />
+                              <Bar dataKey="missingApplicationCount" name="Applications missing skill" fill="#334155" radius={[0, 4, 4, 0]} barSize={18} />
+                            </BarChart>
+                          </ResponsiveContainer>
+                        </div>
+                      )}
+                    </div>
+                    <div className="lg:col-span-4">
+                      <h3 className="font-display text-xs font-semibold text-ink">Ranked skill deficits</h3>
+                      <ul className="mt-2.5 divide-y hairline">
+                        {data.commonMissingSkills.map((item) => (
+                          <li key={item.skillId} className="flex items-center justify-between py-2 text-xs">
+                            <div>
+                              <p className="font-medium text-ink">{item.skillName}</p>
+                              <p className="text-[11px] text-ink-muted">{item.category}</p>
+                            </div>
+                            <span className="rounded-md border border-signal-ochre-border bg-signal-ochre-soft px-2 py-0.5 font-mono font-medium text-signal-ochre tabular-nums">
+                              {item.missingApplicationCount}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  </div>
+                )}
+
+                {analyticsTab === 'SUPPLY_DEMAND' && (
+                  <div className="mt-5">
+                    {data.skillDemandSupply.length === 0 ? (
                       <EmptyState
-                        title="No missing skill gaps recorded yet"
-                        description="Skill-gap counts appear here once students apply to published openings."
+                        title="No published skill demand yet"
+                        description="Publish roles with required skills to compare demand against verified student supply."
                       />
                     ) : (
                       <div className="h-72 w-full">
                         <ResponsiveContainer width="100%" height="100%">
-                          <BarChart
-                            data={data.commonMissingSkills}
-                            layout="vertical"
-                            margin={{ top: 4, right: 20, left: 16, bottom: 4 }}
-                          >
-                            <CartesianGrid strokeDasharray="3 3" stroke="rgba(15, 27, 45, 0.08)" horizontal={false} />
-                            <XAxis type="number" allowDecimals={false} tick={{ fontSize: 12, fill: '#66758B' }} axisLine={false} tickLine={false} />
-                            <YAxis type="category" dataKey="skillName" width={120} tick={{ fontSize: 12, fill: '#0F1B2D' }} axisLine={false} tickLine={false} />
+                          <BarChart data={data.skillDemandSupply} margin={{ top: 8, right: 16, left: -8, bottom: 4 }}>
+                            <CartesianGrid strokeDasharray="3 3" stroke="rgba(15, 23, 42, 0.08)" vertical={false} />
+                            <XAxis dataKey="skillName" tick={{ fontSize: 11, fill: '#0F172A' }} />
+                            <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#64748B' }} />
                             <Tooltip
-                              cursor={{ fill: 'rgba(15, 27, 45, 0.04)' }}
-                              contentStyle={{ backgroundColor: '#FFFFFF', borderColor: 'rgba(15, 27, 45, 0.12)', borderRadius: '10px', fontSize: '12px' }}
+                              contentStyle={{
+                                backgroundColor: '#FFFFFF',
+                                borderColor: 'rgba(15, 23, 42, 0.12)',
+                                borderRadius: '10px',
+                                color: '#0F172A',
+                                fontSize: '12px',
+                              }}
                             />
-                            <Bar dataKey="missingApplicationCount" name="Applications missing skill" fill="#0F766E" radius={[0, 6, 6, 0]} barSize={20} />
+                            <Legend wrapperStyle={{ fontSize: '12px' }} />
+                            <Bar dataKey="demandingPostingsCount" name="Openings requiring skill" fill="#1E293B" radius={[4, 4, 0, 0]} />
+                            <Bar dataKey="verifiedStudentsCount" name="Verified students" fill="#0E7C5B" radius={[4, 4, 0, 0]} />
                           </BarChart>
                         </ResponsiveContainer>
                       </div>
                     )}
                   </div>
-                  <div className="lg:col-span-4">
-                    <h3 className="text-sm font-medium text-navy">Ranked skill-gap table</h3>
-                    <p className="mt-0.5 text-xs text-navy-muted">Use this list to plan campus workshops.</p>
-                    <ul className="mt-3 divide-y hairline">
-                      {data.commonMissingSkills.map((item) => (
-                        <li key={item.skillId} className="flex items-center justify-between py-2 text-xs">
-                          <div>
-                            <p className="font-medium text-navy">{item.skillName}</p>
-                            <p className="text-[11px] text-navy-muted">{item.category}</p>
+                )}
+
+                {analyticsTab === 'COMPANIES' && (
+                  <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                    {data.topHiringCompanies.length === 0 ? (
+                      <p className="text-sm text-ink-muted">No company hiring records yet.</p>
+                    ) : (
+                      data.topHiringCompanies.map((c) => (
+                        <div key={c.companyName} className="rounded-xl border hairline bg-paper p-4 text-xs">
+                          <div className="flex items-center gap-2 font-semibold text-ink">
+                            <Building2 className="h-4 w-4 text-cobalt" />
+                            <span className="truncate">{c.companyName}</span>
                           </div>
-                          <span className="rounded-full border border-saffron-border bg-saffron-soft px-2.5 py-0.5 font-mono font-medium text-saffron-deep tabular-nums">
-                            {item.missingApplicationCount}
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
+                          <div className="mt-3 grid grid-cols-3 gap-2 text-center font-mono tabular-nums">
+                            <div className="rounded-lg border hairline bg-paper-card py-2">
+                              <p className="text-[10px] text-ink-muted">Open</p>
+                              <p className="text-sm font-semibold text-ink">{c.publishedOpenings}</p>
+                            </div>
+                            <div className="rounded-lg border border-cobalt-border bg-cobalt-soft py-2">
+                              <p className="text-[10px] text-cobalt">Apps</p>
+                              <p className="text-sm font-semibold text-cobalt">{c.totalApplications}</p>
+                            </div>
+                            <div className="rounded-lg border border-signal-emerald-border bg-signal-emerald-soft py-2">
+                              <p className="text-[10px] text-signal-emerald">Hired</p>
+                              <p className="text-sm font-semibold text-signal-emerald">{c.selectedCount}</p>
+                            </div>
+                          </div>
+                        </div>
+                      ))
+                    )}
                   </div>
-                </div>
-              )}
+                )}
+              </div>
+            </section>
 
-              {analyticsTab === 'SUPPLY_DEMAND' && (
-                <div className="mt-5">
-                  {data.skillDemandSupply.length === 0 ? (
-                    <EmptyState
-                      title="No published skill demand yet"
-                      description="Publish roles with required skills to compare job demand against verified student supply."
-                    />
-                  ) : (
-                    <div className="h-72 w-full">
-                      <ResponsiveContainer width="100%" height="100%">
-                        <BarChart data={data.skillDemandSupply} margin={{ top: 8, right: 16, left: -8, bottom: 4 }}>
-                          <CartesianGrid strokeDasharray="3 3" stroke="rgba(15, 27, 45, 0.08)" vertical={false} />
-                          <XAxis dataKey="skillName" tick={{ fontSize: 11, fill: '#0F1B2D' }} />
-                          <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#66758B' }} />
-                          <Tooltip
-                            contentStyle={{ backgroundColor: '#FFFFFF', borderColor: 'rgba(15, 27, 45, 0.12)', borderRadius: '10px', fontSize: '12px' }}
-                          />
-                          <Legend wrapperStyle={{ fontSize: '12px' }} />
-                          <Bar dataKey="demandingPostingsCount" name="Open roles requiring skill" fill="#0F1B2D" radius={[6, 6, 0, 0]} />
-                          <Bar dataKey="verifiedStudentsCount" name="Verified students holding skill" fill="#0F766E" radius={[6, 6, 0, 0]} />
-                        </BarChart>
-                      </ResponsiveContainer>
+            {/* Right 4 cols: Interactive Click-to-Drilldown Campus Ledger */}
+            <aside className="panel-surface divide-y hairline overflow-hidden rounded-xl lg:col-span-4">
+              <div className="bg-paper-muted/60 px-5 py-3.5">
+                <h2 className="text-xs font-semibold text-ink">Live placement ledger</h2>
+                <p className="text-[11px] text-ink-muted">Click any metric row to inspect records</p>
+              </div>
+
+              {[
+                {
+                  kind: 'openings' as const,
+                  label: 'Published openings',
+                  val: data.publishedOpenings,
+                  sub: `${data.jobCount} jobs · ${data.internshipCount} internships`,
+                },
+                {
+                  kind: 'applications' as const,
+                  label: 'Total applications',
+                  val: data.totalApplications,
+                  sub: `${data.appliedCount} awaiting review`,
+                },
+                {
+                  kind: 'shortlisted' as const,
+                  label: 'Shortlisted candidates',
+                  val: data.shortlistedCount,
+                  sub: `${data.upcomingDrivesCount} upcoming drives`,
+                },
+                {
+                  kind: 'selected' as const,
+                  label: 'Selected offers',
+                  val: data.selectedCount,
+                  sub: `${data.rejectedCount} rejected`,
+                },
+              ].map((row) => {
+                const active = activeDrilldown === row.kind
+                return (
+                  <button
+                    key={row.kind}
+                    type="button"
+                    onClick={() => openDrilldown(row.kind)}
+                    aria-expanded={active}
+                    className={cn(
+                      'focus-ring flex w-full items-center justify-between gap-3 px-5 py-4 text-left transition-colors',
+                      active ? 'bg-cobalt-soft/75' : 'hover:bg-paper'
+                    )}
+                  >
+                    <div>
+                      <p className="text-xs font-medium text-ink-secondary">{row.label}</p>
+                      <p className="mt-0.5 text-[11px] text-ink-muted">{row.sub}</p>
                     </div>
-                  )}
-                </div>
-              )}
+                    <div className="flex items-center gap-2">
+                      <span className="text-2xl font-semibold text-ink">
+                        <NumberTicker value={row.val} />
+                      </span>
+                      <ArrowRight
+                        className={cn(
+                          'h-3.5 w-3.5 transition-transform',
+                          active ? 'rotate-90 text-cobalt' : 'text-ink-muted'
+                        )}
+                      />
+                    </div>
+                  </button>
+                )
+              })}
+            </aside>
+          </div>
 
-              {analyticsTab === 'COMPANIES' && (
-                <div className="mt-5 grid gap-3 md:grid-cols-2 lg:grid-cols-3">
-                  {data.topHiringCompanies.length === 0 ? (
-                    <p className="text-sm text-navy-muted">No company hiring records yet.</p>
-                  ) : (
-                    data.topHiringCompanies.map((c) => (
-                      <div
-                        key={c.companyName}
-                        className="rounded-2xl border hairline bg-surface-canvas p-4 text-xs"
-                      >
-                        <div className="flex items-center gap-2 font-semibold text-navy">
-                          <Building2 className="h-4 w-4 text-teal" />
-                          <span className="truncate">{c.companyName}</span>
-                        </div>
-                        <div className="mt-3 grid grid-cols-3 gap-2 text-center font-mono tabular-nums">
-                          <div className="rounded-xl border hairline bg-surface-card py-2">
-                            <p className="text-[10px] text-navy-muted">Openings</p>
-                            <p className="text-sm font-semibold text-navy">{c.publishedOpenings}</p>
-                          </div>
-                          <div className="rounded-xl border hairline bg-surface-card py-2">
-                            <p className="text-[10px] text-navy-muted">Applicants</p>
-                            <p className="text-sm font-semibold text-saffron-deep">{c.totalApplications}</p>
-                          </div>
-                          <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 py-2">
-                            <p className="text-[10px] text-emerald-800">Selected</p>
-                            <p className="text-sm font-semibold text-emerald-700">{c.selectedCount}</p>
-                          </div>
-                        </div>
-                      </div>
-                    ))
-                  )}
-                </div>
-              )}
-            </SpotlightCard>
-          </InViewFade>
-
-          {deptRows.length > 0 && (
-            <SpotlightCard className="p-6">
+          {/* Drilldown Drawer */}
+          {activeDrilldown && (
+            <section className="panel-surface rounded-xl p-6">
               <div className="flex flex-wrap items-center justify-between gap-3 border-b hairline pb-4">
                 <div>
-                  <h2 className="text-base font-medium text-navy">
-                    Department-wise placement report
+                  <h2 className="text-base font-semibold text-ink">
+                    {DRILLDOWN_TITLES[activeDrilldown]}
                   </h2>
-                  <p className="mt-1 text-xs text-navy-secondary">
-                    Placement pipeline breakdown grouped by academic branch.
+                  <p className="mt-0.5 text-xs text-ink-muted">
+                    {activeDrilldown === 'applications'
+                      ? 'Grouped by candidate stage across Applied, Shortlisted, Selected, and Rejected.'
+                      : 'Live MySQL records matching this metric.'}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveDrilldown(null)}
+                  className="focus-ring inline-flex h-8 items-center gap-1 rounded-lg border hairline bg-paper px-3 text-xs font-medium text-ink hover:bg-paper-muted"
+                >
+                  <X className="h-3.5 w-3.5" />
+                  Close
+                </button>
+              </div>
+
+              {drilldownLoading ? (
+                <div className="mt-4">
+                  <LoadingState label="Fetching detailed records" />
+                </div>
+              ) : activeDrilldown === 'openings' ? (
+                drilldownOpenings.length === 0 ? (
+                  <p className="mt-4 text-sm text-ink-muted">No published openings found.</p>
+                ) : (
+                  <div className="mt-4 grid gap-3 md:grid-cols-2">
+                    {drilldownOpenings.map((p) => (
+                      <div
+                        key={p.id}
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-xl border hairline bg-paper px-4 py-3.5 text-xs"
+                      >
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <Link
+                              to={`/opportunities/${p.id}`}
+                              className="focus-ring font-semibold text-ink hover:text-cobalt"
+                            >
+                              {p.title}
+                            </Link>
+                            <PostingTypeLabel type={p.postingType} />
+                          </div>
+                          <p className="mt-0.5 text-ink-secondary">
+                            {p.companyName} · {p.location}
+                            {p.compensation ? ` · ${p.compensation}` : ''}
+                          </p>
+                          <p className="mt-1 font-mono text-[11px] text-ink-muted tabular-nums">
+                            {p.applicantCount} applicant{p.applicantCount === 1 ? '' : 's'}
+                            {p.applicationDeadline ? ` · Due ${formatDate(p.applicationDeadline)}` : ''}
+                          </p>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            disabled={broadcastingId === p.id}
+                            onClick={() => handleBroadcast(p.id)}
+                            className="focus-ring inline-flex h-8 items-center gap-1 rounded-lg border border-cobalt-border bg-cobalt-soft px-2.5 font-medium text-cobalt hover:bg-cobalt hover:text-white disabled:opacity-50"
+                          >
+                            <Megaphone className="h-3.5 w-3.5" />
+                            {broadcastingId === p.id ? 'Sending...' : 'Notify eligible'}
+                          </button>
+                          <Link
+                            to={`/opportunities/${p.id}`}
+                            className="focus-ring inline-flex items-center gap-1 font-medium text-ink hover:text-cobalt"
+                          >
+                            Details
+                            <ArrowRight className="h-3.5 w-3.5" />
+                          </Link>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )
+              ) : activeDrilldown === 'applications' ? (
+                drilldownApps.length === 0 ? (
+                  <p className="mt-4 text-sm text-ink-muted">No applications submitted yet.</p>
+                ) : (
+                  <div className="mt-4 space-y-4">
+                    <AnimatedTabs
+                      tabs={[
+                        { label: `All (${stageCounts.ALL})`, value: 'ALL' },
+                        { label: `Applied (${stageCounts.APPLIED})`, value: 'APPLIED' },
+                        { label: `Shortlisted (${stageCounts.SHORTLISTED})`, value: 'SHORTLISTED' },
+                        { label: `Selected (${stageCounts.SELECTED})`, value: 'SELECTED' },
+                        { label: `Rejected (${stageCounts.REJECTED})`, value: 'REJECTED' },
+                      ]}
+                      value={appStageTab}
+                      onChange={setAppStageTab}
+                      layoutGroupId="admin-app-stage-tabs"
+                    />
+
+                    {appStageTab === 'ALL' ? (
+                      <div className="space-y-4">
+                        {STAGE_ORDER.map((section) => {
+                          const list = drilldownApps.filter((a) => a.status === section.status)
+                          if (list.length === 0) return null
+                          return (
+                            <div key={section.status} className="space-y-2">
+                              <div className="flex items-center gap-2">
+                                <span
+                                  className={`inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-medium ${section.badgeClass}`}
+                                >
+                                  {section.title}
+                                </span>
+                                <span className="font-mono text-xs text-ink-muted tabular-nums">
+                                  {list.length}
+                                </span>
+                              </div>
+                              <div className="space-y-2">{list.map(renderAppRow)}</div>
+                            </div>
+                          )
+                        })}
+                      </div>
+                    ) : (
+                      <div className="space-y-2">
+                        {drilldownApps.filter((a) => a.status === appStageTab).map(renderAppRow)}
+                      </div>
+                    )}
+                  </div>
+                )
+              ) : drilldownApps.length === 0 ? (
+                <p className="mt-4 text-sm text-ink-muted">No records in this status yet.</p>
+              ) : (
+                <div className="mt-4 space-y-2">{drilldownApps.map(renderAppRow)}</div>
+              )}
+            </section>
+          )}
+
+          {/* Department-Wise Performance Ledger */}
+          {deptRows.length > 0 && (
+            <section className="panel-surface overflow-hidden rounded-xl">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b hairline px-6 py-4">
+                <div>
+                  <h2 className="text-base font-semibold text-ink">Department-wise placement matrix</h2>
+                  <p className="text-xs text-ink-secondary">
+                    Cohort conversion, academic standing, and ATS readiness grouped by branch
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={handleExportDeptCsv}
-                  className="focus-ring inline-flex h-9 items-center gap-1.5 rounded-xl border border-teal-border bg-teal-soft px-3.5 text-xs font-medium text-teal hover:bg-teal hover:text-white"
+                  className="focus-ring inline-flex h-9 items-center gap-1.5 rounded-lg border hairline bg-paper px-3 text-xs font-medium text-ink hover:bg-paper-muted"
                 >
-                  <Download className="h-3.5 w-3.5" />
-                  Export Dept CSV
+                  <Download className="h-3.5 w-3.5 text-cobalt" />
+                  Export CSV
                 </button>
               </div>
 
-              <div className="mt-4 overflow-x-auto">
+              <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
-                  <thead className="border-b hairline text-[11px] uppercase tracking-wider text-navy-muted">
+                  <thead className="border-b hairline bg-paper-muted text-ink-secondary">
                     <tr>
-                      <th scope="col" className="py-2.5 pr-4">Department</th>
-                      <th scope="col" className="px-3 py-2.5 text-right">Students</th>
-                      <th scope="col" className="px-3 py-2.5 text-right">Applied</th>
-                      <th scope="col" className="px-3 py-2.5 text-right">Shortlisted</th>
-                      <th scope="col" className="px-3 py-2.5 text-right">Selected</th>
-                      <th scope="col" className="px-3 py-2.5 text-right">Avg CGPA</th>
-                      <th scope="col" className="px-3 py-2.5 text-right">Avg ATS</th>
-                      <th scope="col" className="pl-3 py-2.5 text-right">Top Offer</th>
+                      <th scope="col" className="px-6 py-3 font-medium">Department</th>
+                      <th scope="col" className="px-3 py-3 text-right font-medium">Students</th>
+                      <th scope="col" className="px-3 py-3 text-right font-medium">Applied</th>
+                      <th scope="col" className="px-3 py-3 text-right font-medium">Shortlisted</th>
+                      <th scope="col" className="px-3 py-3 text-right font-medium">Selected</th>
+                      <th scope="col" className="px-3 py-3 text-right font-medium">Avg CGPA</th>
+                      <th scope="col" className="px-3 py-3 text-right font-medium">Avg ATS</th>
+                      <th scope="col" className="px-6 py-3 text-right font-medium">Top Offer</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y hairline">
                     {deptRows.map((row) => (
-                      <tr key={row.department} className="hover:bg-surface-canvas/70">
-                        <td className="py-2.5 pr-4 font-medium text-navy">{row.department}</td>
-                        <td className="px-3 py-2.5 text-right font-mono tabular-nums">{row.totalStudents}</td>
-                        <td className="px-3 py-2.5 text-right font-mono tabular-nums">{row.appliedStudents}</td>
-                        <td className="px-3 py-2.5 text-right font-mono text-teal tabular-nums">{row.shortlistedCount}</td>
-                        <td className="px-3 py-2.5 text-right font-mono text-emerald-700 tabular-nums">{row.selectedCount}</td>
-                        <td className="px-3 py-2.5 text-right font-mono tabular-nums">{row.averageCgpa.toFixed(2)}</td>
-                        <td className="px-3 py-2.5 text-right font-mono tabular-nums">{row.averageAtsScore.toFixed(1)}%</td>
-                        <td className="pl-3 py-2.5 text-right font-mono tabular-nums">{row.topCompensation}</td>
+                      <tr key={row.department} className="hover:bg-paper/70">
+                        <td className="px-6 py-3 font-medium text-ink">{row.department}</td>
+                        <td className="px-3 py-3 text-right font-mono tabular-nums">{row.totalStudents}</td>
+                        <td className="px-3 py-3 text-right font-mono tabular-nums">{row.appliedStudents}</td>
+                        <td className="px-3 py-3 text-right font-mono text-cobalt tabular-nums">{row.shortlistedCount}</td>
+                        <td className="px-3 py-3 text-right font-mono text-signal-emerald tabular-nums">{row.selectedCount}</td>
+                        <td className="px-3 py-3 text-right font-mono tabular-nums">{row.averageCgpa.toFixed(2)}</td>
+                        <td className="px-3 py-3 text-right font-mono tabular-nums">{row.averageAtsScore.toFixed(1)}%</td>
+                        <td className="px-6 py-3 text-right font-mono tabular-nums">{row.topCompensation}</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
-            </SpotlightCard>
+            </section>
           )}
 
-          <InViewFade delay={0.12}>
-            <SpotlightCard className="p-6">
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b hairline pb-4">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <SlidersHorizontal className="h-4 w-4 text-teal" strokeWidth={1.7} />
-                    <h2 className="text-base font-medium text-navy">
-                      Placement Cell Governance, Policy &amp; Audit
-                    </h2>
-                  </div>
-                  <p className="mt-1 text-xs text-navy-secondary">
-                    Audit flagged MCQ verification sessions, enforce offer-lock rules, and dispatch upcoming drive alerts.
-                  </p>
+          {/* Bottom Asymmetric Governance Split: 7 cols Proctoring Audit + 5 cols Policy & Reminders */}
+          <div className="grid gap-6 lg:grid-cols-12 lg:items-start">
+            <section className="panel-surface rounded-xl p-6 lg:col-span-7">
+              <div className="border-b hairline pb-4">
+                <div className="flex items-center gap-2">
+                  <ShieldAlert className="h-4 w-4 text-cobalt" strokeWidth={1.6} />
+                  <h2 className="text-base font-semibold text-ink">Proctoring integrity &amp; audit log</h2>
                 </div>
-                <AnimatedTabs
-                  tabs={GOVERNANCE_TABS}
-                  value={governanceTab}
-                  onChange={setGovernanceTab}
-                  layoutGroupId="admin-governance-tabs"
-                />
+                <p className="mt-1 text-xs text-ink-secondary">
+                  Review flagged fullscreen, tab-switch, and camera events or grant manual verification overrides.
+                </p>
               </div>
 
-              {governanceTab === 'PROCTORING' && (
-                <div className="mt-5 space-y-3">
-                  {proctoringLogs.length === 0 ? (
-                    <EmptyState
-                      title="No skill test attempts recorded yet"
-                      description="Timestamped fullscreen, tab-switch, camera, and auto-submit audit events will appear here."
-                    />
-                  ) : (
-                    proctoringLogs.slice(0, 12).map((log) => (
-                      <div
-                        key={log.attemptId}
-                        className="rounded-2xl border hairline bg-surface-canvas p-4"
-                      >
-                        <div className="flex flex-wrap items-start justify-between gap-3">
-                          <div>
-                            <div className="flex flex-wrap items-center gap-2">
-                              <span className="text-sm font-semibold text-navy">{log.studentName}</span>
-                              <span className="rounded-full border hairline bg-surface-card px-2.5 py-0.5 text-[11px] font-medium text-navy">
-                                {log.skillName}
+              <div className="mt-4 space-y-3">
+                {proctoringLogs.length === 0 ? (
+                  <EmptyState
+                    title="No skill test attempts recorded yet"
+                    description="Proctored exam logs and snapshot proofs appear here."
+                  />
+                ) : (
+                  proctoringLogs.slice(0, 10).map((log) => (
+                    <div key={log.attemptId} className="rounded-xl border hairline bg-paper p-4">
+                      <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-sm font-semibold text-ink">{log.studentName}</span>
+                            <span className="rounded border hairline bg-paper-card px-2 py-0.5 text-[11px] font-medium text-ink">
+                              {log.skillName}
+                            </span>
+                            <span className="font-mono text-xs font-semibold text-ink tabular-nums">
+                              {log.score}/{log.totalQuestions} ({log.percentage}%)
+                            </span>
+                            {log.violationCount > 0 && (
+                              <span className="inline-flex items-center gap-1 rounded border border-signal-crimson-border bg-signal-crimson-soft px-2 py-0.5 text-[11px] font-medium text-signal-crimson">
+                                {log.violationCount} flag{log.violationCount === 1 ? '' : 's'}
                               </span>
-                              <span className="font-mono text-xs font-semibold text-navy tabular-nums">
-                                {log.score}/{log.totalQuestions} ({log.percentage}%)
-                              </span>
-                              {log.violationCount > 0 && (
-                                <span className="inline-flex items-center gap-1 rounded-full border border-rose-200 bg-rose-50 px-2.5 py-0.5 text-[11px] font-medium text-rose-700">
-                                  <ShieldAlert className="h-3 w-3" />
-                                  {log.violationCount} flag{log.violationCount === 1 ? '' : 's'}
-                                </span>
-                              )}
-                              {(log.passed || log.adminOverrideVerified) && (
-                                <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-medium text-emerald-700">
-                                  <ShieldCheck className="h-3 w-3" />
-                                  {log.adminOverrideVerified ? 'Admin Override Verified' : 'Passed'}
-                                </span>
-                              )}
-                            </div>
-                            <p className="mt-1 text-xs text-navy-muted">
-                              {log.studentEmail} · Attempted {formatDate(log.attemptedAt)}
-                            </p>
-                            {log.autoSubmittedReason && (
-                              <p className="mt-1.5 text-xs font-medium text-amber-800">
-                                Auto-submit reason: {log.autoSubmittedReason}
-                              </p>
                             )}
-                            {log.proctoringEvents.length > 0 && (
-                              <div className="mt-2.5 space-y-2.5">
-                                <div className="flex flex-wrap gap-1.5">
-                                  {log.proctoringEvents.map((ev, i) => (
-                                    <span
-                                      key={`${log.attemptId}-ev-${i}`}
-                                      className="rounded-md border hairline bg-surface-card px-2 py-0.5 font-mono text-[10px] text-navy-secondary"
-                                    >
-                                      {ev.eventType} · {new Date(ev.timestamp).toLocaleTimeString()}
-                                    </span>
-                                  ))}
-                                </div>
-
-                                {log.proctoringEvents.some((ev) => ev.snapshotDataUrl) && (
-                                  <div className="flex flex-wrap gap-2.5 pt-1">
-                                    {log.proctoringEvents
-                                      .filter((ev) => ev.snapshotDataUrl)
-                                      .map((ev, sIdx) => (
-                                        <button
-                                          key={`${log.attemptId}-snap-${sIdx}`}
-                                          type="button"
-                                          onClick={() =>
-                                            setProofPreview({
-                                              title: `${log.studentName} · ${ev.eventType} (${new Date(ev.timestamp).toLocaleTimeString()})`,
-                                              image: ev.snapshotDataUrl!,
-                                            })
-                                          }
-                                          className="focus-ring group overflow-hidden rounded-xl border border-rose-200 bg-surface-card text-left transition-all hover:border-rose-400 hover:shadow-sm"
-                                        >
-                                          <img
-                                            src={ev.snapshotDataUrl!}
-                                            alt={`${ev.eventType} proof`}
-                                            className="h-20 w-36 object-cover"
-                                          />
-                                          <div className="bg-rose-50/90 px-2 py-1 font-mono text-[9px] font-semibold text-rose-800 group-hover:underline">
-                                            Proof: {ev.eventType}
-                                          </div>
-                                        </button>
-                                      ))}
-                                  </div>
-                                )}
-                              </div>
+                            {(log.passed || log.adminOverrideVerified) && (
+                              <span className="inline-flex items-center gap-1 rounded border border-signal-emerald-border bg-signal-emerald-soft px-2 py-0.5 text-[11px] font-medium text-signal-emerald">
+                                <ShieldCheck className="h-3 w-3" />
+                                {log.adminOverrideVerified ? 'Override verified' : 'Passed'}
+                              </span>
                             )}
                           </div>
+                          <p className="mt-1 text-xs text-ink-muted">
+                            {log.studentEmail} · {formatDate(log.attemptedAt)}
+                          </p>
+                          {log.autoSubmittedReason && (
+                            <p className="mt-1 text-xs font-medium text-signal-ochre">
+                              Auto-submit: {log.autoSubmittedReason}
+                            </p>
+                          )}
 
-                          {!log.passed && !log.adminOverrideVerified && (
-                            <button
-                              type="button"
-                              disabled={overridingAttemptId === log.attemptId}
-                              onClick={async () => {
-                                setOverridingAttemptId(log.attemptId)
-                                try {
-                                  await adminApi.overrideProctoring(
-                                    log.attemptId,
-                                    'Verified manually by placement admin after proctoring audit.'
-                                  )
-                                  setBroadcastMsg(`Granted manual skill override for ${log.studentName} (${log.skillName}).`)
-                                  await load()
-                                } finally {
-                                  setOverridingAttemptId(null)
-                                }
-                              }}
-                              className="focus-ring inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-teal-border bg-teal-soft px-3.5 text-xs font-medium text-teal hover:bg-teal hover:text-white disabled:opacity-50"
-                            >
-                              <ShieldCheck className="h-3.5 w-3.5" />
-                              {overridingAttemptId === log.attemptId ? 'Verifying...' : 'Override & Verify'}
-                            </button>
+                          {log.proctoringEvents.length > 0 && (
+                            <div className="mt-2.5 space-y-2">
+                              <div className="flex flex-wrap gap-1.5">
+                                {log.proctoringEvents.map((ev, i) => (
+                                  <span
+                                    key={`${log.attemptId}-ev-${i}`}
+                                    className="rounded border hairline bg-paper-card px-2 py-0.5 font-mono text-[10px] text-ink-secondary"
+                                  >
+                                    {ev.eventType} · {new Date(ev.timestamp).toLocaleTimeString()}
+                                  </span>
+                                ))}
+                              </div>
+
+                              {log.proctoringEvents.some((ev) => ev.snapshotDataUrl) && (
+                                <div className="flex flex-wrap gap-2 pt-1">
+                                  {log.proctoringEvents
+                                    .filter((ev) => ev.snapshotDataUrl)
+                                    .map((ev, sIdx) => (
+                                      <button
+                                        key={`${log.attemptId}-snap-${sIdx}`}
+                                        type="button"
+                                        onClick={() =>
+                                          setProofPreview({
+                                            title: `${log.studentName} · ${ev.eventType}`,
+                                            image: ev.snapshotDataUrl!,
+                                          })
+                                        }
+                                        className="focus-ring overflow-hidden rounded-lg border border-signal-crimson-border bg-paper-card text-left hover:opacity-90"
+                                      >
+                                        <img
+                                          src={ev.snapshotDataUrl!}
+                                          alt={`${ev.eventType} proof`}
+                                          className="h-16 w-28 object-cover"
+                                        />
+                                        <div className="bg-signal-crimson-soft px-2 py-0.5 font-mono text-[9px] font-semibold text-signal-crimson">
+                                          {ev.eventType}
+                                        </div>
+                                      </button>
+                                    ))}
+                                </div>
+                              )}
+                            </div>
                           )}
                         </div>
+
+                        {!log.passed && !log.adminOverrideVerified && (
+                          <button
+                            type="button"
+                            disabled={overridingAttemptId === log.attemptId}
+                            onClick={async () => {
+                              setOverridingAttemptId(log.attemptId)
+                              try {
+                                await adminApi.overrideProctoring(
+                                  log.attemptId,
+                                  'Verified manually by placement admin after proctoring audit.'
+                                )
+                                setBroadcastMsg(`Granted manual override for ${log.studentName} (${log.skillName}).`)
+                                await load()
+                              } finally {
+                                setOverridingAttemptId(null)
+                              }
+                            }}
+                            className="focus-ring inline-flex h-8 shrink-0 items-center gap-1 rounded-lg bg-cobalt px-3 text-xs font-medium text-white hover:bg-cobalt-hover disabled:opacity-50"
+                          >
+                            <ShieldCheck className="h-3.5 w-3.5" />
+                            {overridingAttemptId === log.attemptId ? 'Verifying...' : 'Override & verify'}
+                          </button>
+                        )}
                       </div>
-                    ))
-                  )}
+                    </div>
+                  ))
+                )}
+              </div>
+            </section>
+
+            <aside className="space-y-6 lg:col-span-5">
+              {/* Offer Policy Governance */}
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault()
+                  setSavingPolicy(true)
+                  try {
+                    await adminApi.updatePolicy(policyDraft)
+                    setBroadcastMsg('Updated campus offer & placement policy rules.')
+                  } finally {
+                    setSavingPolicy(false)
+                  }
+                }}
+                className="panel-surface space-y-4 rounded-xl p-6"
+              >
+                <div className="flex items-center gap-2 border-b hairline pb-3">
+                  <SlidersHorizontal className="h-4 w-4 text-cobalt" strokeWidth={1.6} />
+                  <h2 className="text-base font-semibold text-ink">Campus offer policy</h2>
                 </div>
-              )}
 
-              {governanceTab === 'POLICY' && (
-                <form
-                  onSubmit={async (e) => {
-                    e.preventDefault()
-                    setSavingPolicy(true)
-                    try {
-                      await adminApi.updatePolicy(policyDraft)
-                      setBroadcastMsg('Updated campus offer & placement policy rules.')
-                    } finally {
-                      setSavingPolicy(false)
+                <label className="flex cursor-pointer items-start gap-2.5 rounded-lg border hairline bg-paper p-3 text-xs font-medium text-ink">
+                  <input
+                    type="checkbox"
+                    checked={policyDraft.lockAfterSelection}
+                    onChange={(e) =>
+                      setPolicyDraft((p) => ({ ...p, lockAfterSelection: e.target.checked }))
                     }
-                  }}
-                  className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
-                >
-                  <label className="sm:col-span-2 lg:col-span-4 flex cursor-pointer items-center gap-2.5 rounded-2xl border hairline bg-surface-canvas p-3.5 text-xs font-medium text-navy">
-                    <input
-                      type="checkbox"
-                      checked={policyDraft.lockAfterSelection}
-                      onChange={(e) =>
-                        setPolicyDraft((p) => ({ ...p, lockAfterSelection: e.target.checked }))
-                      }
-                      className="h-4 w-4 rounded text-teal focus:ring-teal"
-                    />
-                    Lock standard job applications once a student is SELECTED (allows Dream / CTC upgrades only)
-                  </label>
+                    className="mt-0.5 h-4 w-4 rounded accent-cobalt"
+                  />
+                  <span>
+                    Lock standard job applications after selection (allows Dream / CTC upgrades only)
+                  </span>
+                </label>
 
+                <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-medium text-navy">Max Core Offers</label>
+                    <label className="block text-xs font-medium text-ink">Max core offers</label>
                     <input
                       type="number"
                       min={1}
@@ -992,11 +970,11 @@ export function AdminDashboardPage() {
                       onChange={(e) =>
                         setPolicyDraft((p) => ({ ...p, maxCoreOffers: Number(e.target.value) }))
                       }
-                      className="focus-ring mt-1 h-9 w-full rounded-xl border hairline bg-surface-canvas px-3 text-xs tabular-nums text-navy"
+                      className="focus-ring mt-1 h-9 w-full rounded-lg border hairline bg-paper px-3 text-xs text-ink tabular-nums"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-navy">Max Dream Offers</label>
+                    <label className="block text-xs font-medium text-ink">Max dream offers</label>
                     <input
                       type="number"
                       min={0}
@@ -1005,11 +983,11 @@ export function AdminDashboardPage() {
                       onChange={(e) =>
                         setPolicyDraft((p) => ({ ...p, maxDreamOffers: Number(e.target.value) }))
                       }
-                      className="focus-ring mt-1 h-9 w-full rounded-xl border hairline bg-surface-canvas px-3 text-xs tabular-nums text-navy"
+                      className="focus-ring mt-1 h-9 w-full rounded-lg border hairline bg-paper px-3 text-xs text-ink tabular-nums"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-navy">Dream Tier CTC (LPA)</label>
+                    <label className="block text-xs font-medium text-ink">Dream CTC (LPA)</label>
                     <input
                       type="number"
                       step="0.5"
@@ -1018,11 +996,11 @@ export function AdminDashboardPage() {
                       onChange={(e) =>
                         setPolicyDraft((p) => ({ ...p, dreamCtcThresholdLpa: Number(e.target.value) }))
                       }
-                      className="focus-ring mt-1 h-9 w-full rounded-xl border hairline bg-surface-canvas px-3 text-xs tabular-nums text-navy"
+                      className="focus-ring mt-1 h-9 w-full rounded-lg border hairline bg-paper px-3 text-xs text-ink tabular-nums"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-navy">Upgrade Multiplier (x)</label>
+                    <label className="block text-xs font-medium text-ink">Upgrade multiplier</label>
                     <input
                       type="number"
                       step="0.1"
@@ -1031,96 +1009,81 @@ export function AdminDashboardPage() {
                       onChange={(e) =>
                         setPolicyDraft((p) => ({ ...p, upgradeMultiplier: Number(e.target.value) }))
                       }
-                      className="focus-ring mt-1 h-9 w-full rounded-xl border hairline bg-surface-canvas px-3 text-xs tabular-nums text-navy"
+                      className="focus-ring mt-1 h-9 w-full rounded-lg border hairline bg-paper px-3 text-xs text-ink tabular-nums"
                     />
                   </div>
-
-                  <div className="sm:col-span-2 lg:col-span-4 flex justify-end pt-1">
-                    <button
-                      type="submit"
-                      disabled={savingPolicy}
-                      className="focus-ring inline-flex h-9 items-center gap-1.5 rounded-full bg-teal px-4 text-xs font-medium text-white hover:bg-teal-hover disabled:opacity-50"
-                    >
-                      <CheckCircle2 className="h-3.5 w-3.5" />
-                      {savingPolicy ? 'Saving policy...' : 'Save Placement Policy'}
-                    </button>
-                  </div>
-                </form>
-              )}
-
-              {governanceTab === 'REMINDERS' && (
-                <div className="mt-5 space-y-4">
-                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border hairline bg-surface-canvas p-4">
-                    <div>
-                      <p className="text-sm font-medium text-navy">
-                        Automated &lt;48h Drive &amp; Closing Deadline Sweep
-                      </p>
-                      <p className="mt-0.5 text-xs text-navy-secondary">
-                        Notify eligible unapplied students about drives starting within 48 hours and roles closing soon, plus generate a shareable WhatsApp/Email digest.
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      disabled={sendingReminders}
-                      onClick={async () => {
-                        setSendingReminders(true)
-                        try {
-                          const res = await adminApi.sendDriveReminders()
-                          setReminderResult(res)
-                          setBroadcastMsg(`Sent ${res.notificationsSent} automated drive/deadline reminder notification(s).`)
-                        } finally {
-                          setSendingReminders(false)
-                        }
-                      }}
-                      className="focus-ring inline-flex h-9 items-center gap-1.5 rounded-full border border-saffron-border bg-saffron-soft px-4 text-xs font-medium text-saffron-deep hover:bg-saffron/20 disabled:opacity-50"
-                    >
-                      <BellRing className="h-3.5 w-3.5" />
-                      {sendingReminders ? 'Dispatching...' : 'Dispatch <48h Reminders'}
-                    </button>
-                  </div>
-
-                  {reminderResult && (
-                    <div className="rounded-2xl border border-teal-border bg-teal-soft/35 p-4 text-xs">
-                      <p className="font-semibold text-teal">
-                        Scanned {reminderResult.upcomingDrivesCount} upcoming drive(s) &amp; {reminderResult.closingPostingsCount} closing role(s) · {reminderResult.notificationsSent} notification(s) sent
-                      </p>
-                      <pre className="mt-2 whitespace-pre-wrap rounded-xl border hairline bg-surface-card p-3 font-mono text-[11px] text-navy">
-                        {reminderResult.digestMessage}
-                      </pre>
-                    </div>
-                  )}
                 </div>
-              )}
-            </SpotlightCard>
-          </InViewFade>
-        </div>
-      )}
 
-      {proofPreview && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label={proofPreview.title}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-navy/65 p-4 backdrop-blur-xs"
-        >
-          <div className="w-full max-w-lg overflow-hidden rounded-3xl border hairline bg-surface-card shadow-2xl">
-            <div className="flex items-center justify-between border-b hairline px-5 py-3.5">
-              <p className="text-xs font-semibold text-navy">{proofPreview.title}</p>
-              <button
-                type="button"
-                onClick={() => setProofPreview(null)}
-                aria-label="Close proof screenshot"
-                className="focus-ring rounded-lg border hairline p-1.5 text-navy hover:bg-surface-muted"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <div className="bg-navy/95 p-4">
-              <img src={proofPreview.image} alt={proofPreview.title} className="w-full rounded-xl object-contain" />
-            </div>
+                <button
+                  type="submit"
+                  disabled={savingPolicy}
+                  className="focus-ring inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-lg bg-obsidian text-xs font-medium text-white hover:bg-obsidian-muted disabled:opacity-50"
+                >
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                  {savingPolicy ? 'Saving policy...' : 'Save policy rules'}
+                </button>
+              </form>
+
+              {/* <48h Drive & Deadline Reminders */}
+              <div className="panel-surface space-y-3 rounded-xl p-6">
+                <div className="flex items-center gap-2">
+                  <BellRing className="h-4 w-4 text-cobalt" strokeWidth={1.6} />
+                  <h2 className="text-base font-semibold text-ink">&lt;48h drive &amp; deadline sweep</h2>
+                </div>
+                <p className="text-xs leading-relaxed text-ink-secondary">
+                  Dispatch reminders to eligible unapplied students for upcoming drives and closing postings.
+                </p>
+                <button
+                  type="button"
+                  disabled={sendingReminders}
+                  onClick={async () => {
+                    setSendingReminders(true)
+                    try {
+                      const res = await adminApi.sendDriveReminders()
+                      setReminderResult(res)
+                      setBroadcastMsg(`Sent ${res.notificationsSent} automated drive/deadline reminder(s).`)
+                    } finally {
+                      setSendingReminders(false)
+                    }
+                  }}
+                  className="focus-ring inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-lg bg-cobalt text-xs font-medium text-white hover:bg-cobalt-hover disabled:opacity-50"
+                >
+                  <BellRing className="h-3.5 w-3.5" />
+                  {sendingReminders ? 'Dispatching...' : 'Dispatch <48h reminders'}
+                </button>
+
+                {reminderResult && (
+                  <div className="rounded-lg border border-cobalt-border bg-cobalt-soft/50 p-3 text-xs">
+                    <p className="font-semibold text-cobalt">
+                      {reminderResult.upcomingDrivesCount} drive(s) · {reminderResult.closingPostingsCount} closing · {reminderResult.notificationsSent} sent
+                    </p>
+                    <pre className="mt-2 whitespace-pre-wrap rounded border hairline bg-paper-card p-2.5 font-mono text-[11px] text-ink">
+                      {reminderResult.digestMessage}
+                    </pre>
+                  </div>
+                )}
+              </div>
+            </aside>
           </div>
         </div>
       )}
-    </AppShell>
+
+      <MorphingDialog
+        open={proofPreview !== null}
+        onClose={() => setProofPreview(null)}
+        title={proofPreview?.title ?? 'Proctoring snapshot'}
+        maxWidth="max-w-lg"
+      >
+        {proofPreview && (
+          <div className="rounded-xl bg-obsidian p-3">
+            <img
+              src={proofPreview.image}
+              alt={proofPreview.title}
+              className="w-full rounded-lg object-contain"
+            />
+          </div>
+        )}
+      </MorphingDialog>
+    </WorkspaceShell>
   )
 }

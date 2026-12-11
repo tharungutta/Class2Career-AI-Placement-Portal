@@ -1,12 +1,8 @@
 import { Search, SlidersHorizontal, X } from 'lucide-react'
-import { AnimatedTabs } from './AnimatedTabs'
+import { AnimatedTabs } from './MotionPrimitives'
 import type { PostingType, SkillDto } from '@/types/api'
 import { cn } from '@/lib/utils'
 
-/**
- * Adapted from 21st.dev faceted command/filter toolbar patterns (MIT License, https://21st.dev)
- * paired with Motion Primitives AnimatedTabs.
- */
 interface OpportunityFilterBarProps {
   keyword: string
   onKeywordChange: (value: string) => void
@@ -49,12 +45,12 @@ export function OpportunityFilterBar({
   return (
     <section
       aria-label="Filter opportunities"
-      className="card-elevated rounded-2xl border hairline bg-surface-card p-5"
+      className="panel-surface rounded-xl p-4 sm:p-5"
     >
       <div className="grid gap-3 md:grid-cols-12">
         <div className="relative md:col-span-5">
           <Search
-            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-navy-muted"
+            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted"
             strokeWidth={1.5}
           />
           <input
@@ -63,7 +59,7 @@ export function OpportunityFilterBar({
             onChange={(e) => onKeywordChange(e.target.value)}
             placeholder="Search role or company"
             aria-label="Search opportunities by keyword"
-            className="focus-ring h-10 w-full rounded-xl border hairline bg-surface-canvas pl-9 pr-3 text-sm text-navy placeholder:text-navy-muted"
+            className="focus-ring h-9 w-full rounded-lg border hairline bg-paper pl-9 pr-3 text-sm text-ink placeholder:text-ink-muted"
           />
         </div>
 
@@ -72,9 +68,9 @@ export function OpportunityFilterBar({
             type="text"
             value={location}
             onChange={(e) => onLocationChange(e.target.value)}
-            placeholder="Location (e.g. Bengaluru, Remote)"
+            placeholder="Location (e.g. Bengaluru)"
             aria-label="Filter by location"
-            className="focus-ring h-10 w-full rounded-xl border hairline bg-surface-canvas px-3 text-sm text-navy placeholder:text-navy-muted"
+            className="focus-ring h-9 w-full rounded-lg border hairline bg-paper px-3 text-sm text-ink placeholder:text-ink-muted"
           />
         </div>
 
@@ -89,22 +85,22 @@ export function OpportunityFilterBar({
 
       <div className="mt-4 border-t hairline pt-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2 text-xs font-medium text-navy-secondary">
-            <SlidersHorizontal className="h-3.5 w-3.5 text-saffron-deep" strokeWidth={1.5} />
-            <span>Required skills</span>
+          <div className="flex items-center gap-2 text-xs font-medium text-ink-secondary">
+            <SlidersHorizontal className="h-3.5 w-3.5 text-ink-muted" strokeWidth={1.6} />
+            <span>Filter by skill</span>
           </div>
           <div className="flex items-center gap-3">
-            <span className="font-mono text-xs text-navy-muted tabular-nums">
+            <span className="font-mono text-xs text-ink-muted tabular-nums">
               {totalResults} {totalResults === 1 ? 'opening' : 'openings'}
             </span>
             {hasFilters && (
               <button
                 type="button"
                 onClick={onReset}
-                className="focus-ring inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-teal hover:bg-teal-soft/60"
+                className="focus-ring inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-cobalt hover:bg-cobalt-soft"
               >
-                <X className="h-3.5 w-3.5" strokeWidth={1.5} />
-                Clear filters
+                <X className="h-3.5 w-3.5" strokeWidth={1.6} />
+                Clear
               </button>
             )}
           </div>
@@ -120,10 +116,10 @@ export function OpportunityFilterBar({
                 onClick={() => onToggleSkill(skill.id)}
                 aria-pressed={active}
                 className={cn(
-                  'focus-ring rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors',
+                  'focus-ring rounded-md border px-2.5 py-1 text-xs font-medium transition-colors',
                   active
-                    ? 'border-teal bg-teal-soft text-teal shadow-sm'
-                    : 'hairline bg-surface-canvas text-navy-secondary hover:border-saffron/40 hover:bg-surface-muted hover:text-navy'
+                    ? 'border-cobalt-border bg-cobalt-soft text-cobalt'
+                    : 'hairline bg-paper text-ink-secondary hover:bg-paper-muted hover:text-ink'
                 )}
               >
                 {skill.name}

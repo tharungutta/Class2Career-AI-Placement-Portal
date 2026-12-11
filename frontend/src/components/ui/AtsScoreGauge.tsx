@@ -1,19 +1,20 @@
-import { useId } from 'react'
 import { cn } from '@/lib/utils'
 
-/**
- * Adapted from Magic UI progress arc patterns (MIT License, https://magicui.design).
- * Displays semi-circular ATS score gauge styled cleanly in PlacementPath navy/teal/saffron tokens.
- */
 interface AtsScoreGaugeProps {
   score: number | null
   grade?: string | null
   size?: number
+  dark?: boolean
   className?: string
 }
 
-export function AtsScoreGauge({ score, grade, size = 210, className }: AtsScoreGaugeProps) {
-  const gradId = useId()
+export function AtsScoreGauge({
+  score,
+  grade,
+  size = 200,
+  dark = false,
+  className,
+}: AtsScoreGaugeProps) {
   const safeScore = score === null || score === undefined ? 0 : Math.max(0, Math.min(100, score))
   const eligible = score !== null && score > 80
   const radius = 74
@@ -29,26 +30,20 @@ export function AtsScoreGauge({ score, grade, size = 210, className }: AtsScoreG
         aria-label={score === null ? 'No ATS score calculated yet' : `ATS Score ${safeScore.toFixed(1)}%`}
       >
         <svg viewBox="0 0 180 105" className="h-full w-full overflow-visible">
-          <defs>
-            <linearGradient id={gradId} x1="0%" y1="0%" x2="100%" y2="0%">
-              <stop offset="0%" stopColor={eligible ? '#0F766E' : '#D97706'} />
-              <stop offset="100%" stopColor={eligible ? '#14B8A6' : '#B45309'} />
-            </linearGradient>
-          </defs>
           <path
             d="M 16 92 A 74 74 0 0 1 164 92"
             fill="none"
-            strokeWidth="13"
+            strokeWidth="12"
             strokeLinecap="round"
-            className="stroke-surface-subtle"
+            className={dark ? 'stroke-white/15' : 'stroke-paper-subtle'}
           />
           {score !== null && (
             <path
               d="M 16 92 A 74 74 0 0 1 164 92"
               fill="none"
-              strokeWidth="13"
+              strokeWidth="12"
               strokeLinecap="round"
-              stroke={`url(#${gradId})`}
+              stroke={eligible ? '#0E7C5B' : '#B45309'}
               strokeDasharray={circumference}
               strokeDashoffset={dashOffset}
               className="transition-[stroke-dashoffset] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]"
@@ -58,11 +53,21 @@ export function AtsScoreGauge({ score, grade, size = 210, className }: AtsScoreG
 
         <div className="absolute bottom-1 flex flex-col items-center text-center">
           {grade && score !== null && (
-            <span className="text-[11px] font-medium uppercase tracking-wider text-navy-muted">
+            <span
+              className={cn(
+                'font-mono text-[11px] font-medium',
+                dark ? 'text-slate-400' : 'text-ink-muted'
+              )}
+            >
               Grade {grade}
             </span>
           )}
-          <span className="font-mono text-3xl font-semibold tracking-tight text-navy tabular-nums">
+          <span
+            className={cn(
+              'font-mono text-3xl font-semibold tracking-tight tabular-nums',
+              dark ? 'text-white' : 'text-ink'
+            )}
+          >
             {score === null ? '—' : `${safeScore.toFixed(1)}%`}
           </span>
         </div>
@@ -70,19 +75,21 @@ export function AtsScoreGauge({ score, grade, size = 210, className }: AtsScoreG
 
       <span
         className={cn(
-          'mt-2 inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium',
+          'mt-2.5 inline-flex items-center rounded-md border px-2.5 py-1 text-xs font-medium',
           score === null
-            ? 'hairline bg-surface-canvas text-navy-muted'
+            ? dark
+              ? 'border-white/15 bg-white/5 text-slate-300'
+              : 'hairline bg-paper-muted text-ink-muted'
             : eligible
-            ? 'border-teal-border bg-teal-soft text-teal'
-            : 'border-saffron-border bg-saffron-soft text-saffron-deep'
+            ? 'border-signal-emerald-border bg-signal-emerald-soft text-signal-emerald'
+            : 'border-cobalt-border bg-cobalt-soft text-cobalt'
         )}
       >
         {score === null
-          ? 'Upload resume to scan'
+          ? 'Upload resume to run audit'
           : eligible
-          ? 'Above 80% · Apply unlocked'
-          : 'Below 80% threshold · Apply locked'}
+          ? 'Above 80% — Apply unlocked'
+          : 'Below 80% — Apply locked'}
       </span>
     </div>
   )

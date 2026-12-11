@@ -4,68 +4,56 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <title>Class to Career — Smart Placement &amp; Skill-Gap Portal</title>
+    <title>Class to Career — Placement Intelligence &amp; Skill-Gap Studio</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,600;12..96,700&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap"
       rel="stylesheet"
       media="print"
       onload="this.media='all'"
     />
     <noscript>
       <link
-        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap"
+        href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,600;12..96,700&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap"
         rel="stylesheet"
       />
     </noscript>
     <script src="https://accounts.google.com/gsi/client" async defer></script>
     <style>
-      @keyframes ppBootFloat {
-        0%, 100% { transform: translateY(0); }
-        50% { transform: translateY(-5px); }
+      @keyframes c2cBootSlide {
+        0% { transform: translateX(-100%); }
+        50% { transform: translateX(0%); }
+        100% { transform: translateX(100%); }
       }
-      @keyframes ppBootDot {
-        0%, 75%, 100% { transform: translateY(0) scale(1); opacity: 0.85; }
-        35% { transform: translateY(-12px) scale(1.16); opacity: 1; }
-      }
-      @keyframes ppBootReveal {
+      @keyframes c2cBootReveal {
         from { opacity: 0; }
         to { opacity: 1; }
       }
       @media (prefers-reduced-motion: reduce) {
-        .pp-boot-anim { animation: none !important; }
+        .c2c-boot-anim { animation: none !important; }
       }
     </style>
   </head>
-  <body class="bg-surface-canvas text-navy antialiased selection:bg-teal-soft selection:text-navy">
+  <body class="bg-paper text-ink antialiased selection:bg-cobalt-soft selection:text-cobalt">
     <div id="root">
       <div
         role="status"
         aria-live="polite"
-        style="min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#faf7f2;font-family:Inter,system-ui,-apple-system,sans-serif;color:#0f1b2d;padding:24px;text-align:center;opacity:0;animation:ppBootReveal 0.18s ease 1s forwards;"
+        style="min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:#F3F1EC;font-family:'Plus Jakarta Sans',system-ui,-apple-system,sans-serif;color:#111827;padding:24px;text-align:center;opacity:0;animation:c2cBootReveal 0.18s ease 0.9s forwards;"
       >
-        <div class="pp-boot-anim" style="display:inline-flex;align-items:center;gap:12px;padding:12px 20px;border-radius:20px;background:#fff;border:1px solid rgba(15,27,45,0.09);box-shadow:0 10px 28px -12px rgba(92,6,69,0.22);animation:ppBootFloat 2.4s ease-in-out infinite;">
-          <svg width="36" height="36" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-            <path d="M32 6L4 19.5L32 33L60 19.5L32 6Z" fill="#5C0645" />
-            <path d="M16 26.5V34.5C16 37.5 23.2 41 32 41C40.8 41 48 37.5 48 34.5V26.5L32 34L16 26.5Z" fill="#5C0645" />
-            <path d="M11 23V37" stroke="#F15B4C" stroke-width="3" stroke-linecap="round" />
-            <circle cx="11" cy="39" r="2.8" fill="#F15B4C" />
-            <path d="M11 41L7.5 52H14.5L11 41Z" fill="#F15B4C" />
-            <path d="M25 32.5V29.5C25 27.6 26.6 26 28.5 26H35.5C37.4 26 39 27.6 39 29.5V32.5" stroke="#F15B4C" stroke-width="4" stroke-linecap="round" />
-            <rect x="16" y="33" width="32" height="24" rx="6" fill="#5C0645" />
-            <path d="M16 40C21.5 44.2 42.5 44.2 48 40" stroke="#FAF7F2" stroke-width="2.5" stroke-linecap="round" />
-            <rect x="29" y="38.5" width="6" height="7" rx="1.8" fill="#F15B4C" />
+        <div style="display:inline-flex;align-items:center;gap:10px;">
+          <svg width="30" height="30" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <rect x="2" y="2" width="28" height="28" rx="7" fill="#1E293B" />
+            <path d="M9 21V11L16 8L23 11V21" stroke="#FCFBF8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+            <path d="M12 16.5L15 19.5L21 13.5" stroke="#DC3E26" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
           </svg>
-          <span style="font-size:18px;font-weight:600;letter-spacing:-0.02em;color:#230624;">Class to Career</span>
+          <span style="font-family:'Bricolage Grotesque',sans-serif;font-size:18px;font-weight:600;letter-spacing:-0.02em;color:#111827;">Class to Career</span>
         </div>
-        <div style="display:flex;align-items:center;gap:9px;height:24px;">
-          <span class="pp-boot-anim" style="width:9px;height:9px;border-radius:9999px;background:#5C0645;display:inline-block;animation:ppBootDot 1.2s ease-in-out 0s infinite;"></span>
-          <span class="pp-boot-anim" style="width:9px;height:9px;border-radius:9999px;background:#F15B4C;display:inline-block;animation:ppBootDot 1.2s ease-in-out 0.14s infinite;"></span>
-          <span class="pp-boot-anim" style="width:9px;height:9px;border-radius:9999px;background:#0f766e;display:inline-block;animation:ppBootDot 1.2s ease-in-out 0.28s infinite;"></span>
-          <span class="pp-boot-anim" style="width:9px;height:9px;border-radius:9999px;background:#d97706;display:inline-block;animation:ppBootDot 1.2s ease-in-out 0.42s infinite;"></span>
+        <div style="width:140px;height:2px;background:#DAD6CC;border-radius:9999px;overflow:hidden;">
+          <div class="c2c-boot-anim" style="width:65%;height:100%;background:#DC3E26;border-radius:9999px;animation:c2cBootSlide 1.1s cubic-bezier(0.22,1,0.36,1) infinite;"></div>
         </div>
-        <p style="margin:0;font-size:13px;color:#415067;">Preparing your placement workspace...</p>
+        <p style="margin:0;font-size:12px;color:#4B5563;">Preparing workspace</p>
       </div>
     </div>
     <script type="module" src="/src/main.tsx"></script>

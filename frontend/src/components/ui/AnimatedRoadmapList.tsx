@@ -1,12 +1,8 @@
 import { motion, useReducedMotion } from 'motion/react'
-import { CheckCircle2, Circle, Clock, ExternalLink, BookOpen } from 'lucide-react'
+import { BookOpen, CheckCircle2, Circle, Clock, ExternalLink } from 'lucide-react'
 import type { LearningRoadmapDto } from '@/types/api'
 import { cn } from '@/lib/utils'
 
-/**
- * Local accessible AnimatedRoadmapList inspired by React Bits' AnimatedList pattern
- * (substituted with accessible local Motion code because React Bits AnimatedList is Pro-tier).
- */
 interface AnimatedRoadmapListProps {
   roadmap: LearningRoadmapDto
   updatingResourceId: number | null
@@ -24,30 +20,30 @@ export function AnimatedRoadmapList({
 
   if (roadmap.items.length === 0) {
     return (
-      <div className="rounded-xl border hairline bg-surface-muted/60 p-6 text-sm text-navy-secondary">
-        All required skills for this opening are already in your profile.
+      <div className="rounded-xl border hairline bg-paper-muted p-5 text-sm text-ink-secondary">
+        All required skills for this opening are already verified in your profile.
       </div>
     )
   }
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border hairline bg-surface-muted/70 px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border hairline bg-paper-muted px-4 py-3">
         <div>
-          <p className="text-sm font-medium text-navy">Roadmap progress</p>
-          <p className="text-xs text-navy-secondary">
-            Complete practice tasks below or add the skill directly to your profile once ready.
+          <p className="text-sm font-medium text-ink">Missing-skill preparation progress</p>
+          <p className="text-xs text-ink-secondary">
+            Complete practice tasks below and verify each skill in your profile vault.
           </p>
         </div>
         <div className="flex items-center gap-3">
-          <div className="h-2 w-28 overflow-hidden rounded-full bg-surface-subtle">
+          <div className="h-2 w-28 overflow-hidden rounded-full bg-paper-subtle">
             <div
-              className="h-full rounded-full bg-teal transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
+              className="h-full rounded-full bg-cobalt transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
               style={{ width: `${roadmap.progressPercentage}%` }}
             />
           </div>
-          <span className="font-mono text-xs font-medium text-navy tabular-nums">
-            {roadmap.completedTasks}/{roadmap.totalTasks} tasks ({roadmap.progressPercentage}%)
+          <span className="font-mono text-xs font-medium text-ink tabular-nums">
+            {roadmap.completedTasks}/{roadmap.totalTasks} ({roadmap.progressPercentage}%)
           </span>
         </div>
       </div>
@@ -56,31 +52,31 @@ export function AnimatedRoadmapList({
         {roadmap.items.map((item, idx) => (
           <motion.div
             key={item.skillId}
-            initial={reducedMotion ? false : { opacity: 0, y: 8 }}
+            initial={reducedMotion ? false : { opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{
-              duration: reducedMotion ? 0 : 0.28,
-              delay: reducedMotion ? 0 : Math.min(idx, 5) * 0.05,
+              duration: reducedMotion ? 0 : 0.24,
+              delay: reducedMotion ? 0 : Math.min(idx, 5) * 0.04,
               ease: [0.22, 1, 0.36, 1],
             }}
-            className="rounded-2xl border hairline bg-surface-card p-5"
+            className="panel-surface rounded-xl p-5"
           >
             <div className="flex flex-wrap items-center justify-between gap-2 border-b hairline pb-3">
               <div className="flex items-center gap-2.5">
-                <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-teal-soft font-mono text-xs font-medium text-teal tabular-nums">
-                  {idx + 1}
+                <span className="inline-flex h-6 w-6 items-center justify-center rounded-md bg-cobalt-soft font-mono text-xs font-semibold text-cobalt tabular-nums">
+                  {String(idx + 1).padStart(2, '0')}
                 </span>
-                <h4 className="text-base font-medium text-navy">{item.skillName}</h4>
-                <span className="rounded-full bg-surface-muted px-2.5 py-0.5 text-xs text-navy-secondary">
+                <h4 className="text-sm font-semibold text-ink">{item.skillName}</h4>
+                <span className="rounded-md bg-paper-muted px-2 py-0.5 text-xs text-ink-secondary">
                   {item.category}
                 </span>
               </div>
-              <span className="font-mono text-xs text-navy-muted tabular-nums">
+              <span className="font-mono text-xs text-ink-muted tabular-nums">
                 {item.resources.filter((r) => r.completed).length}/{item.resources.length} complete
               </span>
             </div>
 
-            <div className="mt-3 space-y-2.5">
+            <div className="mt-3 space-y-2">
               {item.resources.map((resource) => {
                 const isUpdating = updatingResourceId === resource.id
                 return (
@@ -88,7 +84,9 @@ export function AnimatedRoadmapList({
                     key={resource.id}
                     className={cn(
                       'rounded-lg border hairline p-3.5 transition-colors',
-                      resource.completed ? 'bg-teal-soft/45' : 'bg-surface-canvas/70'
+                      resource.completed
+                        ? 'border-signal-emerald-border bg-signal-emerald-soft/50'
+                        : 'bg-paper'
                     )}
                   >
                     <div className="flex items-start gap-3">
@@ -103,12 +101,12 @@ export function AnimatedRoadmapList({
                             ? `Mark ${resource.title} incomplete`
                             : `Mark ${resource.title} complete`
                         }
-                        className="focus-ring mt-0.5 shrink-0 rounded-full text-teal transition-colors hover:text-teal-hover disabled:cursor-default disabled:opacity-60"
+                        className="focus-ring mt-0.5 shrink-0 rounded-full text-cobalt transition-colors hover:text-cobalt-hover disabled:cursor-default disabled:opacity-60"
                       >
                         {resource.completed ? (
-                          <CheckCircle2 className="h-5 w-5" strokeWidth={1.75} />
+                          <CheckCircle2 className="h-5 w-5 text-signal-emerald" strokeWidth={1.7} />
                         ) : (
-                          <Circle className="h-5 w-5 text-navy-muted" strokeWidth={1.5} />
+                          <Circle className="h-5 w-5 text-ink-muted" strokeWidth={1.5} />
                         )}
                       </button>
 
@@ -118,16 +116,14 @@ export function AnimatedRoadmapList({
                             <span
                               className={cn(
                                 'text-sm font-medium',
-                                resource.completed ? 'text-navy-secondary line-through' : 'text-navy'
+                                resource.completed ? 'text-ink-secondary line-through' : 'text-ink'
                               )}
                             >
                               {resource.title}
                             </span>
-                            <span className="text-xs text-navy-muted">
-                              {resource.provider}
-                            </span>
+                            <span className="text-xs text-ink-muted">{resource.provider}</span>
                           </div>
-                          <div className="flex items-center gap-3 text-xs text-navy-muted">
+                          <div className="flex items-center gap-3 text-xs text-ink-muted">
                             <span className="inline-flex items-center gap-1 font-mono tabular-nums">
                               <Clock className="h-3.5 w-3.5" strokeWidth={1.5} />
                               {resource.estimatedMinutes} min
@@ -136,7 +132,7 @@ export function AnimatedRoadmapList({
                               href={resource.resourceUrl}
                               target="_blank"
                               rel="noreferrer"
-                              className="focus-ring inline-flex items-center gap-1 rounded px-1.5 py-0.5 font-medium text-teal hover:underline"
+                              className="focus-ring inline-flex items-center gap-1 rounded px-1.5 py-0.5 font-medium text-cobalt hover:underline"
                             >
                               <BookOpen className="h-3.5 w-3.5" strokeWidth={1.5} />
                               Resource
@@ -145,8 +141,8 @@ export function AnimatedRoadmapList({
                           </div>
                         </div>
 
-                        <p className="mt-1.5 text-xs leading-relaxed text-navy-secondary">
-                          <span className="font-medium text-navy">Practice task:</span>{' '}
+                        <p className="mt-1.5 text-xs leading-relaxed text-ink-secondary">
+                          <span className="font-medium text-ink">Practice task:</span>{' '}
                           {resource.practiceTask}
                         </p>
                       </div>
